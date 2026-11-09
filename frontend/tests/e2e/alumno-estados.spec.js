@@ -6,7 +6,7 @@ const OUT = process.env.CAPTURAS_DIR
 test('una materia en riesgo se ve en riesgo en Inicio, Asistencias y su detalle', async ({ page }) => {
   await prepararAlumno(page)
   await page.goto('/dashboard')
-  await expect(page.getByRole('region', { name: 'Mis faltas' }).getByText(/en riesgo por faltas y retardos/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Alertas' }).getByText(/En riesgo por faltas y retardos/)).toBeVisible()
 
   await page.goto('/asistencias')
   const poo = page.getByRole('article').filter({ hasText: 'Programación Orientada a Objetos' })
@@ -22,7 +22,7 @@ test('una materia en riesgo se ve en riesgo en Inicio, Asistencias y su detalle'
 test('cada tarea se llama igual en Inicio, Tareas y el detalle de la materia', async ({ page }) => {
   await prepararAlumno(page)
   await page.goto('/dashboard')
-  const pendientes = page.getByRole('region', { name: 'Tareas pendientes' })
+  const pendientes = page.getByRole('region', { name: 'Por hacer' })
   await expect(pendientes.getByText('Para corregir')).toBeVisible()
   await expect(pendientes.getByText('Atrasada')).toBeVisible()
 
@@ -56,4 +56,15 @@ test('capturas de Tareas y Asistencias', async ({ page }) => {
     await page.waitForLoadState('networkidle')
     await page.screenshot({ path: `${OUT}/${nombre}.png`, fullPage: true })
   }
+})
+
+test('capturas de Inicio y Horario', async ({ page }) => {
+  test.skip(!OUT, 'sólo al generar capturas')
+  await prepararAlumno(page, { activa: false })
+  await page.goto('/dashboard')
+  await page.waitForLoadState('networkidle')
+  await page.screenshot({ path: `${OUT}/inicio-sin-clase.png`, fullPage: true })
+  await page.goto('/alumno/horario')
+  await page.getByText('Próximos días sin clases').waitFor()
+  await page.screenshot({ path: `${OUT}/horario.png`, fullPage: true })
 })

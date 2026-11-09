@@ -7,6 +7,27 @@ import HorarioSemanal from '../../components/horario/HorarioSemanal'
 import SuscripcionCalendario from '../../components/horario/SuscripcionCalendario'
 import { horasSemanales as calcularHorasSemanales } from '../../lib/horarioColors'
 import { generarHorarioPdf } from '../../lib/generarHorarioPdf'
+import { fechaDeClave } from '../../lib/inicioAlumno'
+
+/** Los próximos días sin clases (30 días): para todos o sólo de algunas materias. */
+function DiasSinClases({ dias }) {
+  if (!dias.length) return null
+  return (
+    <section aria-labelledby="dias-sin-clases" className="print-hidden rounded-2xl border border-border bg-card p-5">
+      <h2 id="dias-sin-clases" className="text-base font-semibold text-foreground">Próximos días sin clases</h2>
+      <ul className="mt-3 divide-y divide-border">
+        {[...dias].sort((a, b) => a.fecha.localeCompare(b.fecha)).map((dia) => (
+          <li key={dia.fecha} className="py-2.5 text-sm first:pt-0 last:pb-0">
+            <p className="font-medium text-foreground first-letter:uppercase">{fechaDeClave(dia.fecha)}</p>
+            <p className="text-muted-foreground">
+              {dia.institucional ? `${dia.motivo} · sin clases para todos` : `Sin ${dia.materias.join(', ')} · ${dia.motivo}`}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 export default function MiHorarioAlumno() {
   const [alumno, setAlumno] = useState(null)
@@ -15,6 +36,7 @@ export default function MiHorarioAlumno() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [detalle, setDetalle] = useState(null)
+  const [diasSinClases, setDiasSinClases] = useState([])
 
   useEffect(() => {
     let cancelled = false
@@ -33,6 +55,9 @@ export default function MiHorarioAlumno() {
       .finally(() => {
         if (!cancelled) setLoading(false)
       })
+    api.get('/periodos/actual/dias-sin-clases')
+      .then((res) => { if (!cancelled) setDiasSinClases(res.data ?? []) })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
@@ -104,6 +129,7 @@ export default function MiHorarioAlumno() {
       )}
 
       {!loading && grupo && horarios.length > 0 && <HorarioSemanal horarios={horarios} onSelect={setDetalle} />}
+      {!loading && <DiasSinClases dias={diasSinClases} />}
 
       {detalle && (
         <Modal open onClose={() => setDetalle(null)} title={detalle.materia.nombre}><p className="text-sm text-muted-foreground">{detalle.materia.clave}</p>

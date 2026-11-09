@@ -88,7 +88,8 @@ function AgendaDia({ porDia, onSelect }) {
     return primero === -1 ? hoy : primero
   })
   const clases = porDia[DIAS_LOWER[diaIdx]]
-  const hoy = diaDeHoy()
+  // El domingo no hay columna: se abre el lunes, pero sin marcarlo como hoy.
+  const hoy = new Date().getDay() === 0 ? -1 : diaDeHoy()
 
   return (
     <div className="md:hidden print:hidden">

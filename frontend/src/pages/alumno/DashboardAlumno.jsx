@@ -1,103 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  AlertTriangle,
-  Bell,
-  CalendarClock,
-  CalendarOff,
-  ClipboardCheck,
-  GraduationCap,
-  Upload,
-  UserX,
-} from 'lucide-react'
+import { AlertTriangle, ChevronRight } from 'lucide-react'
 import api from '../../api/axios'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '../../store/authStore'
-import { plazoTarea } from '../../lib/tareas'
-import { RIESGO_FALTAS, TONO, estadoTareaAlumno, tonoCalificacion } from '../../lib/estadosAlumno'
+import { RIESGO_FALTAS } from '../../lib/estadosAlumno'
+import { clasesDeHoy, fechaDeClave, proximoDiaSinClases, tareasPorHacer } from '../../lib/inicioAlumno'
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
 import EstadoTareaChip from './components/EstadoTareaChip'
 import { pedirPermisoAvisos, permisoAvisos } from '../../lib/avisosSistema'
 
 const CLASES_ACTIVAS_MS = 30000
+const TAREAS_VISIBLES = 5
 
-// Estado compartido (lib/estadosAlumno) → motivo para ordenar lo pendiente.
-const MOTIVO_DE_ESTADO = { corregir: 'corregir', atrasada: 'atrasada', hoy: 'hoy', 'por-entregar': 'pendiente' }
-const ORDEN_MOTIVO = { corregir: 0, atrasada: 1, hoy: 2, pendiente: 3 }
-
-const normalizar = (texto) =>
-  String(texto ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
-const aMinutos = (hora) => {
-  const [h, m] = String(hora ?? '0:0').split(':').map(Number)
-  return h * 60 + m
-}
-
-/**
- * Lo que el alumno todavía puede hacer: entregar lo que no ha entregado y
- * corregir lo que le devolvieron. Primero lo urgente.
- */
-export function tareasPorHacer(items, ahora = new Date()) {
-  return items
-    .filter(({ tarea, miEntrega, puedeEditarEntrega }) =>
-      puedeEditarEntrega && tarea.estado !== 'CERRADA' &&
-      (!miEntrega || miEntrega.estadoRevision === 'INCORRECTA'))
-    .map((item) => {
-      const estado = estadoTareaAlumno(item, ahora)
-      return { ...item, plazo: plazoTarea(item.tarea, ahora), estado, motivo: MOTIVO_DE_ESTADO[estado.clave] ?? 'pendiente' }
-    })
-    .sort((a, b) =>
-      ORDEN_MOTIVO[a.motivo] - ORDEN_MOTIVO[b.motivo] ||
-      (a.plazo.dias ?? Infinity) - (b.plazo.dias ?? Infinity))
-}
-
-export function calificacionesRecientes(items, limite = 3) {
-  return items
-    .filter(({ miEntrega }) => miEntrega?.estadoRevision === 'CALIFICADA' && miEntrega.calificacion != null)
-    .sort((a, b) => new Date(b.miEntrega.fechaRevision ?? 0) - new Date(a.miEntrega.fechaRevision ?? 0))
-    .slice(0, limite)
-}
-
-/** Clases de hoy en orden, marcando la que está en curso y la que sigue. */
-export function clasesDeHoy(horarios, ahora = new Date()) {
-  const dia = normalizar(ahora.toLocaleDateString('es-MX', { weekday: 'long' }))
-  const minutos = ahora.getHours() * 60 + ahora.getMinutes()
-  const deHoy = horarios
-    .filter((h) => String(h.dias ?? '').split(',').some((d) => normalizar(d) === dia))
-    .sort((a, b) => aMinutos(a.horaInicio) - aMinutos(b.horaInicio))
-  let siguienteMarcada = false
-  return deHoy.map((h) => {
-    let estado = 'pendiente'
-    if (aMinutos(h.horaFin) <= minutos) estado = 'terminada'
-    else if (aMinutos(h.horaInicio) <= minutos) estado = 'ahora'
-    else if (!siguienteMarcada) {
-      estado = 'siguiente'
-      siguienteMarcada = true
-    }
-    return { ...h, estado }
-  })
-}
+const enlace = 'text-sm font-medium text-primary-ink underline-offset-4 hover:underline'
 
 function fechaLarga(fecha) {
   const texto = fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
-function fechaClaveLarga(clave) {
-  const [y, m, d] = clave.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
-}
-
-function Tarjeta({ titulo, icono: Icono, accion, children, className = '' }) {
+function Bloque({ titulo, accion, children }) {
   return (
-    <section className={`rounded-2xl border border-border bg-card p-5 ${className}`} aria-label={titulo}>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-          <Icono className="h-4 w-4 text-primary-ink" aria-hidden="true" />
-          {titulo}
-        </h2>
+    <section className="rounded-2xl border border-border bg-card p-5" aria-label={titulo}>
+      <div className="mb-3 flex min-h-8 items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-foreground">{titulo}</h2>
         {accion}
       </div>
       {children}
@@ -106,44 +36,54 @@ function Tarjeta({ titulo, icono: Icono, accion, children, className = '' }) {
 }
 
 function Vacio({ children }) {
-  return <p className="rounded-xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{children}</p>
+  return <p className="text-sm text-muted-foreground">{children}</p>
 }
 
 function ErrorSeccion({ children }) {
   return <p role="alert" className="text-sm text-destructive-foreground">{children}</p>
 }
 
-function ClasesEnCurso({ clases }) {
-  if (!clases.length) return null
-  return (
-    <div className="space-y-2">
-      {clases.map((sesion) => <ClaseEnCursoAviso key={sesion.id} sesion={sesion} enlace />)}
-    </div>
-  )
-}
-
+/** Un botón pequeño en vez de una tarjeta fija: sólo aparece mientras no se ha decidido. */
 function ActivarAvisos() {
   const [permiso, setPermiso] = useState(permisoAvisos)
   if (permiso !== 'default') return null
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4">
-      <Bell className="h-5 w-5 shrink-0 text-primary-ink" aria-hidden="true" />
-      <p className="min-w-0 flex-1 text-sm text-foreground">
-        Activa los avisos para saber en cuanto tu profe inicie la clase, aunque tengas SICAT en otra pestaña.
-      </p>
-      <Button type="button" onClick={async () => setPermiso(await pedirPermisoAvisos())}>
-        Activar avisos
-      </Button>
-    </div>
+    <Button variant="ghost" size="sm" className="text-primary-ink" title="Te avisa en cuanto tu docente inicie la clase"
+      onClick={async () => setPermiso(await pedirPermisoAvisos())}>
+      Avisarme al iniciar
+    </Button>
+  )
+}
+
+/** Sólo lo que pide atención; sin nada que decir, no ocupa lugar. */
+function Alertas({ enRiesgo }) {
+  if (!enRiesgo.length) return null
+  return (
+    <section aria-label="Alertas" className="rounded-2xl border border-destructive/35 bg-destructive/5 px-4 py-1">
+      <ul className="divide-y divide-destructive/15">
+        {enRiesgo.map(({ materia, resumen }) => (
+          <li key={materia.id}>
+            <Link to={`/alumno/materias/${materia.id}`} className="-mx-1 flex min-h-12 items-center gap-3 rounded-lg px-1 py-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+              <AlertTriangle className="size-4 shrink-0 text-destructive-foreground" aria-hidden="true" />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="font-medium text-foreground">{materia.nombre}</span>
+                <span className="block text-destructive-foreground">{RIESGO_FALTAS} · {resumen.porcentaje} % de asistencia</span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
 function TareasPendientes({ tareas }) {
-  if (!tareas.length) return <Vacio>No tienes tareas por entregar. ¡Vas al día!</Vacio>
+  if (!tareas.length) return <Vacio>No tienes tareas por entregar.</Vacio>
   return (
     <ul className="divide-y divide-border">
-      {tareas.slice(0, 5).map(({ tarea, motivo, plazo, estado }) => (
-        <li key={tarea.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+      {tareas.slice(0, TAREAS_VISIBLES).map(({ tarea, motivo, plazo, estado }) => (
+        <li key={tarea.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
           {/* En teléfono el título va en su propio renglón para que se lea completo. */}
           <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
             <p className="text-sm font-medium text-foreground sm:truncate">{tarea.titulo}</p>
@@ -155,9 +95,8 @@ function TareasPendientes({ tareas }) {
           <Link
             to={`/alumno/tareas/${tarea.id}`}
             aria-label={`${motivo === 'corregir' ? 'Corregir' : 'Entregar'} ${tarea.titulo}`}
-            className={cn(buttonVariants({ size: 'sm', variant: motivo === 'pendiente' ? 'outline' : 'default' }))}
+            className={cn(buttonVariants({ size: 'sm', variant: 'outline' }))}
           >
-            <Upload aria-hidden="true" />
             {motivo === 'corregir' ? 'Corregir' : 'Entregar'}
           </Link>
         </li>
@@ -168,27 +107,25 @@ function TareasPendientes({ tareas }) {
 
 function ClasesHoy({ clases }) {
   if (!clases.length) return <Vacio>Hoy no tienes clases.</Vacio>
-  const etiqueta = { ahora: 'Ahora', siguiente: 'Sigue', terminada: 'Terminó' }
+  const etiqueta = { ahora: 'Ahora', siguiente: 'Sigue' }
   return (
-    <ol className="space-y-2">
+    <ol className="divide-y divide-border">
       {clases.map((clase) => (
         <li
           key={clase.id ?? `${clase.materia?.id}-${clase.horaInicio}`}
-          className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${
-            clase.estado === 'ahora' ? 'bg-primary/10' : clase.estado === 'terminada' ? 'opacity-60' : 'bg-muted/40'
-          }`}
+          className={cn('flex items-center gap-3 py-2.5 first:pt-0 last:pb-0', clase.estado === 'terminada' && 'text-muted-foreground')}
         >
-          <span className="w-24 shrink-0 text-sm font-semibold tabular-nums text-foreground">
-            {clase.horaInicio}–{clase.horaFin}
+          <span className={cn('w-12 shrink-0 text-sm font-semibold tabular-nums', clase.estado === 'terminada' ? 'text-muted-foreground' : 'text-foreground')}>
+            {clase.horaInicio}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium text-foreground">{clase.materia?.nombre}</span>
+            <span className={cn('block truncate text-sm font-medium', clase.estado === 'terminada' ? 'text-muted-foreground' : 'text-foreground')}>{clase.materia?.nombre}</span>
             <span className="block truncate text-xs text-muted-foreground">
-              {[clase.aula?.nombre, clase.docente?.nombre].filter(Boolean).join(' · ')}
+              {[clase.aula?.nombre, `hasta ${clase.horaFin}`].filter(Boolean).join(' · ')}
             </span>
           </span>
           {etiqueta[clase.estado] && (
-            <span className="text-xs font-medium text-primary-ink">{etiqueta[clase.estado]}</span>
+            <span className="shrink-0 text-xs font-medium text-primary-ink">{etiqueta[clase.estado]}</span>
           )}
         </li>
       ))}
@@ -196,84 +133,17 @@ function ClasesHoy({ clases }) {
   )
 }
 
-function MisFaltas({ materias }) {
-  const conRegistros = materias.filter((m) => m.resumen?.total > 0)
-  if (!conRegistros.length) return <Vacio>Todavía no hay asistencias registradas.</Vacio>
-  const ordenadas = [...conRegistros].sort((a, b) =>
-    Number(b.resumen.enRiesgo) - Number(a.resumen.enRiesgo) || b.resumen.faltas - a.resumen.faltas)
+function DiaSinClases({ dia }) {
+  if (!dia) return null
   return (
-    <ul className="space-y-3">
-      {ordenadas.map(({ materia, resumen }) => (
-        <li key={materia.id}>
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="min-w-0 truncate text-sm font-medium text-foreground">{materia.nombre}</p>
-            <p className="shrink-0 text-xs text-muted-foreground">
-              {plural(resumen.faltas, 'falta', 'faltas')} · {plural(resumen.retardos, 'retardo', 'retardos')}
-            </p>
-          </div>
-          <div
-            role="meter"
-            aria-label={`Asistencia en ${materia.nombre}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={resumen.porcentaje}
-            className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
-          >
-            <div
-              className={`h-full rounded-full ${resumen.enRiesgo ? 'bg-destructive' : 'bg-success'}`}
-              style={{ width: `${resumen.porcentaje}%` }}
-            />
-          </div>
-          <p className={`mt-1 text-xs ${resumen.enRiesgo ? 'font-medium text-destructive-foreground' : 'text-muted-foreground'}`}>
-            {resumen.enRiesgo && <AlertTriangle className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />}
-            {resumen.porcentaje} % de asistencia{resumen.enRiesgo ? ` · ${RIESGO_FALTAS.toLowerCase()}` : ''}
-          </p>
-        </li>
-      ))}
-    </ul>
+    <p className="mt-4 border-t border-border pt-3 text-sm text-muted-foreground">
+      <span className="font-medium text-foreground first-letter:uppercase">Sin clases el {fechaDeClave(dia.fecha)}</span>
+      {' · '}{dia.institucional ? dia.motivo : `${dia.materias.join(', ')} (${dia.motivo})`}
+    </p>
   )
 }
 
-function CalificacionesRecientes({ items }) {
-  if (!items.length) return <Vacio>Aún no tienes tareas calificadas.</Vacio>
-  return (
-    <ul className="space-y-3">
-      {items.map(({ tarea, miEntrega }) => (
-        <li key={tarea.id}>
-          <Link to={`/alumno/tareas/${tarea.id}`} className="group flex items-start gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
-            <span className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-xl text-base font-semibold tabular-nums ${TONO[tonoCalificacion(miEntrega.calificacion)]}`}>
-              {miEntrega.calificacion}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium text-foreground group-hover:underline">{tarea.titulo}</span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {miEntrega.observacion ? `“${miEntrega.observacion}”` : tarea.materia?.nombre}
-              </span>
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function DiasSinClases({ dias }) {
-  if (!dias.length) return <Vacio>No hay días sin clases en los próximos 30 días.</Vacio>
-  return (
-    <ul className="space-y-2.5">
-      {dias.map((dia) => (
-        <li key={dia.fecha} className="text-sm">
-          <p className="font-medium text-foreground first-letter:uppercase">{fechaClaveLarga(dia.fecha)}</p>
-          <p className="text-xs text-muted-foreground">
-            {dia.motivo}{dia.institucional ? ' · sin clases para todos' : ` · sin ${dia.materias.join(', ')}`}
-          </p>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-/** Inicio del alumno: lo que tiene que hacer hoy y cómo va, en una pantalla. */
+/** Inicio del alumno: qué urge, qué tiene que hacer y qué clases tiene hoy. */
 export default function DashboardAlumno() {
   const user = useAuthStore((state) => state.user)
   const [datos, setDatos] = useState({})
@@ -322,110 +192,43 @@ export default function DashboardAlumno() {
   }, [cargarClasesActivas])
 
   const tareas = useMemo(() => tareasPorHacer(datos.tareas ?? [], ahora), [datos.tareas, ahora])
-  const calificadas = useMemo(() => calificacionesRecientes(datos.tareas ?? []), [datos.tareas])
   const clasesHoy = useMemo(() => clasesDeHoy(datos.horario?.horarios ?? [], ahora), [datos.horario, ahora])
-  const faltasTotales = (datos.asistencias ?? []).reduce((suma, m) => suma + (m.resumen?.faltas ?? 0), 0)
-  const enRiesgo = (datos.asistencias ?? []).filter((m) => m.resumen?.enRiesgo).length
+  const enRiesgo = (datos.asistencias ?? []).filter((m) => m.resumen?.enRiesgo)
+  const diaSinClases = proximoDiaSinClases(datos.diasSinClases ?? [], ahora)
 
-  const venceHoy = tareas.filter((t) => t.motivo === 'hoy').length
-  const corregir = tareas.filter((t) => t.motivo === 'corregir').length
-  const atrasadas = tareas.filter((t) => t.motivo === 'atrasada').length
-  const resumen = !datos.tareas
-    ? ''
-    : tareas.length
-      ? `Tienes ${plural(tareas.length, 'tarea pendiente', 'tareas pendientes')}${
-        [venceHoy && `${venceHoy} vence${venceHoy === 1 ? '' : 'n'} hoy`,
-          atrasadas && plural(atrasadas, 'atrasada', 'atrasadas'),
-          corregir && `${corregir} para corregir`].filter(Boolean).map((t) => `, ${t}`).join('')}.`
-      : null
-
-  const siguienteTarea = tareas[0]
-  const acciones = [
-    {
-      etiqueta: 'Entregar tarea',
-      detalle: siguienteTarea ? siguienteTarea.tarea.titulo : 'Nada pendiente',
-      to: siguienteTarea ? `/alumno/tareas/${siguienteTarea.tarea.id}` : '/tareas',
-      icono: Upload,
-    },
-    {
-      etiqueta: 'Mis faltas',
-      detalle: datos.asistencias ? `${plural(faltasTotales, 'falta', 'faltas')} en total` : 'Ver asistencias',
-      to: '/asistencias',
-      icono: UserX,
-    },
-    { etiqueta: 'Mi horario', detalle: 'Semana completa', to: '/alumno/horario', icono: CalendarClock },
-    { etiqueta: 'Calificaciones', detalle: 'Por unidad', to: '/calificaciones', icono: GraduationCap },
-  ]
+  const urgentes = tareas.filter((t) => t.motivo !== 'pendiente').length
+  const resumen = cargando ? 'Cargando…'
+    : !datos.tareas ? fechaLarga(ahora)
+      : `${fechaLarga(ahora)} · ${tareas.length ? plural(tareas.length, 'tarea por hacer', 'tareas por hacer') : 'sin tareas pendientes'}${urgentes ? `, ${urgentes} ${urgentes === 1 ? 'urge' : 'urgen'}` : ''}`
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{fechaLarga(ahora)}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           Hola, {user?.nombre?.split(' ')[0] ?? 'alumno'}
         </h1>
-        {(cargando || resumen || enRiesgo > 0) && <p className="mt-1 text-sm text-muted-foreground">
-          {cargando ? 'Cargando tu resumen...' : resumen}
-          {enRiesgo > 0 && (
-            <span className="font-medium text-destructive-foreground">
-              {' '}Cuidado: vas en riesgo por faltas en {plural(enRiesgo, 'materia', 'materias')}.
-            </span>
-          )}
-        </p>}
+        <p className="mt-1 text-sm text-muted-foreground">{resumen}</p>
       </header>
 
-      <ClasesEnCurso clases={clasesActivas} />
-      <ActivarAvisos />
+      {clasesActivas.map((sesion) => <ClaseEnCursoAviso key={sesion.id} sesion={sesion} enlace />)}
+      {errores.asistencias
+        ? <ErrorSeccion>No se pudo revisar tu asistencia.</ErrorSeccion>
+        : !cargando && <Alertas enRiesgo={enRiesgo} />}
 
-      <nav aria-label="Acciones rápidas" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {acciones.map(({ etiqueta, detalle, to, icono: Icono }) => (
-          <Link
-            key={etiqueta}
-            to={to}
-            className="flex min-h-20 items-start gap-3 rounded-2xl border border-border bg-card p-4 transition hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-          >
-            <Icono className="mt-0.5 h-5 w-5 shrink-0 text-primary-ink" aria-hidden="true" />
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-foreground">{etiqueta}</span>
-              <span className="block truncate text-xs text-muted-foreground">{detalle}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-5">
-          <Tarjeta
-            titulo="Tareas pendientes"
-            icono={ClipboardCheck}
-            accion={<Link to="/tareas" className="text-sm font-medium text-primary-ink hover:underline">Ver todas</Link>}
-          >
-            {errores.tareas ? <ErrorSeccion>No se pudieron cargar tus tareas.</ErrorSeccion>
-              : cargando ? <Vacio>Cargando...</Vacio> : <TareasPendientes tareas={tareas} />}
-          </Tarjeta>
-          <Tarjeta titulo="Clases de hoy" icono={CalendarClock}>
-            {errores.horario ? <ErrorSeccion>No se pudo cargar tu horario.</ErrorSeccion>
-              : cargando ? <Vacio>Cargando...</Vacio> : <ClasesHoy clases={clasesHoy} />}
-          </Tarjeta>
-        </div>
-        <div className="min-w-0 space-y-5">
-          <Tarjeta
-            titulo="Mis faltas"
-            icono={UserX}
-            accion={<Link to="/asistencias" className="text-sm font-medium text-primary-ink hover:underline">Detalle</Link>}
-          >
-            {errores.asistencias ? <ErrorSeccion>No se pudieron cargar tus asistencias.</ErrorSeccion>
-              : cargando ? <Vacio>Cargando...</Vacio> : <MisFaltas materias={datos.asistencias ?? []} />}
-          </Tarjeta>
-          <Tarjeta titulo="Calificaciones recientes" icono={GraduationCap}>
-            {errores.tareas ? <ErrorSeccion>No se pudieron cargar tus calificaciones.</ErrorSeccion>
-              : cargando ? <Vacio>Cargando...</Vacio> : <CalificacionesRecientes items={calificadas} />}
-          </Tarjeta>
-          <Tarjeta titulo="Próximos días sin clases" icono={CalendarOff}>
-            {errores.diasSinClases ? <ErrorSeccion>No se pudo cargar el calendario.</ErrorSeccion>
-              : cargando ? <Vacio>Cargando...</Vacio> : <DiasSinClases dias={datos.diasSinClases ?? []} />}
-          </Tarjeta>
-        </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+        <Bloque
+          titulo="Por hacer"
+          accion={<Link to="/tareas" className={enlace}>{tareas.length > TAREAS_VISIBLES ? `Ver todas (${tareas.length})` : 'Mis tareas'}</Link>}
+        >
+          {errores.tareas ? <ErrorSeccion>No se pudieron cargar tus tareas.</ErrorSeccion>
+            : cargando ? <Vacio>Cargando…</Vacio> : <TareasPendientes tareas={tareas} />}
+        </Bloque>
+        <Bloque titulo="Hoy" accion={<ActivarAvisos />}>
+          {errores.horario ? <ErrorSeccion>No se pudo cargar tu horario.</ErrorSeccion>
+            : cargando ? <Vacio>Cargando…</Vacio> : <ClasesHoy clases={clasesHoy} />}
+          {!cargando && <DiaSinClases dia={diaSinClases} />}
+          <Link to="/alumno/horario" className={cn(enlace, 'mt-4 inline-flex min-h-9 items-center')}>Ver la semana</Link>
+        </Bloque>
       </div>
     </div>
   )

@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../src/api/axios', () => ({ default: { get: vi.fn() } }))
 import api from '../src/api/axios'
-import DashboardAlumno, { clasesDeHoy, tareasPorHacer } from '../src/pages/alumno/DashboardAlumno'
+import DashboardAlumno from '../src/pages/alumno/DashboardAlumno'
+import { clasesDeHoy, proximoDiaSinClases, tareasPorHacer } from '../src/lib/inicioAlumno'
 import { useAuthStore } from '../src/store/authStore'
 
 // Miércoles 16 de septiembre de 2026, 10:30.
@@ -70,12 +71,11 @@ test('las clases de hoy se ordenan y marcan la que está en curso y la que sigue
  ])
 })
 
-test('el inicio resume lo pendiente, avisa la clase en curso y ofrece acciones rápidas', async () => {
+test('el inicio dice qué urge, qué hay por hacer y qué clases hay hoy', async () => {
  render(<MemoryRouter><DashboardAlumno /></MemoryRouter>)
 
- expect(await screen.findByText('Tienes 4 tareas pendientes, 1 vence hoy, 1 atrasada, 1 para corregir.')).toBeTruthy()
+ expect(await screen.findByText('Miércoles, 16 de septiembre · 4 tareas por hacer, 3 urgen')).toBeTruthy()
  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hola, Ana')
- expect(screen.getByText(/vas en riesgo por faltas en 1 materia/)).toBeTruthy()
 
  const enCurso = (await screen.findByText('Clase en curso: Cálculo')).closest('a')
  // El aviso vive en un role="status"; el enlace conserva su nombre accesible.
@@ -85,30 +85,36 @@ test('el inicio resume lo pendiente, avisa la clase en curso y ofrece acciones r
  expect(enCurso.textContent).toContain('Prof. Ruiz está pasando lista · Aula 3')
  expect(enCurso.getAttribute('href')).toBe('/alumno/materias/1')
 
- const rapidas = within(screen.getByRole('navigation', { name: 'Acciones rápidas' }))
- expect(rapidas.getByRole('link', { name: /Entregar tarea/ }).getAttribute('href')).toBe('/alumno/tareas/4')
- expect(rapidas.getByRole('link', { name: /Mis faltas/ }).textContent).toContain('3 faltas en total')
+ // Sólo la materia en riesgo aparece como alerta, con enlace a su detalle.
+ const alertas = within(screen.getByRole('region', { name: 'Alertas' }))
+ expect(alertas.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/alumno/materias/2'])
+ expect(alertas.getByText(/En riesgo por faltas y retardos · 50 % de asistencia/)).toBeTruthy()
 
- const pendientes = within(screen.getByRole('region', { name: 'Tareas pendientes' }))
+ const pendientes = within(screen.getByRole('region', { name: 'Por hacer' }))
  expect(pendientes.getByRole('link', { name: 'Corregir Reporte' }).getAttribute('href')).toBe('/alumno/tareas/4')
  expect(pendientes.getByRole('link', { name: 'Entregar Ensayo' })).toBeTruthy()
  expect(pendientes.queryByText('Ya entregada')).toBeNull()
 
- const faltas = within(screen.getByRole('region', { name: 'Mis faltas' }))
- expect(faltas.getAllByRole('meter').map((m) => m.getAttribute('aria-label'))).toEqual(['Asistencia en Redes', 'Asistencia en Cálculo'])
- expect(faltas.getByText(/en riesgo por faltas y retardos/)).toBeTruthy()
+ const hoy = within(screen.getByRole('region', { name: 'Hoy' }))
+ expect(hoy.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+  expect.stringContaining('Física'), expect.stringContaining('CálculoAula 3'), expect.stringContaining('Redes'),
+ ])
+ expect(screen.getByRole('region', { name: 'Hoy' }).textContent).toContain('Sin clases el viernes, 18 de septiembre · Redes (Congreso)')
 
- const calificaciones = within(screen.getByRole('region', { name: 'Calificaciones recientes' }))
- expect(calificaciones.getByText('95')).toBeTruthy()
- expect(calificaciones.getByText('“Excelente trabajo”')).toBeTruthy()
+ // Lo que ya vive en otras páginas no se repite aquí.
+ expect(screen.queryByRole('navigation', { name: 'Acciones rápidas' })).toBeNull()
+ expect(screen.queryByRole('region', { name: 'Calificaciones recientes' })).toBeNull()
+})
 
- const dias = within(screen.getByRole('region', { name: 'Próximos días sin clases' }))
- expect(dias.getByText('Congreso · sin Redes')).toBeTruthy()
+test('el día sin clases sólo se anuncia si cae en la próxima semana', () => {
+ const dias = [{ fecha: '2026-10-01', motivo: 'Lejano' }, { fecha: '2026-09-21', motivo: 'Cerca' }, { fecha: '2026-09-10', motivo: 'Pasado' }]
+ expect(proximoDiaSinClases(dias, AHORA).motivo).toBe('Cerca')
+ expect(proximoDiaSinClases([{ fecha: '2026-10-01', motivo: 'Lejano' }], AHORA)).toBeNull()
 })
 
 test('si una sección falla, las demás se siguen viendo', async () => {
  servir(['/asistencias/mis-resumen'])
  render(<MemoryRouter><DashboardAlumno /></MemoryRouter>)
- expect(await screen.findByText('No se pudieron cargar tus asistencias.')).toBeTruthy()
- expect(within(screen.getByRole('region', { name: 'Tareas pendientes' })).getByText('Ensayo')).toBeTruthy()
+ expect(await screen.findByText('No se pudo revisar tu asistencia.')).toBeTruthy()
+ expect(within(screen.getByRole('region', { name: 'Por hacer' })).getByText('Ensayo')).toBeTruthy()
 })
