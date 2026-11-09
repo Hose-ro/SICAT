@@ -1,35 +1,81 @@
-import { Button } from '@/components/ui/button'
-import { useState, useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ChevronRight } from 'lucide-react'
+import api from '../../api/axios'
 import TablaAsistenciasAlumno from './components/TablaAsistenciasAlumno'
 import AvisosAlumno from './components/AvisosAlumno'
 import { useTareaStore } from '../../store/tareaStore'
 import { useClaseStore } from '../../store/claseStore'
-
+import { plazoTarea } from '../../lib/tareas'
 import { TONO, estadoTareaAlumno, tonoCalificacion } from '../../lib/estadosAlumno'
 import EstadoTareaChip from './components/EstadoTareaChip'
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
 import TaskNotice from '../../components/TaskNotice'
 
-function formatDate(value) {
-  if (!value) return null
-  return new Date(value).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
-}
-
 const TABS = [
   { key: 'asistencias', label: 'Asistencias' },
-  { key: 'tareas',      label: 'Tareas'      },
+  { key: 'tareas', label: 'Tareas' },
 ]
 
+function TareasMateria({ items }) {
+  const porUnidad = items.reduce((acc, item) => {
+    const k = item.tarea.unidadRef?.nombre || (item.tarea.unidad ? `Unidad ${item.tarea.unidad}` : 'Sin unidad')
+    ;(acc[k] ??= []).push(item)
+    return acc
+  }, {})
+  return Object.entries(porUnidad).map(([unidad, lista]) => (
+    <section key={unidad} aria-label={unidad} className="space-y-2">
+      <h3 className="text-sm font-semibold text-muted-foreground">{unidad}</h3>
+      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+        {lista.map((item) => {
+          const { tarea, miEntrega } = item
+          const calificacion = miEntrega?.calificacion
+          return (
+            <li key={tarea.id}>
+              {/* Toda la fila abre la tarea; en teléfono el título se lee completo. */}
+              <Link to={`/alumno/tareas/${tarea.id}`} className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/40">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">{tarea.titulo}</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">{plazoTarea(tarea).relativo}</span>
+                  <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <EstadoTareaChip estado={estadoTareaAlumno(item)} />
+                    {miEntrega?.fueTardia && <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${TONO.aviso}`}>Entrega tardía</span>}
+                  </span>
+                </span>
+                {typeof calificacion === 'number' && (
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums ${TONO[tonoCalificacion(calificacion)]}`}>{calificacion}</span>
+                )}
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  ))
+}
+
+/** Una materia del alumno: su asistencia (con justificantes) y sus tareas. */
 export default function MateriaDetalleAlumno() {
   const { id } = useParams()
-  const [tab, setTab] = useState('asistencias')
+  const materiaId = Number(id)
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') === 'tareas' ? 'tareas' : 'asistencias'
+  const [materia, setMateria] = useState(null)
   const { misEntregas, obtenerMisTareas, loading, error } = useTareaStore()
   const { misClasesActivas, obtenerMisClasesActivas } = useClaseStore()
 
   useEffect(() => {
-    if (tab === 'tareas') obtenerMisTareas(Number(id)).catch(() => {})
-  }, [tab, id, obtenerMisTareas])
+    let vigente = true
+    api.get('/materias/para-alumno')
+      .then((res) => { if (vigente) setMateria((res.data ?? []).find((m) => m.id === materiaId) ?? null) })
+      .catch(() => {})
+    return () => { vigente = false }
+  }, [materiaId])
+
+  useEffect(() => {
+    if (tab === 'tareas') obtenerMisTareas(materiaId).catch(() => {})
+  }, [tab, materiaId, obtenerMisTareas])
 
   useEffect(() => {
     obtenerMisClasesActivas().catch(() => {})
@@ -37,108 +83,62 @@ export default function MateriaDetalleAlumno() {
       obtenerMisClasesActivas().catch(() => {})
     }, 20000)
     return () => clearInterval(interval)
-  }, [id, obtenerMisClasesActivas])
+  }, [materiaId, obtenerMisClasesActivas])
 
-  const claseActiva = misClasesActivas.find((clase) => clase.materiaId === Number(id))
-
-  const byUnidad = misEntregas.reduce((acc, item) => {
-    const k = item.tarea.unidadRef?.nombre
-      || (item.tarea.unidad ? `Unidad ${item.tarea.unidad}` : 'Sin unidad')
-    if (!acc[k]) acc[k] = []
-    acc[k].push(item)
-    return acc
-  }, {})
+  const claseActiva = misClasesActivas.find((clase) => clase.materiaId === materiaId)
+  const cambiarTab = (key) => setParams(key === 'asistencias' ? {} : { tab: key }, { replace: true })
 
   return (
-    <div className="space-y-5 px-4 py-5 sm:px-6">
-      <h1 className="text-xl font-bold text-foreground">Asistencias y tareas de la materia</h1>
+    <div className="mx-auto max-w-[60rem] space-y-5">
+      <Link to="/materias" className="-ml-2 inline-flex min-h-9 items-center gap-2 rounded-[10px] px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden="true" />Materias
+      </Link>
+      <header>
+        <h1 className="text-balance text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">
+          {materia?.nombre ?? 'Materia'}
+        </h1>
+        {materia && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[materia.clave, materia.docente?.nombre ?? 'Docente por asignar'].filter(Boolean).join(' · ')}
+          </p>
+        )}
+      </header>
+
       {claseActiva && <ClaseEnCursoAviso sesion={claseActiva} />}
+      <AvisosAlumno materiaId={materiaId} />
 
-      <AvisosAlumno materiaId={Number(id)} />
-
-      <div className="flex gap-1 border-b border-border">
+      <div role="tablist" aria-label="Secciones de la materia" className="flex gap-1 border-b border-border">
         {TABS.map((t) => (
-          <Button variant="ghost"
+          <button
             key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`relative px-4 py-2.5 text-sm font-medium transition-colors ${
-              tab === t.key
-                ? "text-foreground dark:text-on-accent"
-                : "text-muted-foreground hover:text-muted-foreground dark:text-muted-foreground dark:hover:text-muted-foreground"
+            type="button"
+            role="tab"
+            id={`tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`panel-${t.key}`}
+            onClick={() => cambiarTab(t.key)}
+            className={`-mb-px min-h-11 border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 ${
+              tab === t.key ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
             {t.label}
-            {tab === t.key && (
-              <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary dark:bg-card/70" />
-            )}
-          </Button>
+          </button>
         ))}
       </div>
 
-      {tab === 'asistencias' && <TablaAsistenciasAlumno materiaId={Number(id)} />}
-
-      {tab === 'tareas' && <TaskNotice error={error} onRetry={() => obtenerMisTareas(Number(id)).catch(() => {})} />}
-      {tab === 'tareas' && (
-        <div className="space-y-5">
-          {loading ? (
-            <div className="space-y-2">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />
-              ))}
-            </div>
-          ) : misEntregas.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card py-12 text-center">
-              <p className="text-sm font-medium text-muted-foreground">Sin tareas</p>
-              <p className="mt-1 text-xs text-muted-foreground">No hay tareas publicadas para esta materia.</p>
-            </div>
-          ) : (
-            Object.entries(byUnidad).map(([unidad, items]) => (
-              <div key={unidad} className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{unidad}</p>
-                <div className="overflow-hidden rounded-2xl border border-border bg-card divide-y divide-border">
-                  {items.map((item) => {
-                    const { tarea, miEntrega } = item
-                    const fechaLimite = formatDate(tarea.fechaLimite)
-                    return (
-                      <div key={tarea.id} className="flex items-center gap-3 px-4 py-3.5">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-foreground">{tarea.titulo}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {tarea.unidadRef?.nombre || unidad}
-                            {fechaLimite ? ` · Límite: ${fechaLimite}` : ' · Sin límite'}
-                          </p>
-                          {miEntrega?.observacion && (
-                            <p className="mt-1.5 text-xs text-muted-foreground line-clamp-1">{miEntrega.observacion}</p>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          {miEntrega?.fueTardia && (
-                            <span className="rounded-full bg-warning/22 px-2.5 py-0.5 text-xs font-medium text-warning-foreground">
-                              Entrega tardía
-                            </span>
-                          )}
-                          {miEntrega?.calificacion != null && (
-                            <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums ${TONO[tonoCalificacion(miEntrega.calificacion)]}`}>
-                              {miEntrega.calificacion}
-                            </span>
-                          )}
-                          <EstadoTareaChip estado={estadoTareaAlumno(item)} />
-                          <Link
-                            to={`/alumno/tareas/${tarea.id}`}
-                            className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-background"
-                          >
-                            Ver →
-                          </Link>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-5">
+        {tab === 'asistencias' && <TablaAsistenciasAlumno materiaId={materiaId} />}
+        {tab === 'tareas' && <TaskNotice error={error} onRetry={() => obtenerMisTareas(materiaId).catch(() => {})} />}
+        {tab === 'tareas' && (loading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-muted" />)}
+          </div>
+        ) : misEntregas.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
+            Aún no hay tareas publicadas en esta materia.
+          </p>
+        ) : <TareasMateria items={misEntregas} />)}
+      </div>
     </div>
   )
 }

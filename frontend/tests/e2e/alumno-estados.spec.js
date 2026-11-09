@@ -68,3 +68,27 @@ test('capturas de Inicio y Horario', async ({ page }) => {
   await page.getByText('Próximos días sin clases').waitFor()
   await page.screenshot({ path: `${OUT}/horario.png`, fullPage: true })
 })
+
+test('el detalle de materia dice cuál es, cabe en el teléfono y sus pestañas son pestañas', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await prepararAlumno(page)
+  await page.goto('/alumno/materias/2')
+  await expect(page.getByRole('heading', { level: 1, name: 'Programación Orientada a Objetos' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Materias' })).toHaveAttribute('href', '/materias')
+  await expect(page.getByRole('tab', { name: 'Asistencias' })).toHaveAttribute('aria-selected', 'true')
+
+  // Una sola lista: las faltas no se repiten en otro recuadro.
+  const historial = page.getByRole('list', { name: 'Historial de asistencia' })
+  await expect(historial.getByRole('button', { name: 'Justificar' })).toHaveCount(2)
+  await page.getByRole('button', { name: /Faltas y retardos/ }).click()
+  await expect(historial.getByRole('listitem')).toHaveCount(4)
+  const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(desborde).toBeLessThanOrEqual(0)
+  if (OUT) await page.screenshot({ path: `${OUT}/materia-asistencias.png`, fullPage: true })
+
+  await page.getByRole('tab', { name: 'Tareas' }).click()
+  await expect(page).toHaveURL(/tab=tareas/)
+  const tarea = page.getByRole('link', { name: /Práctica 4: herencia y polimorfismo/ })
+  await expect(tarea).toHaveAttribute('href', '/alumno/tareas/11')
+  if (OUT) await page.screenshot({ path: `${OUT}/materia-tareas.png`, fullPage: true })
+})

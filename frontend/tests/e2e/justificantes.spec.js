@@ -18,11 +18,11 @@ test('el alumno manda su justificante y la falta queda en revisión', async ({ p
   })
   await page.goto('/alumno/materias/1')
 
-  const faltas = page.getByRole('region', { name: 'Fechas de faltas y retardos' })
-  await expect(faltas.getByText('No aceptado: Falta la receta')).toBeVisible()
+  const faltas = page.getByRole('list', { name: 'Historial de asistencia' })
+  await expect(faltas.getByText('Justificante no aceptado: Falta la receta')).toBeVisible()
   await expect(faltas.getByRole('button', { name: 'Enviar otro' })).toBeVisible()
 
-  await faltas.getByRole('button', { name: 'Justificar falta' }).click()
+  await faltas.getByRole('button', { name: 'Justificar' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Justificar falta' })
   await expect(dialogo.getByText(/mientras tanto cuenta como falta/)).toBeVisible()
   await expect(dialogo.getByRole('button', { name: 'Enviar a mi docente' })).toBeDisabled()
