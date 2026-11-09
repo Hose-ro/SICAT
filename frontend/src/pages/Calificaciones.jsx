@@ -24,21 +24,18 @@ import { desglosePorCategoria } from '../lib/calificaciones'
 import CriteriosGuiados from '@/components/calificaciones/CriteriosGuiados'
 import DesempenoChip from '@/components/calificaciones/DesempenoChip'
 import FiltroDesempeno from '@/components/calificaciones/FiltroDesempeno'
-import { DESEMPENO, infoDesempeno, normalizarDesempeno } from '@/lib/desempeno'
+import { DESEMPENO, infoDesempeno } from '@/lib/desempeno'
 import { Chip } from '@/components/Chip'
 import { cn } from '@/lib/utils'
 import { moverFoco } from '@/lib/capturaTeclado'
 import { Segmentado } from '@/pages/docente/components/tareas/Controles'
-import { TONO, resultadoCurso } from '@/lib/estadosAlumno'
+import { resultadoCurso } from '@/lib/estadosAlumno'
+import { desempenoDe, getCalificacionFinal } from '@/lib/calificacionAlumno'
+import { ResultadoCurso, UnidadesMateria } from '@/pages/alumno/components/CalificacionesMateria'
 
 // Mínima aprobatoria, la misma que usa el servidor.
 const CALIFICACION_APROBATORIA = 70
 
-// El semáforo lo calcula el servidor; un reporte sin `desempeno` (servidor
-// anterior) se traduce de `estado`.
-const DESEMPENO_DE_ESTADO = { APROBADO: 'APROBADO', REQUIERE_ATENCION: 'REPROBADO', PENDIENTE: 'SIN_CALIFICAR' }
-const desempenoDe = (row) =>
-  normalizarDesempeno(row?.desempeno, getCalificacionFinal(row ?? {})) ?? DESEMPENO_DE_ESTADO[row?.estado] ?? 'SIN_CALIFICAR'
 
 function resumenDesempeno(rows) {
   const cuenta = (estado) => rows.filter((row) => desempenoDe(row) === estado).length
@@ -52,10 +49,6 @@ function resumenDesempeno(rows) {
 
 function formatGrade(value) {
   return typeof value === 'number' ? value : '-'
-}
-
-function getCalificacionFinal(row) {
-  return row.calificacionFinal ?? row.calificacionSugerida
 }
 
 function getRowKey(row) {
@@ -1133,20 +1126,6 @@ function DocenteCalificaciones() {
   )
 }
 
-/** Lo que entregó el docente al cerrar el curso; antes del cierre no se muestra. */
-function ResultadoCurso({ resultado }) {
-  if (!resultado) return null
-  return (
-    <p className="flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Final del curso</span>
-      {typeof resultado.calificacion === 'number' && <span className="text-lg font-semibold tabular-nums text-foreground">{resultado.calificacion}</span>}
-      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${TONO[resultado.tono]}`}>
-        {resultado.etiqueta}{resultado.nivel ? ` · ${resultado.nivel}` : ''}
-      </span>
-    </p>
-  )
-}
-
 function AlumnoCalificaciones() {
   const { reporteAlumno, loading, error, obtenerAlumno } = useCalificacionStore()
   const [materias, setMaterias] = useState([])
@@ -1215,25 +1194,7 @@ function AlumnoCalificaciones() {
             </h2>
             <ResultadoCurso resultado={finales.get(materia?.id)} />
           </div>
-          <ul className="mt-3 divide-y divide-border border-y border-border">
-            {unidades.map((row) => (
-              <li key={getRowKey(row)} className="grid gap-x-5 gap-y-1 py-3 sm:grid-cols-[9rem_10rem_minmax(0,1fr)] sm:items-center">
-                <span className="text-sm font-medium text-foreground">{row.unidad?.nombre}</span>
-                <span className="flex items-center gap-2">
-                  <span className="text-lg font-semibold tabular-nums text-foreground">{formatGrade(getCalificacionFinal(row))}</span>
-                  <StatusBadge row={row} />
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {row.puntosExtra > 0 && <span className="font-medium text-foreground">Incluye +{row.puntosExtra} extra · </span>}
-                  {row.tareas?.calificadas ?? 0} de {row.tareas?.total ?? 0} tareas calificadas
-                  {' · '}{row.asistencia?.registradas ? `${row.asistencia.porcentaje} % de asistencia` : 'sin asistencia registrada'}
-                  {(row.observacionManual || row.observaciones?.[0]) && (
-                    <span className="block text-foreground">Tu docente: {row.observacionManual || row.observaciones[0]}</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <UnidadesMateria unidades={unidades} />
         </section>
       ))}
     </div>

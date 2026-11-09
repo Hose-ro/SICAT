@@ -3,16 +3,19 @@ import { prepararAlumno } from './alumno-fixture.js'
 
 const OUT = process.env.CAPTURAS_DIR
 
-test('una materia en riesgo se ve en riesgo en Inicio, Asistencias y su detalle', async ({ page }) => {
+test('una materia en riesgo se ve en riesgo en Inicio, Mis materias y su detalle', async ({ page }) => {
   await prepararAlumno(page)
   await page.goto('/dashboard')
   await expect(page.getByRole('region', { name: 'Alertas' }).getByText(/En riesgo por faltas y retardos/)).toBeVisible()
 
+  // Asistencias ya no es una página aparte para el alumno: vive en Mis materias.
   await page.goto('/asistencias')
-  const poo = page.getByRole('article').filter({ hasText: 'Programación Orientada a Objetos' })
+  await expect(page).toHaveURL(/\/materias$/)
+  const poo = page.getByRole('link', { name: /Programación Orientada a Objetos/ })
   await expect(poo.getByText('En riesgo por faltas y retardos')).toBeVisible()
-  await expect(page.getByRole('article').filter({ hasText: 'Matemáticas Discretas' }).getByText(/riesgo/)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Matemáticas Discretas/ }).getByText(/riesgo/)).toHaveCount(0)
   await expect(page.getByText('· en riesgo en 1 materia')).toBeVisible()
+  await expect(page.getByRole('meter', { name: 'Asistencia en Programación Orientada a Objetos' })).toHaveAttribute('aria-valuenow', '67')
 
   await page.goto('/alumno/materias/2')
   await expect(page.getByText('En riesgo por faltas y retardos')).toBeVisible()
@@ -51,7 +54,7 @@ test('el aviso de clase en curso es el mismo y se anuncia con nombre', async ({ 
 test('capturas de Tareas y Asistencias', async ({ page }) => {
   test.skip(!OUT, 'sólo al generar capturas')
   await prepararAlumno(page)
-  for (const [nombre, ruta] of [['tareas', '/tareas'], ['asistencias', '/asistencias'], ['tarea-corregir', '/alumno/tareas/13']]) {
+  for (const [nombre, ruta] of [['tareas', '/tareas'], ['mis-materias', '/materias'], ['tarea-corregir', '/alumno/tareas/13']]) {
     await page.goto(ruta)
     await page.waitForLoadState('networkidle')
     await page.screenshot({ path: `${OUT}/${nombre}.png`, fullPage: true })
@@ -74,7 +77,7 @@ test('el detalle de materia dice cuál es, cabe en el teléfono y sus pestañas 
   await prepararAlumno(page)
   await page.goto('/alumno/materias/2')
   await expect(page.getByRole('heading', { level: 1, name: 'Programación Orientada a Objetos' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Materias' })).toHaveAttribute('href', '/materias')
+  await expect(page.getByRole('link', { name: 'Materias', exact: true })).toHaveAttribute('href', '/materias')
   await expect(page.getByRole('tab', { name: 'Asistencias' })).toHaveAttribute('aria-selected', 'true')
 
   // Una sola lista: las faltas no se repiten en otro recuadro.

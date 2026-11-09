@@ -2,7 +2,7 @@ import useAsyncAction from '@/hooks/useAsyncAction'
 import { Button } from '@/components/ui/button'
 import { confirmAction, notify } from '@/lib/feedback'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import api from '../api/axios'
 import { useAuthStore } from '../store/authStore'
@@ -12,7 +12,6 @@ import SexoBadge from '../components/SexoBadge'
 import AsistenciaSesionPanel from './docente/components/AsistenciaSesionPanel'
 import VistaPreviaReporteModal from './docente/components/VistaPreviaReporteModal'
 import ReporteAsistenciasCalendario from './docente/components/ReporteAsistenciasCalendario'
-import MargenRiesgo from './alumno/components/MargenRiesgo'
 
 function formatDate(value) {
   if (!value) return 'Sin fecha'
@@ -995,157 +994,6 @@ function FiltroToolbar({
   )
 }
 
-// Mismo criterio de riesgo que Inicio y el docente (`enRiesgo` del servidor).
-function AttendanceBar({ percentage, label, enRiesgo }) {
-  const pct = Math.min(100, Math.max(0, percentage ?? 0))
-  const relleno = enRiesgo ? 'bg-destructive' : 'bg-success'
-  return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
-      <div className={`h-full rounded-full ${relleno}`} style={{ width: `${pct}%` }} />
-    </div>
-  )
-}
-
-function AlumnoMateriaCard({ item }) {
-  const { materia, grupo, resumen, ultimaSesion } = item
-  const pct = resumen.porcentaje ?? 0
-  const sesiones = resumen.totalSesiones ?? 0
-  const detalle = [
-    materia.clave,
-    grupo ? `${grupo.nombre} · ${grupo.periodo}` : materia.carrera?.nombre,
-    materia.docente?.nombre ?? 'Docente por asignar',
-  ].filter(Boolean).join(' · ')
-  // Los conteos van en tinta normal: el color queda para el riesgo.
-  const conteos = [
-    ['asistencia', 'asistencias', resumen.asistencias ?? 0],
-    ['falta', 'faltas', resumen.faltas ?? 0],
-    ['retardo', 'retardos', resumen.retardos ?? 0],
-    ['justificada', 'justificadas', resumen.justificados ?? 0],
-  ]
-  const tono = resumen.enRiesgo ? 'text-destructive-foreground' : 'text-foreground'
-
-  return (
-    <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold leading-snug text-foreground">{materia.nombre}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{detalle}</p>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className={`text-xl font-semibold tabular-nums ${sesiones ? tono : 'text-muted-foreground'}`}>{sesiones ? `${pct} %` : '—'}</p>
-          <p className="text-xs text-muted-foreground tabular-nums">{sesiones} {sesiones === 1 ? 'clase' : 'clases'}</p>
-        </div>
-      </div>
-
-      {sesiones > 0 && <div className="mt-3"><AttendanceBar percentage={pct} enRiesgo={resumen.enRiesgo} label={`Asistencia en ${materia.nombre}: ${pct} %`} /></div>}
-      <MargenRiesgo resumen={resumen} className="mt-2" />
-
-      <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground">
-        {conteos.map(([uno, varios, n]) => (
-          <span key={uno}><span className="font-semibold text-foreground">{n}</span> {n === 1 ? uno : varios}</span>
-        ))}
-      </p>
-
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-4">
-        <p className={`flex items-center gap-1.5 text-xs ${(resumen.sinRegistro ?? 0) > 0 ? 'text-warning-foreground' : 'text-muted-foreground'}`}>
-          {(resumen.sinRegistro ?? 0) > 0 && <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />}
-          {(resumen.sinRegistro ?? 0) > 0
-            ? `${resumen.sinRegistro} ${resumen.sinRegistro === 1 ? 'clase' : 'clases'} sin lista de asistencia todavía`
-            : `Última clase: ${formatDate(ultimaSesion)}`}
-        </p>
-        <Link to={`/alumno/materias/${materia.id}`}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-[10px] border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted">
-          Ver detalle<ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
-    </article>
-  )
-}
-
-function AlumnoAsistenciasView() {
-  const [resumen, setResumen] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let active = true
-
-    const cargarResumen = async (silent = false) => {
-      if (!silent) setLoading(true)
-
-      try {
-        const response = await api.get('/asistencias/mis-resumen')
-        if (!active) return
-        setResumen(Array.isArray(response.data) ? response.data : [])
-        setError('')
-      } catch (err) {
-        if (!active) return
-        setError(err.response?.data?.message || 'No se pudo cargar tu resumen de asistencias.')
-      } finally {
-        if (active && !silent) setLoading(false)
-      }
-    }
-
-    cargarResumen()
-    const interval = setInterval(() => {
-      cargarResumen(true).catch(() => {})
-    }, 30000)
-
-    return () => {
-      active = false
-      clearInterval(interval)
-    }
-  }, [])
-
-  const total = resumen.reduce((acc, item) => {
-    for (const clave of ['asistencias', 'faltas', 'retardos', 'justificados', 'sinRegistro']) acc[clave] += item.resumen?.[clave] ?? 0
-    return acc
-  }, { asistencias: 0, faltas: 0, retardos: 0, justificados: 0, sinRegistro: 0 })
-  const registrado = total.asistencias + total.faltas + total.retardos + total.justificados
-  const porcentaje = registrado ? Math.round((total.asistencias / registrado) * 100) : null
-  const enRiesgo = resumen.filter((item) => item.resumen?.enRiesgo).length
-  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
-
-  return (
-    <div className="mx-auto max-w-[76rem] space-y-6">
-      <header>
-        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Mis asistencias</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {loading ? 'Revisando tus asistencias…' : resumen.length === 0 ? 'Tu asistencia por materia aparecerá aquí cuando tus docentes pasen lista.' : (
-            <>
-              {porcentaje != null && <><span className="font-semibold text-foreground">{porcentaje} %</span> de asistencia en general · </>}
-              {plural(resumen.length, 'materia', 'materias')} · {plural(total.faltas, 'falta', 'faltas')} · {plural(total.retardos, 'retardo', 'retardos')}
-              {total.justificados > 0 && ` · ${plural(total.justificados, 'justificada', 'justificadas')}`}
-              {enRiesgo > 0 && <span className="font-medium text-destructive-foreground"> · en riesgo en {plural(enRiesgo, 'materia', 'materias')}</span>}
-            </>
-          )}
-        </p>
-      </header>
-
-      {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-[var(--radius-item)] border border-destructive/45 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div role="status" aria-label="Cargando tus asistencias" className="grid gap-3 xl:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-44 animate-pulse rounded-[var(--radius-card)] border border-border bg-card" />
-          ))}
-        </div>
-      ) : resumen.length > 0 && (
-        <section aria-label="Por materia" className="grid gap-3 xl:grid-cols-2">
-          {resumen.map((item) => (
-            <AlumnoMateriaCard key={item.materia.id} item={item} />
-          ))}
-        </section>
-      )}
-    </div>
-  )
-}
-
 function formatFechaClave(value) {
   const date = parseDateKey(value)
   if (!date) return value
@@ -2092,5 +1940,6 @@ export default function Asistencias() {
 
   if (user?.rol === 'DOCENTE') return <DocenteAsistenciasView />
   if (user?.rol === 'ADMIN') return <AdminAsistenciasView />
-  return <AlumnoAsistenciasView />
+  // La asistencia del alumno vive en Mis materias (y en el detalle de cada una).
+  return <Navigate to="/materias" replace />
 }

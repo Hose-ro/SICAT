@@ -7,7 +7,8 @@ import AvisosAlumno from './components/AvisosAlumno'
 import { useTareaStore } from '../../store/tareaStore'
 import { useClaseStore } from '../../store/claseStore'
 import { plazoTarea } from '../../lib/tareas'
-import { TONO, estadoTareaAlumno, tonoCalificacion } from '../../lib/estadosAlumno'
+import { TONO, estadoTareaAlumno, resultadoCurso, tonoCalificacion } from '../../lib/estadosAlumno'
+import { ResultadoCurso, UnidadesMateria } from './components/CalificacionesMateria'
 import EstadoTareaChip from './components/EstadoTareaChip'
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
 import TaskNotice from '../../components/TaskNotice'
@@ -15,7 +16,39 @@ import TaskNotice from '../../components/TaskNotice'
 const TABS = [
   { key: 'asistencias', label: 'Asistencias' },
   { key: 'tareas', label: 'Tareas' },
+  { key: 'calificaciones', label: 'Calificaciones' },
 ]
+
+/** Las unidades de esta materia y, si ya se cerró, el final del curso. */
+function CalificacionesDeMateria({ materiaId }) {
+  const [datos, setDatos] = useState({ materiaId: null, rows: [], final: null, error: '' })
+  useEffect(() => {
+    let vigente = true
+    api.get('/calificaciones/alumno', { params: { materiaId } })
+      .then((res) => {
+        if (!vigente) return
+        // Por si el servidor manda más de una materia, sólo las filas de ésta.
+        const rows = (res.data?.rows ?? [])
+          .filter((row) => (row.materia?.id ?? materiaId) === materiaId)
+          .sort((a, b) => (a.unidad?.orden ?? 0) - (b.unidad?.orden ?? 0))
+        setDatos({ materiaId, rows, final: resultadoCurso((res.data?.finales ?? []).find((f) => f.materiaId === materiaId)), error: '' })
+      })
+      .catch(() => { if (vigente) setDatos({ materiaId, rows: [], final: null, error: 'No se pudieron cargar tus calificaciones.' }) })
+    return () => { vigente = false }
+  }, [materiaId])
+
+  if (datos.materiaId !== materiaId) return <p role="status" className="text-sm text-muted-foreground">Cargando calificaciones…</p>
+  if (datos.error) return <p role="alert" className="text-sm text-destructive-foreground">{datos.error}</p>
+  if (!datos.rows.length) {
+    return <p className="rounded-2xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">Aún no hay calificaciones en esta materia.</p>
+  }
+  return (
+    <div>
+      <ResultadoCurso resultado={datos.final} />
+      <UnidadesMateria unidades={datos.rows} />
+    </div>
+  )
+}
 
 function TareasMateria({ items }) {
   const porUnidad = items.reduce((acc, item) => {
@@ -60,7 +93,7 @@ export default function MateriaDetalleAlumno() {
   const { id } = useParams()
   const materiaId = Number(id)
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'tareas' ? 'tareas' : 'asistencias'
+  const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab') : 'asistencias'
   const [materia, setMateria] = useState(null)
   const { misEntregas, obtenerMisTareas, loading, error } = useTareaStore()
   const { misClasesActivas, obtenerMisClasesActivas } = useClaseStore()
@@ -128,6 +161,7 @@ export default function MateriaDetalleAlumno() {
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="space-y-5">
         {tab === 'asistencias' && <TablaAsistenciasAlumno materiaId={materiaId} />}
+        {tab === 'calificaciones' && <CalificacionesDeMateria materiaId={materiaId} />}
         {tab === 'tareas' && <TaskNotice error={error} onRetry={() => obtenerMisTareas(materiaId).catch(() => {})} />}
         {tab === 'tareas' && (loading ? (
           <div className="space-y-2">

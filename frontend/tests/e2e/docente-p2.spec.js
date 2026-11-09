@@ -56,7 +56,7 @@ test('el menú dice "Docente", no el valor interno del rol', async ({ page }) =>
   await expect(page.locator('.user__role')).toHaveText('Docente')
 })
 
-for (const ruta of ['/asistencias', '/docente/grupos', '/docente/riesgo', '/docente/solicitudes', '/docente/horario']) {
+for (const ruta of ['/asistencias', '/docente/grupos', '/docente/riesgo', '/docente/justificantes', '/docente/horario']) {
   test(`una sola acción azul y sin errores de axe en ${ruta}`, async ({ page }) => {
     await mockApi(page, 'DOCENTE')
     await page.route('**/api/grupos/mis-grupos', (route) => route.fulfill({ json: [1, 2, 3].map((id) => ({
@@ -66,10 +66,11 @@ for (const ruta of ['/asistencias', '/docente/grupos', '/docente/riesgo', '/doce
       criterio: { porcentaje: 20, minRegistros: 4 },
       alumnos: [0, 1].map((i) => ({ alumno: { id: 20 + i, nombre: `Alumno ${i}`, numeroControl: `2260${i}` }, materia: { id: 1, nombre: 'Matemáticas' }, grupo: grupoA, porcentajeAusencias: 30, faltas: 4, retardos: 1, registros: 12, tendencia: ['FALTA', 'ASISTENCIA', 'FALTA'], tareasVencidas: 2, tareasSinEntregar: 1, ultimoAviso: null })),
     } }))
-    await page.route('**/api/inscripciones/pendientes', (route) => route.fulfill({ json: [
-      { id: 1, alumno: { nombre: 'Rebeca Paredes', numeroControl: '22999' }, materia: { nombre: 'Matemáticas' }, periodo: '2026-B', createdAt: '2026-10-05T10:00:00Z' },
-      { id: 2, alumno: { nombre: 'Saúl Cortés' }, materia: { nombre: 'Matemáticas' }, periodo: '2026-B', createdAt: '2026-10-06T10:00:00Z' },
-    ] }))
+    await page.route('**/api/justificantes', (route) => route.fulfill({ json: [1, 2].map((id) => ({
+      id, motivo: 'Cita médica', estado: 'PENDIENTE', createdAt: '2026-10-06T10:00:00Z', archivoNombre: id === 1 ? 'receta.pdf' : null,
+      alumno: { id: 30 + id, nombre: `Alumno ${id}`, numeroControl: `2260${id}` },
+      sesion: { id: 9, fecha: '2026-10-05T15:00:00Z', unidad: 'Unidad 1', materia: { id: 1, nombre: 'Matemáticas' }, grupo: grupoA },
+    })) }))
     await page.goto(ruta)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await page.waitForTimeout(400)

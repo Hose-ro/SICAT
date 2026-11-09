@@ -109,15 +109,18 @@ export function BaseLayout({ children }) {
 
           {role !== 'JEFE_CARRERA' && (
             <>
-              <NavLink to="/materias" className={navClass} data-tip="Materias" hidden={!'Materias'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+              <NavLink to="/materias" className={navClass} data-tip={role === 'ALUMNO' ? 'Mis materias' : 'Materias'} hidden={!'Materias'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                 <CiRead className="nav__icon" />
-                <span className="nav__label">Materias</span>
+                <span className="nav__label">{role === 'ALUMNO' ? 'Mis materias' : 'Materias'}</span>
               </NavLink>
 
-              <NavLink to="/asistencias" className={navClass} data-tip="Asistencias" hidden={!'Asistencias'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <CiCalendar className="nav__icon" />
-                <span className="nav__label">Asistencias</span>
-              </NavLink>
+              {/* Para el alumno, la asistencia vive en Mis materias. */}
+              {role !== 'ALUMNO' && (
+                <NavLink to="/asistencias" className={navClass} data-tip="Asistencias" hidden={!'Asistencias'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+                  <CiCalendar className="nav__icon" />
+                  <span className="nav__label">Asistencias</span>
+                </NavLink>
+              )}
 
               <NavLink to="/tareas" className={navClass} data-tip="Tareas" hidden={!'Tareas'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                 <CiViewList className="nav__icon" />

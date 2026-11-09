@@ -118,14 +118,14 @@ export function resolveNotificationRoute(notificacion, rol) {
     case 'Asistencias':
     case 'ClaseSesion':
     case 'HorarioMateria':
-      return '/asistencias'
+      return rol === 'ALUMNO' ? '/materias' : '/asistencias'
     case 'ImportacionHorario':
       return rol === 'ADMIN' ? '/admin/horarios-importados' : '/alumno/horario'
     case 'TareasPendientes':
     case 'ReporteTareas':
       return '/tareas'
     case 'ReporteAsistencias':
-      return '/asistencias'
+      return rol === 'ALUMNO' ? '/materias' : '/asistencias'
     case 'Usuario':
       return '/usuarios'
     case 'EntregaTarea':

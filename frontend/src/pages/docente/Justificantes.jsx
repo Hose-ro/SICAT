@@ -65,8 +65,9 @@ function Justificante({ item, procesando, onRevisar }) {
         </div>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button disabled={procesando} onClick={() => onRevisar(item, true)}>Aceptar</Button>
-          <Button variant="outline" disabled={procesando} onClick={() => setRechazando(true)}>No aceptar</Button>
+          {/* Con varios en la lista no hay una acción principal: ninguno va en azul. */}
+          <Button variant="outline" disabled={procesando} onClick={() => onRevisar(item, true)}>Aceptar</Button>
+          <Button variant="ghost" disabled={procesando} onClick={() => setRechazando(true)}>No aceptar</Button>
         </div>
       ))}
     </li>

@@ -21,10 +21,8 @@ test('el riesgo se dice en clases: cuántas faltas para entrar y cuántas asiste
   await page.goto('/dashboard')
   // POO: 30 registros, 10 ausencias (33 %): 4 asistencias seguidas la sacan (10 de 34 = 29 %).
   await expect(page.getByRole('region', { name: 'Alertas' })).toContainText('Para salir: 4 asistencias seguidas, sin retardo')
-  await page.goto('/asistencias')
-  await expect(page.getByRole('article').filter({ hasText: 'Programación Orientada a Objetos' })).toContainText('Para salir del riesgo: 4 asistencias seguidas')
   await page.goto('/materias')
-  await expect(page.getByRole('link', { name: /Programación Orientada a Objetos/ })).toContainText('Para salir del riesgo')
+  await expect(page.getByRole('link', { name: /Programación Orientada a Objetos/ })).toContainText('Para salir del riesgo: 4 asistencias seguidas')
   await expect(page.getByRole('link', { name: /Programación Orientada a Objetos/ })).toContainText('Uno es sólo para ti')
   if (OUT) await page.screenshot({ path: `${OUT}/mis-materias.png`, fullPage: true })
 })
@@ -45,4 +43,21 @@ test('Calificaciones muestra el final del curso cuando el docente lo cerró', as
   await expect(discretas).toContainText('Acreditada · Notable')
   await expect(page.getByRole('region', { name: /Cálculo Integral/ })).not.toContainText('Final del curso')
   if (OUT) await page.screenshot({ path: `${OUT}/calificaciones.png`, fullPage: true })
+})
+
+test('la materia reúne asistencia, tareas y calificaciones; Asistencias sale del menú', async ({ page }) => {
+  await prepararAlumno(page)
+  await page.goto('/materias')
+  const menu = page.getByRole('complementary', { name: 'Menú principal' })
+  await expect(menu.getByRole('link', { name: 'Mis materias' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Asistencias' })).toHaveCount(0)
+
+  await page.goto('/alumno/materias/1?tab=calificaciones')
+  await expect(page.getByRole('tab', { name: 'Calificaciones' })).toHaveAttribute('aria-selected', 'true')
+  const panel = page.getByRole('tabpanel')
+  await expect(panel).toContainText('Final del curso')
+  await expect(panel).toContainText('Acreditada · Notable')
+  await expect(panel.getByText('Unidad 1')).toBeVisible()
+  await expect(panel).toContainText('92')
+  if (OUT) await page.screenshot({ path: `${OUT}/materia-calificaciones.png`, fullPage: true })
 })

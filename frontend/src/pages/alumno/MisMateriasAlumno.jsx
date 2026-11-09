@@ -11,7 +11,7 @@ function Fila({ etiqueta, children }) {
   return (
     <div className="flex gap-3 py-2 text-sm">
       <dt className="w-28 shrink-0 text-muted-foreground">{etiqueta}</dt>
-      <dd className="min-w-0 text-foreground">{children}</dd>
+      <dd className="min-w-0 flex-1 text-foreground">{children}</dd>
     </div>
   )
 }
@@ -35,11 +35,23 @@ function FichaMateria({ materia, resumen, tareas, clase, avisos }) {
         </div>
         <dl className="mt-3 divide-y divide-border border-t border-border">
           <Fila etiqueta="Asistencia">
-            {conAsistencia
-              ? <span className={resumen.enRiesgo ? 'font-medium text-destructive-foreground' : ''}>
+            {conAsistencia ? (
+              <>
+                <span className={resumen.enRiesgo ? 'font-medium text-destructive-foreground' : ''}>
                   {resumen.porcentaje} % · {plural(resumen.faltas, 'falta', 'faltas')}
+                  {resumen.retardos > 0 && ` · ${plural(resumen.retardos, 'retardo', 'retardos')}`}
                 </span>
-              : <span className="text-muted-foreground">Sin listas de asistencia aún</span>}
+                <span role="meter" aria-label={`Asistencia en ${materia.nombre}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resumen.porcentaje}
+                  className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <span className={`block h-full rounded-full ${resumen.enRiesgo ? 'bg-destructive' : 'bg-success'}`} style={{ width: `${resumen.porcentaje}%` }} />
+                </span>
+                {resumen.sinRegistro > 0 && (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {plural(resumen.sinRegistro, 'clase sin lista de asistencia', 'clases sin lista de asistencia')}
+                  </span>
+                )}
+              </>
+            ) : <span className="text-muted-foreground">Sin listas de asistencia aún</span>}
           </Fila>
           <Fila etiqueta="Por hacer">
             {tareas.length
@@ -61,6 +73,22 @@ function FichaMateria({ materia, resumen, tareas, clase, avisos }) {
         <MargenRiesgo resumen={resumen} className="mt-3" />
       </Link>
     </li>
+  )
+}
+
+/** Lo que antes decía Asistencias: el porcentaje general y dónde hay riesgo. */
+function ResumenGeneral({ fichas }) {
+  const total = fichas.reduce((acc, { resumen }) => {
+    for (const clave of ['asistencias', 'faltas', 'retardos', 'total']) acc[clave] += resumen?.[clave] ?? 0
+    return acc
+  }, { asistencias: 0, faltas: 0, retardos: 0, total: 0 })
+  const enRiesgo = fichas.filter((f) => f.resumen?.enRiesgo).length
+  return (
+    <p className="mt-1 text-sm text-muted-foreground">
+      {plural(fichas.length, 'materia', 'materias')}
+      {total.total > 0 && <> · <span className="font-semibold text-foreground">{Math.round((total.asistencias / total.total) * 100)} %</span> de asistencia · {plural(total.faltas, 'falta', 'faltas')} · {plural(total.retardos, 'retardo', 'retardos')}</>}
+      {enRiesgo > 0 && <span className="font-medium text-destructive-foreground"> · en riesgo en {plural(enRiesgo, 'materia', 'materias')}</span>}
+    </p>
   )
 }
 
@@ -116,7 +144,7 @@ export default function MisMateriasAlumno() {
     <div className="mx-auto max-w-[76rem] space-y-5">
       <header>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Mis materias</h1>
-        {datos && fichas.length > 0 && <p className="mt-1 text-sm text-muted-foreground">{plural(fichas.length, 'materia', 'materias')}</p>}
+        {datos && fichas.length > 0 && <ResumenGeneral fichas={fichas} />}
       </header>
       {error ? (
         <p role="alert" className="text-sm text-destructive-foreground">{error}</p>
