@@ -12,6 +12,7 @@ import SexoBadge from '../components/SexoBadge'
 import AsistenciaSesionPanel from './docente/components/AsistenciaSesionPanel'
 import VistaPreviaReporteModal from './docente/components/VistaPreviaReporteModal'
 import ReporteAsistenciasCalendario from './docente/components/ReporteAsistenciasCalendario'
+import { RIESGO_FALTAS } from '../lib/estadosAlumno'
 
 function formatDate(value) {
   if (!value) return 'Sin fecha'
@@ -994,11 +995,10 @@ function FiltroToolbar({
   )
 }
 
-const TONO_ASISTENCIA = (pct) => (pct >= 85 ? 'success' : pct >= 70 ? 'warning' : 'destructive')
-
-function AttendanceBar({ percentage, label }) {
+// Mismo criterio de riesgo que Inicio y el docente (`enRiesgo` del servidor).
+function AttendanceBar({ percentage, label, enRiesgo }) {
   const pct = Math.min(100, Math.max(0, percentage ?? 0))
-  const relleno = { success: 'bg-success', warning: 'bg-warning', destructive: 'bg-destructive' }[TONO_ASISTENCIA(pct)]
+  const relleno = enRiesgo ? 'bg-destructive' : 'bg-success'
   return (
     <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={label}>
       <div className={`h-full rounded-full ${relleno}`} style={{ width: `${pct}%` }} />
@@ -1015,13 +1015,14 @@ function AlumnoMateriaCard({ item }) {
     grupo ? `${grupo.nombre} · ${grupo.periodo}` : materia.carrera?.nombre,
     materia.docente?.nombre ?? 'Docente por asignar',
   ].filter(Boolean).join(' · ')
+  // Los conteos van en tinta normal: el color queda para el riesgo.
   const conteos = [
-    ['asistencia', 'asistencias', resumen.asistencias ?? 0, 'text-success-foreground'],
-    ['falta', 'faltas', resumen.faltas ?? 0, 'text-destructive-foreground'],
-    ['retardo', 'retardos', resumen.retardos ?? 0, 'text-warning-foreground'],
-    ['justificada', 'justificadas', resumen.justificados ?? 0, 'text-primary-ink'],
+    ['asistencia', 'asistencias', resumen.asistencias ?? 0],
+    ['falta', 'faltas', resumen.faltas ?? 0],
+    ['retardo', 'retardos', resumen.retardos ?? 0],
+    ['justificada', 'justificadas', resumen.justificados ?? 0],
   ]
-  const tono = { success: 'text-success-foreground', warning: 'text-warning-foreground', destructive: 'text-destructive-foreground' }[TONO_ASISTENCIA(pct)]
+  const tono = resumen.enRiesgo ? 'text-destructive-foreground' : 'text-foreground'
 
   return (
     <article className="flex flex-col rounded-[var(--radius-card)] border border-border bg-card p-5">
@@ -1036,11 +1037,16 @@ function AlumnoMateriaCard({ item }) {
         </div>
       </div>
 
-      {sesiones > 0 && <div className="mt-3"><AttendanceBar percentage={pct} label={`Asistencia en ${materia.nombre}: ${pct} %`} /></div>}
+      {sesiones > 0 && <div className="mt-3"><AttendanceBar percentage={pct} enRiesgo={resumen.enRiesgo} label={`Asistencia en ${materia.nombre}: ${pct} %`} /></div>}
+      {resumen.enRiesgo && (
+        <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-destructive-foreground">
+          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />{RIESGO_FALTAS}
+        </p>
+      )}
 
       <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground">
-        {conteos.map(([uno, varios, n, color]) => (
-          <span key={uno}><span className={`font-semibold ${n ? color : ''}`}>{n}</span> {n === 1 ? uno : varios}</span>
+        {conteos.map(([uno, varios, n]) => (
+          <span key={uno}><span className="font-semibold text-foreground">{n}</span> {n === 1 ? uno : varios}</span>
         ))}
       </p>
 
@@ -1101,7 +1107,7 @@ function AlumnoAsistenciasView() {
   }, { asistencias: 0, faltas: 0, retardos: 0, justificados: 0, sinRegistro: 0 })
   const registrado = total.asistencias + total.faltas + total.retardos + total.justificados
   const porcentaje = registrado ? Math.round((total.asistencias / registrado) * 100) : null
-  const tono = porcentaje == null ? '' : { success: 'text-success-foreground', warning: 'text-warning-foreground', destructive: 'text-destructive-foreground' }[TONO_ASISTENCIA(porcentaje)]
+  const enRiesgo = resumen.filter((item) => item.resumen?.enRiesgo).length
   const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 
   return (
@@ -1111,9 +1117,10 @@ function AlumnoAsistenciasView() {
         <p className="mt-1.5 text-sm text-muted-foreground">
           {loading ? 'Revisando tus asistencias…' : resumen.length === 0 ? 'Tu asistencia por materia aparecerá aquí cuando tus docentes pasen lista.' : (
             <>
-              {porcentaje != null && <><span className={`font-semibold ${tono}`}>{porcentaje} %</span> de asistencia en general · </>}
+              {porcentaje != null && <><span className="font-semibold text-foreground">{porcentaje} %</span> de asistencia en general · </>}
               {plural(resumen.length, 'materia', 'materias')} · {plural(total.faltas, 'falta', 'faltas')} · {plural(total.retardos, 'retardo', 'retardos')}
               {total.justificados > 0 && ` · ${plural(total.justificados, 'justificada', 'justificadas')}`}
+              {enRiesgo > 0 && <span className="font-medium text-destructive-foreground"> · en riesgo en {plural(enRiesgo, 'materia', 'materias')}</span>}
             </>
           )}
         </p>

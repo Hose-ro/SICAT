@@ -7,7 +7,6 @@ import {
   CalendarOff,
   ClipboardCheck,
   GraduationCap,
-  Radio,
   Upload,
   UserX,
 } from 'lucide-react'
@@ -17,16 +16,15 @@ import { buttonVariants } from '@/components/ui/buttonVariants'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '../../store/authStore'
 import { plazoTarea } from '../../lib/tareas'
+import { RIESGO_FALTAS, TONO, estadoTareaAlumno, tonoCalificacion } from '../../lib/estadosAlumno'
+import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
+import EstadoTareaChip from './components/EstadoTareaChip'
 import { pedirPermisoAvisos, permisoAvisos } from '../../lib/avisosSistema'
 
 const CLASES_ACTIVAS_MS = 30000
 
-const MOTIVO_TAREA = {
-  corregir: { etiqueta: 'Para corregir', clase: 'bg-warning/22 text-warning-foreground' },
-  atrasada: { etiqueta: 'Atrasada', clase: 'bg-destructive/18 text-destructive-foreground' },
-  hoy: { etiqueta: 'Vence hoy', clase: 'bg-warning/22 text-warning-foreground' },
-  pendiente: { etiqueta: 'Por entregar', clase: 'bg-muted text-muted-foreground' },
-}
+// Estado compartido (lib/estadosAlumno) → motivo para ordenar lo pendiente.
+const MOTIVO_DE_ESTADO = { corregir: 'corregir', atrasada: 'atrasada', hoy: 'hoy', 'por-entregar': 'pendiente' }
 const ORDEN_MOTIVO = { corregir: 0, atrasada: 1, hoy: 2, pendiente: 3 }
 
 const normalizar = (texto) =>
@@ -47,11 +45,8 @@ export function tareasPorHacer(items, ahora = new Date()) {
       puedeEditarEntrega && tarea.estado !== 'CERRADA' &&
       (!miEntrega || miEntrega.estadoRevision === 'INCORRECTA'))
     .map((item) => {
-      const plazo = plazoTarea(item.tarea, ahora)
-      const motivo = item.miEntrega?.estadoRevision === 'INCORRECTA'
-        ? 'corregir'
-        : plazo.vencido ? 'atrasada' : plazo.dias === 0 ? 'hoy' : 'pendiente'
-      return { ...item, plazo, motivo }
+      const estado = estadoTareaAlumno(item, ahora)
+      return { ...item, plazo: plazoTarea(item.tarea, ahora), estado, motivo: MOTIVO_DE_ESTADO[estado.clave] ?? 'pendiente' }
     })
     .sort((a, b) =>
       ORDEN_MOTIVO[a.motivo] - ORDEN_MOTIVO[b.motivo] ||
@@ -122,28 +117,7 @@ function ClasesEnCurso({ clases }) {
   if (!clases.length) return null
   return (
     <div className="space-y-2">
-      {clases.map((sesion) => (
-        <Link
-          key={sesion.id}
-          to={`/alumno/materias/${sesion.materia?.id}`}
-          role="status"
-          className="flex items-start gap-3 rounded-2xl border-2 border-primary/40 bg-primary/10 p-4 text-foreground transition hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-        >
-          <span className="relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Radio className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold">
-              Clase en curso: {sesion.materia?.nombre}
-            </span>
-            <span className="block text-sm text-muted-foreground">
-              {[sesion.docente?.nombre && `${sesion.docente.nombre} inició la clase`, sesion.horarioMateria?.aula?.nombre]
-                .filter(Boolean).join(' · ')}
-              {' — está pasando lista.'}
-            </span>
-          </span>
-        </Link>
-      ))}
+      {clases.map((sesion) => <ClaseEnCursoAviso key={sesion.id} sesion={sesion} enlace />)}
     </div>
   )
 }
@@ -168,7 +142,7 @@ function TareasPendientes({ tareas }) {
   if (!tareas.length) return <Vacio>No tienes tareas por entregar. ¡Vas al día!</Vacio>
   return (
     <ul className="divide-y divide-border">
-      {tareas.slice(0, 5).map(({ tarea, motivo, plazo }) => (
+      {tareas.slice(0, 5).map(({ tarea, motivo, plazo, estado }) => (
         <li key={tarea.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
           {/* En teléfono el título va en su propio renglón para que se lea completo. */}
           <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
@@ -177,9 +151,7 @@ function TareasPendientes({ tareas }) {
               {[tarea.materia?.nombre, plazo.relativo].filter(Boolean).join(' · ')}
             </p>
           </div>
-          <span className={`mr-auto rounded-full px-2.5 py-0.5 text-xs font-medium sm:mr-0 ${MOTIVO_TAREA[motivo].clase}`}>
-            {MOTIVO_TAREA[motivo].etiqueta}
-          </span>
+          <EstadoTareaChip estado={estado} className="mr-auto sm:mr-0" />
           <Link
             to={`/alumno/tareas/${tarea.id}`}
             aria-label={`${motivo === 'corregir' ? 'Corregir' : 'Entregar'} ${tarea.titulo}`}
@@ -254,7 +226,7 @@ function MisFaltas({ materias }) {
           </div>
           <p className={`mt-1 text-xs ${resumen.enRiesgo ? 'font-medium text-destructive-foreground' : 'text-muted-foreground'}`}>
             {resumen.enRiesgo && <AlertTriangle className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />}
-            {resumen.porcentaje} % de asistencia{resumen.enRiesgo ? ' · en riesgo por faltas y retardos' : ''}
+            {resumen.porcentaje} % de asistencia{resumen.enRiesgo ? ` · ${RIESGO_FALTAS.toLowerCase()}` : ''}
           </p>
         </li>
       ))}
@@ -269,9 +241,7 @@ function CalificacionesRecientes({ items }) {
       {items.map(({ tarea, miEntrega }) => (
         <li key={tarea.id}>
           <Link to={`/alumno/tareas/${tarea.id}`} className="group flex items-start gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
-            <span className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-xl text-base font-semibold tabular-nums ${
-              miEntrega.calificacion >= 70 ? 'bg-success/18 text-success-foreground' : 'bg-warning/22 text-warning-foreground'
-            }`}>
+            <span className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-xl text-base font-semibold tabular-nums ${TONO[tonoCalificacion(miEntrega.calificacion)]}`}>
               {miEntrega.calificacion}
             </span>
             <span className="min-w-0">

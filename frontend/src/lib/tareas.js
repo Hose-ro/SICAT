@@ -113,15 +113,6 @@ export function etiquetaEstadoDocente(estado, tarea) {
  * Etiqueta del estado para el alumno. En clase, "no presentó" sólo si el
  * docente lo registró (`registrada`); si no, todavía no hay calificación.
  */
-export function etiquetaEstadoAlumno(estado, tarea, registrada = false) {
-  if (esEnClase(tarea)) {
-    if (estado === 'NO_ENTREGADA') return registrada ? 'No presentó' : 'Sin calificar'
-    if (estado === 'PENDIENTE') return 'En clase'
-    if (estado === 'ENTREGADA') return 'Por calificar'
-  }
-  return DELIVERY_STATE_LABEL[estado] ?? estado
-}
-
 /** Estado de una fila de GET /tareas/:id/entregas visto por el docente. */
 export function estadoDocente(entrega) {
   if (!entrega || entrega.esSintetica) return entrega?.estadoRevision === 'NO_ENTREGADA' ? 'NO_ENTREGADA' : 'PENDIENTE'

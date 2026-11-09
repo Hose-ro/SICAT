@@ -8,16 +8,9 @@ import { useTareaStore } from '../../store/tareaStore'
 import TaskCriteria from '../../components/TaskCriteria'
 import TaskNotice from '../../components/TaskNotice'
 import EquiposTarea from '../../components/EquiposTarea'
-import { deliveryHelp, esEnClase, etiquetaEstadoAlumno, taskFileUrl } from '../../lib/tareas'
-
-const STATE_CLASS = {
-  PENDIENTE: 'bg-muted text-foreground',
-  ENTREGADA: "bg-primary/10 text-primary-ink",
-  REVISADA: "bg-primary/10 text-primary-ink",
-  INCORRECTA: "bg-destructive/18 text-destructive-foreground",
-  CALIFICADA: 'bg-success/18 text-foreground',
-  NO_ENTREGADA: 'bg-warning/18 text-foreground',
-}
+import { deliveryHelp, esEnClase, taskFileUrl } from '../../lib/tareas'
+import { estadoTareaAlumno } from '../../lib/estadosAlumno'
+import EstadoTareaChip from './components/EstadoTareaChip'
 
 function formatDateTime(date) {
   if (!date) return 'Sin fecha'
@@ -46,8 +39,8 @@ export default function TareaDetalleAlumno() {
     return <TaskNotice error={error || 'No fue posible cargar la tarea.'} onRetry={() => obtenerDetalle(Number(id)).catch(() => {})} />
   }
 
-  const estadoAlumno = tareaActiva.estadoAlumno || tareaActiva.miEntrega?.estadoRevision || 'PENDIENTE'
   const miEntrega = tareaActiva.miEntrega || null
+  const estado = estadoTareaAlumno({ tarea: tareaActiva, miEntrega, estadoAlumno: tareaActiva.estadoAlumno, puedeEditarEntrega: tareaActiva.puedeEditarEntrega })
 
   const calificacion = typeof miEntrega?.calificacion === 'number' ? miEntrega.calificacion : miEntrega?.calificacionTipo
   const enlaceArchivo = 'inline-flex min-h-9 items-center gap-2 rounded-[10px] border border-border bg-background px-3 text-sm text-foreground underline-offset-4 transition-colors hover:bg-muted hover:underline'
@@ -60,9 +53,7 @@ export default function TareaDetalleAlumno() {
 
       <header className="space-y-2">
         <div className="flex flex-wrap gap-2">
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATE_CLASS[estadoAlumno] || 'bg-muted text-foreground'}`}>
-            {etiquetaEstadoAlumno(estadoAlumno, tareaActiva, Boolean(miEntrega))}
-          </span>
+          <EstadoTareaChip estado={estado} />
           {miEntrega?.fueTardia && (
             <span className="rounded-full bg-warning/20 px-2.5 py-0.5 text-xs font-medium text-warning-foreground">Entrega tardía</span>
           )}
@@ -104,7 +95,7 @@ export default function TareaDetalleAlumno() {
           </dl>
 
           {miEntrega?.observacion && (
-            <div className="mt-5 rounded-[var(--radius-item)] bg-success/18 px-4 py-3 text-sm text-foreground">
+            <div className="mt-5 rounded-[var(--radius-item)] bg-muted/60 px-4 py-3 text-sm text-foreground">
               <p className="font-medium">Observación de tu docente</p>
               <p className="mt-1">{miEntrega.observacion}</p>
             </div>

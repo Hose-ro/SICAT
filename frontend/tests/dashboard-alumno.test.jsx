@@ -78,9 +78,11 @@ test('el inicio resume lo pendiente, avisa la clase en curso y ofrece acciones r
  expect(screen.getByText(/vas en riesgo por faltas en 1 materia/)).toBeTruthy()
 
  const enCurso = (await screen.findByText('Clase en curso: Cálculo')).closest('a')
- expect(enCurso.getAttribute('role')).toBe('status')
- expect(enCurso.textContent).toContain('Clase en curso: Cálculo')
- expect(enCurso.textContent).toContain('Prof. Ruiz inició la clase · Aula 3')
+ // El aviso vive en un role="status"; el enlace conserva su nombre accesible.
+ expect(enCurso.parentElement.getAttribute('role')).toBe('status')
+ expect(enCurso.getAttribute('role')).toBeNull()
+ expect(screen.getByRole('link', { name: /Clase en curso: Cálculo/ })).toBe(enCurso)
+ expect(enCurso.textContent).toContain('Prof. Ruiz está pasando lista · Aula 3')
  expect(enCurso.getAttribute('href')).toBe('/alumno/materias/1')
 
  const rapidas = within(screen.getByRole('navigation', { name: 'Acciones rápidas' }))

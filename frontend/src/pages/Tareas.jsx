@@ -8,16 +8,9 @@ import { useTareaStore } from '../store/tareaStore'
 
 import TaskNotice from '../components/TaskNotice'
 import TareasDocente from './docente/TareasDocente'
-import { TASK_TYPE_LABEL, etiquetaEstadoAlumno, searchTasks, taskError, deliveryHelp, tipoActividad } from '../lib/tareas'
-
-const DELIVERY_STATE_CLASS = {
-  PENDIENTE: 'bg-muted text-foreground',
-  ENTREGADA: "bg-primary/10 text-primary-ink",
-  REVISADA: "bg-primary/10 text-primary-ink",
-  INCORRECTA: "bg-destructive/18 text-destructive-foreground",
-  CALIFICADA: 'bg-success/18 text-foreground',
-  NO_ENTREGADA: 'bg-warning/18 text-foreground',
-}
+import { TASK_TYPE_LABEL, searchTasks, taskError, deliveryHelp, tipoActividad } from '../lib/tareas'
+import { estadoTareaAlumno, tonoCalificacion } from '../lib/estadosAlumno'
+import EstadoTareaChip from './alumno/components/EstadoTareaChip'
 
 function formatDateTime(date) {
   if (!date) return 'Sin fecha'
@@ -103,11 +96,11 @@ function AlumnoTareasModule() {
         </SelectField>
         <SelectField label="Estado" value={filters.estado} onChange={(event) => setFilters((prev) => ({ ...prev, estado: event.target.value }))}>
           <option value="">Todos</option>
-          <option value="PENDIENTE">Pendientes</option>
-          <option value="ENTREGADA">Por revisar por el docente</option>
+          <option value="PENDIENTE">Por entregar</option>
+          <option value="INCORRECTA">Para corregir</option>
+          <option value="ENTREGADA">Entregadas</option>
           <option value="REVISADA">Revisadas</option>
           <option value="CALIFICADA">Calificadas</option>
-          <option value="INCORRECTA">Requieren atención</option>
           <option value="NO_ENTREGADA">No entregadas</option>
         </SelectField>
         <SelectField label="Ordenar por" value={order} onChange={(event) => setOrder(event.target.value)}>
@@ -135,7 +128,8 @@ function AlumnoTareasModule() {
         </div>
       ) : (
         <ul className="divide-y divide-border rounded-[var(--radius-card)] border border-border bg-card">
-          {filteredTasks.map(({ tarea, miEntrega, estadoAlumno, puedeEditarEntrega }) => {
+          {filteredTasks.map((item) => {
+            const { tarea, miEntrega, puedeEditarEntrega } = item
             const calificacion = typeof miEntrega?.calificacion === 'number' ? miEntrega.calificacion : miEntrega?.calificacionTipo
             const observacion = miEntrega?.observacion || tarea.miEntrega?.observacion
             const accion = tarea.tipoEntrega !== 'PRESENCIAL' && puedeEditarEntrega ? miEntrega ? 'Ver y actualizar entrega' : 'Entregar tarea' : 'Ver tarea'
@@ -143,9 +137,7 @@ function AlumnoTareasModule() {
               <li key={tarea.id} className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_14rem] lg:items-start">
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap gap-2">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${DELIVERY_STATE_CLASS[estadoAlumno] || 'bg-muted text-foreground'}`}>
-                      {etiquetaEstadoAlumno(estadoAlumno, tarea, Boolean(miEntrega))}
-                    </span>
+                    <EstadoTareaChip estado={estadoTareaAlumno(item)} />
                     <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                       {tipoActividad(tarea).singular} · {TASK_TYPE_LABEL[tarea.tipoEntrega] || tarea.tipoEntrega}
                     </span>
@@ -172,7 +164,7 @@ function AlumnoTareasModule() {
                 <div className="flex flex-wrap items-center justify-between gap-3 lg:flex-col lg:items-end lg:text-right">
                   <div>
                     <p className="text-xs text-muted-foreground">Calificación</p>
-                    <p className="text-xl font-semibold tabular-nums text-foreground">{calificacion ?? 'Sin calificar'}</p>
+                    <p className={`text-xl font-semibold tabular-nums ${tonoCalificacion(calificacion) === 'alerta' ? 'text-destructive-foreground' : 'text-foreground'}`}>{calificacion ?? 'Sin calificar'}</p>
                     <p className="mt-1 max-w-[14rem] text-xs text-muted-foreground">{deliveryHelp(tarea, miEntrega, puedeEditarEntrega)}</p>
                   </div>
                   <Link to={`/alumno/tareas/${tarea.id}`}

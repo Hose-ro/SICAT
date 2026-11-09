@@ -3,12 +3,13 @@ import Modal from '@/components/Modal'
 import { notify } from '@/lib/feedback'
 import { useEffect, useState } from 'react'
 import { useAsistenciaStore } from '../../../store/asistenciaStore'
-import AttendanceBadge from '../../../components/AttendanceBadge'
+import { AlertTriangle } from 'lucide-react'
+import { RIESGO_FALTAS, estaEnRiesgo } from '../../../lib/estadosAlumno'
 
 const ESTADO_CONFIG = {
   ASISTENCIA:  { label: 'Asistencia',  bg: "bg-success/18", text: "text-success-foreground", ring: "ring-ring", dot: "bg-success" },
   FALTA:       { label: 'Falta',       bg: "bg-destructive/18",    text: "text-destructive-foreground",    ring: "ring-ring",    dot: "bg-destructive"    },
-  RETARDO:     { label: 'Retardo',     bg: "bg-warning/18",   text: "text-warning-foreground",   ring: "ring-ring",   dot: "bg-warning/22"   },
+  RETARDO:     { label: 'Retardo',     bg: "bg-warning/18",   text: "text-warning-foreground",   ring: "ring-ring",   dot: "bg-warning"   },
   JUSTIFICADA: { label: 'Justificada', bg: "bg-accent",     text: "text-primary-ink",     ring: "ring-ring",     dot: "bg-primary"     },
 }
 
@@ -16,22 +17,10 @@ function EstadoBadge({ estado }) {
   const cfg = ESTADO_CONFIG[estado]
   if (!cfg) return <span className="text-xs text-muted-foreground">Sin registro</span>
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${cfg.bg} ${cfg.text} ${cfg.ring}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${cfg.bg} ${cfg.text}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
       {cfg.label}
     </span>
-  )
-}
-
-function SummaryChip({ estado, count }) {
-  const cfg = ESTADO_CONFIG[estado]
-  if (!cfg || count === 0) return null
-  return (
-    <div className={`flex items-center gap-1.5 rounded-xl px-3 py-2 ring-1 ${cfg.bg} ${cfg.ring}`}>
-      <span className={`h-2 w-2 rounded-full ${cfg.dot}`} />
-      <span className={`text-xs font-semibold ${cfg.text}`}>{count}</span>
-      <span className={`text-[11px] ${cfg.text}`}>{cfg.label.toLowerCase()}{count !== 1 ? 's' : ''}</span>
-    </div>
   )
 }
 
@@ -86,6 +75,11 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
   const pctAsistencia = totalRegistrado > 0
     ? Math.round(((totales.ASISTENCIA ?? 0) / totalRegistrado) * 100)
     : null
+
+  // El riesgo es del periodo completo, no de la unidad elegida.
+  const registradas = misAsistencias.filter((a) => a.estado)
+  const enRiesgo = estaEnRiesgo(registradas.length, registradas.filter((a) => a.estado === 'FALTA' || a.estado === 'RETARDO').length)
+  const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 
   const hoy = new Date().toDateString()
   const asistenciaDeHoy = filtradas.find((a) => new Date(a.fecha).toDateString() === hoy)
@@ -143,15 +137,16 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {['ASISTENCIA', 'FALTA', 'RETARDO', 'JUSTIFICADA'].map((e) => (
-            <SummaryChip key={e} estado={e} count={totales[e] ?? 0} />
-          ))}
-          {pctAsistencia !== null && (
-            <div className="flex items-center gap-2">
-              <AttendanceBadge percentage={pctAsistencia} />
-              <span className="text-[11px] text-muted-foreground">asistencia</span>
-            </div>
+        <div className="min-w-0 text-sm text-muted-foreground">
+          <p className="tabular-nums">
+            {pctAsistencia !== null && <><span className={`font-semibold ${enRiesgo ? 'text-destructive-foreground' : 'text-foreground'}`}>{pctAsistencia} %</span> de asistencia · </>}
+            {plural(totales.FALTA ?? 0, 'falta', 'faltas')} · {plural(totales.RETARDO ?? 0, 'retardo', 'retardos')}
+            {(totales.JUSTIFICADA ?? 0) > 0 && ` · ${plural(totales.JUSTIFICADA, 'justificada', 'justificadas')}`}
+          </p>
+          {enRiesgo && (
+            <p className="mt-1 flex items-center gap-1.5 font-medium text-destructive-foreground">
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />{RIESGO_FALTAS}
+            </p>
           )}
         </div>
 
