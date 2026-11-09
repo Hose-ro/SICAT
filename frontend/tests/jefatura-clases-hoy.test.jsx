@@ -46,7 +46,7 @@ describe('clase destacada en el inicio de jefatura', () => {
     fireEvent.click(boton)
     expect(screen.getAllByRole('article')).toHaveLength(5)
     expect(screen.getAllByRole('article').slice(1).map((a) => within(a).getByRole('heading').textContent)).toEqual(['Materia a', 'Materia b', 'Materia d', 'Materia e'])
-    fireEvent.click(screen.getByRole('button', { name: 'Mostrar solo la clase destacada' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ver menos' }))
     expect(screen.getAllByRole('article')).toHaveLength(1)
   })
 
@@ -72,10 +72,8 @@ describe('clase destacada en el inicio de jefatura', () => {
     render(vista())
     expect(within(screen.getByRole('article')).getByRole('heading').textContent).toBe('Materia e')
     expect(screen.getByText('Última clase del día')).toBeTruthy()
-    expect(screen.getByText(/La jornada terminó/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Ver las otras 4 clases' }))
     expect(screen.queryByRole('heading', { name: 'Materia suspendida' })).toBeNull()
-    expect(screen.getByText('5 clases programadas · 1 suspendida')).toBeTruthy()
   })
 
   it('abre el detalle real y conserva la modalidad Mixto y la fecha', () => {

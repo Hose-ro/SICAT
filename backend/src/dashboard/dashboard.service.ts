@@ -139,6 +139,7 @@ export class DashboardService {
       solicitudes,
       grupos,
       clasesProgramadas,
+      justificantes,
     ] = await Promise.all([
       this.clases.obtenerPanelDocente(docenteId),
       this.prisma.materia.findMany({
@@ -213,6 +214,13 @@ export class DashboardService {
       }),
       this.prisma.horarioMateria.count({
         where: { docenteId, activo: true },
+      }),
+      // Justificantes que esperan su decisión (si ya cambió la falta, no cuentan).
+      this.prisma.justificante.count({
+        where: {
+          estado: 'PENDIENTE',
+          asistencia: { estado: 'FALTA', claseSesion: { docenteId } },
+        },
       }),
     ]);
 
@@ -331,6 +339,7 @@ export class DashboardService {
         entregasSinCalificar: entregas.length,
         alumnosEnRiesgo: alumnosEnRiesgo.size,
         solicitudes,
+        justificantes,
       },
       materias: resumenMaterias,
       configuracion: {
@@ -442,7 +451,8 @@ export class DashboardService {
             calificacion: promedio(
               filasPromedio.map((row) => row.calificacionFinal),
             ),
-            promedioHastaUnidad: corte < 0 ? null : ordenadas[corte].unidad.nombre,
+            promedioHastaUnidad:
+              corte < 0 ? null : ordenadas[corte].unidad.nombre,
             registros,
             faltas,
             retardos,

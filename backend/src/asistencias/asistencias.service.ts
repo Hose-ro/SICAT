@@ -406,6 +406,17 @@ export class AsistenciasService {
         alumnoId,
         claseSesionId: { in: sesiones.map((sesion) => sesion.id) },
       },
+      include: {
+        justificante: {
+          select: {
+            id: true,
+            estado: true,
+            motivo: true,
+            respuesta: true,
+            archivoNombre: true,
+          },
+        },
+      },
     });
 
     const mapaAsistencias = new Map(
@@ -491,6 +502,7 @@ export class AsistenciasService {
           grupo: sesion.grupo,
           estado: asistencia?.estado ?? null,
           observacion: asistencia?.observacion ?? null,
+          justificante: asistencia?.justificante ?? null,
         };
       });
     for (const suspension of diasSinClases.values()) {
@@ -584,30 +596,6 @@ export class AsistenciasService {
           ),
         },
       };
-    });
-  }
-
-  async justificarFalta(
-    asistenciaId: number,
-    alumnoId: number,
-    justificacion: string,
-    archivoUrl?: string,
-  ) {
-    const asistencia = await this.prisma.asistencia.findUnique({
-      where: { id: asistenciaId },
-    });
-    if (!asistencia) throw new NotFoundException('Asistencia no encontrada');
-    if (asistencia.alumnoId !== alumnoId) throw new ForbiddenException();
-    if (asistencia.estado !== 'FALTA')
-      throw new ForbiddenException('Solo se pueden justificar faltas');
-
-    return this.prisma.asistencia.update({
-      where: { id: asistenciaId },
-      data: {
-        justificacion,
-        archivoJustificacion: archivoUrl,
-        estado: 'JUSTIFICADA',
-      },
     });
   }
 

@@ -5,6 +5,6 @@ export class JustificarFaltaDto {
   @SanitizeText()
   @IsString()
   @Matches(/\S/, { message: 'La justificación no puede estar vacía' })
-  @MaxLength(5000)
+  @MaxLength(1000)
   justificacion: string;
 }

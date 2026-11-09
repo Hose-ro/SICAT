@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   FileChartColumn,
   FilePlus2,
+  FileCheck,
   FileText,
   GraduationCap,
   Search,
@@ -682,6 +683,13 @@ function Pendientes({ pendientes }) {
       n: pendientes.entregasSinCalificar ?? 0,
       texto: (n) => `${plural(n, 'entrega', 'entregas')} sin calificar`,
       to: '/tareas',
+    },
+    {
+      icono: FileCheck,
+      tono: 'text-warning-foreground',
+      n: pendientes.justificantes ?? 0,
+      texto: (n) => `${plural(n, 'justificante', 'justificantes')} de faltas por revisar`,
+      to: '/docente/justificantes',
     },
     {
       icono: UserPlus,

@@ -17,7 +17,10 @@ import {
   Patch,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { validatedUploadStorage } from '../common/uploads/validated-upload';
+import {
+  comprobanteUploadOptions,
+  JustificantesService,
+} from './justificantes.service';
 import { TipoNotificacion } from '@prisma/client';
 import { AsistenciasService } from './asistencias.service';
 import { ReportesService } from '../reportes/reportes.service';
@@ -35,6 +38,7 @@ export class AsistenciasController {
     private readonly asistenciasService: AsistenciasService,
     private readonly reportesService: ReportesService,
     private readonly notificacionesService: NotificacionesService,
+    private readonly justificantesService: JustificantesService,
   ) {}
 
   @Post('pasar-lista')
@@ -106,25 +110,21 @@ export class AsistenciasController {
     return this.asistenciasService.obtenerResumenAlumnoPorMateria(req.user.id);
   }
 
+  /** El alumno manda su justificante; la falta cuenta hasta que el docente lo acepte. */
   @Post(':id/justificar')
   @Roles('ALUMNO')
-  @UseInterceptors(
-    FileInterceptor('archivo', {
-      storage: validatedUploadStorage({ maxBytes: 15 * 1024 * 1024 }),
-      limits: { files: 1, fileSize: 15 * 1024 * 1024 },
-    }),
-  )
+  @UseInterceptors(FileInterceptor('archivo', comprobanteUploadOptions))
   justificar(
     @Param('id', ParseIntPipe) id: number,
     @Req() req,
     @Body() dto: JustificarFaltaDto,
     @UploadedFile() archivo?: Express.Multer.File,
   ) {
-    return this.asistenciasService.justificarFalta(
-      id,
+    return this.justificantesService.solicitar(
       req.user.id,
+      id,
       dto.justificacion,
-      archivo?.filename,
+      archivo,
     );
   }
 

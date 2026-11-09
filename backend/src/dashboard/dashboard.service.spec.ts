@@ -48,6 +48,7 @@ describe('DashboardService riesgo del docente', () => {
     inscripcion: { findMany: inscripcionFindMany, count: inscripcionCount },
     grupo: { findMany: grupoFindMany },
     horarioMateria: { count: horarioCount },
+    justificante: { count: jest.fn().mockResolvedValue(0) },
   } as unknown as PrismaService;
   const clases = {
     obtenerPanelDocente: jest.fn().mockResolvedValue({ clasesHoy: [] }),

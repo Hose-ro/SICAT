@@ -35,6 +35,22 @@ function SummaryChip({ estado, count }) {
   )
 }
 
+const COMPROBANTE_ACEPTA = '.pdf,.jpg,.jpeg,.png,.webp'
+const COMPROBANTE_MAX = 5 * 1024 * 1024
+
+/** Qué puede hacer el alumno con una falta: justificarla, esperar o reintentar. */
+function AccionFalta({ falta, onJustificar, compacta = false }) {
+  const estado = falta.justificante?.estado
+  if (estado === 'PENDIENTE') {
+    return <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">En revisión</span>
+  }
+  return (
+    <Button variant="outline" size="sm" onClick={() => onJustificar(falta)}>
+      {estado === 'RECHAZADO' ? 'Enviar otro' : compacta ? 'Justificar' : 'Justificar falta'}
+    </Button>
+  )
+}
+
 function formatDateShort(value) {
   if (!value) return '—'
   return new Date(value).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -45,6 +61,8 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
   const [unidad, setUnidad] = useState('')
   const [justModal, setJustModal] = useState(null)
   const [justText, setJustText] = useState('')
+  const [justArchivo, setJustArchivo] = useState(null)
+  const [justError, setJustError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -74,16 +92,25 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
   const faltas = filtradas.filter((a) => a.estado === 'FALTA')
   const retardos = filtradas.filter((a) => a.estado === 'RETARDO')
 
+  const abrirJustificar = (falta) => {
+    setJustModal(falta)
+    setJustText('')
+    setJustArchivo(null)
+    setJustError('')
+  }
+  const cerrarJustificar = () => setJustModal(null)
+
   const handleJustificar = async () => {
     if (!justText.trim()) return
     setSubmitting(true)
+    setJustError('')
     try {
-      await justificar(justModal, justText)
+      await justificar(justModal.id, justText.trim(), justArchivo)
       setJustModal(null)
-      setJustText('')
+      notify('Justificante enviado a tu docente', 'success')
       obtenerMisAsistencias(materiaId)
-    } catch {
-      notify('Error al justificar')
+    } catch (error) {
+      setJustError(error.response?.data?.message || 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.')
     } finally {
       setSubmitting(false)
     }
@@ -165,11 +192,14 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
                 ) : (
                   <ul className="mt-3 space-y-2">
                     {faltas.map((falta, index) => (
-                      <li key={falta.id ?? `${falta.fecha}-${index}`} className="flex items-center justify-between gap-3 rounded-xl bg-card px-3 py-2">
+                      <li key={falta.id ?? `${falta.fecha}-${index}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl bg-card px-3 py-2">
                         <span className="text-sm font-medium text-foreground">{formatDateShort(falta.fecha)}</span>
-                        <Button variant="ghost" onClick={() => setJustModal(falta.id)} className="bg-accent px-3 py-1.5 text-xs font-medium text-primary-ink ring-1 ring-ring hover:bg-accent">
-                          Justificar falta
-                        </Button>
+                        <AccionFalta falta={falta} onJustificar={abrirJustificar} />
+                        {falta.justificante?.estado === 'RECHAZADO' && (
+                          <p className="basis-full text-xs text-muted-foreground">
+                            No aceptado{falta.justificante.respuesta ? `: ${falta.justificante.respuesta}` : ''}
+                          </p>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -217,14 +247,7 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
                   {a.suspendida ? <span className="rounded-full bg-destructive/18 px-2.5 py-1 text-xs font-medium text-destructive-foreground">Sin clases</span> : <EstadoBadge estado={a.estado} />}
                 </div>
                 <div className="flex justify-center">
-                  {a.estado === 'FALTA' && (
-                    <Button variant="ghost"
-                      onClick={() => setJustModal(a.id)}
-                      className="bg-accent px-3 py-1.5 text-xs font-medium text-primary-ink ring-1 ring-ring  hover:bg-accent"
-                    >
-                      Justificar
-                    </Button>
-                  )}
+                  {a.estado === 'FALTA' && <AccionFalta falta={a} onJustificar={abrirJustificar} compacta />}
                 </div>
               </div>
             ))}
@@ -234,32 +257,48 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
       )}
 
       {justModal && (
-        <Modal open onClose={() => { setJustModal(null); setJustText('') }} title="Justificar falta" busy={submitting}>
-            
-            <p className="mt-1 text-xs text-muted-foreground">Describe el motivo de tu ausencia. Quedará pendiente de aprobación.</p>
-            <textarea aria-label="Motivo de la ausencia"
-              value={justText}
-              onChange={(e) => setJustText(e.target.value)}
-              placeholder="Ej. Cita médica, situación familiar..."
-              rows={3}
-              className="mt-4 w-full resize-none rounded-xl border border-border px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <div className="mt-4 flex gap-2">
-              <Button variant="default"
-                onClick={handleJustificar}
-                disabled={submitting || !justText.trim()}
-                className="flex-1 py-2.5 text-sm font-semibold disabled:opacity-50"
-              >
-                {submitting ? 'Enviando...' : 'Enviar justificación'}
-              </Button>
-              <Button variant="outline"
-                onClick={() => { setJustModal(null); setJustText('') }}
-                className="flex-1 border py-2.5 text-sm font-medium"
-              >
-                Cancelar
-              </Button>
-            </div>
-          </Modal>
+        <Modal open onClose={cerrarJustificar} title="Justificar falta" busy={submitting}>
+          <p className="text-sm text-muted-foreground">
+            Falta del {formatDateShort(justModal.fecha)}. Tu docente lo revisa; mientras tanto cuenta como falta.
+          </p>
+          <label htmlFor="justificante-motivo" className="mt-4 block text-sm font-medium text-foreground">Motivo</label>
+          <textarea id="justificante-motivo"
+            value={justText}
+            onChange={(e) => setJustText(e.target.value)}
+            maxLength={1000}
+            placeholder="Ej. Cita médica"
+            rows={3}
+            className="mt-1.5 w-full resize-none rounded-xl border border-border bg-background px-4 py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="inline-flex min-h-9 cursor-pointer items-center rounded-[10px] border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-within:ring-3 focus-within:ring-ring/40">
+              {justArchivo ? 'Cambiar comprobante' : 'Adjuntar comprobante'}
+              <input type="file" accept={COMPROBANTE_ACEPTA} className="sr-only"
+                onChange={(e) => {
+                  const archivo = e.target.files?.[0] ?? null
+                  e.target.value = ''
+                  if (archivo && archivo.size > COMPROBANTE_MAX) return setJustError('El comprobante pesa más de 5 MB.')
+                  setJustError('')
+                  setJustArchivo(archivo)
+                }} />
+            </label>
+            {justArchivo
+              ? <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
+                  <span className="truncate">{justArchivo.name}</span>
+                  <Button variant="ghost" size="sm" onClick={() => setJustArchivo(null)}>Quitar</Button>
+                </span>
+              : <span className="text-xs text-muted-foreground">Opcional · foto o PDF, hasta 5 MB</span>}
+          </div>
+          {justError && <p role="alert" className="mt-3 text-sm text-destructive-foreground">{justError}</p>}
+          <div className="mt-5 flex gap-2">
+            <Button className="flex-1" onClick={handleJustificar} disabled={submitting || !justText.trim()}>
+              {submitting ? 'Enviando…' : 'Enviar a mi docente'}
+            </Button>
+            <Button variant="outline" className="flex-1" onClick={cerrarJustificar} disabled={submitting}>
+              Cancelar
+            </Button>
+          </div>
+        </Modal>
       )}
     </div>
   )

@@ -1,6 +1,6 @@
 import {
   AlarmClock, Bell, BookOpen, CalendarCheck, CalendarClock, CalendarRange, CalendarX, ChartColumn,
-  CircleCheck, CircleX, ClipboardCheck, Clock, Inbox, ListChecks, Megaphone, MessageSquareText, StickyNote,
+  CircleCheck, CircleX, ClipboardCheck, Clock, FileCheck, Inbox, ListChecks, Megaphone, MessageSquareText, StickyNote,
   Sun, Upload, UserRound, UsersRound,
 } from 'lucide-react'
 
@@ -40,6 +40,8 @@ export const NOTIFICATION_META = {
   HORARIO_RECHAZADO: { icon: CalendarX, label: 'Horario rechazado', tone: 'destructive' },
   AVISO_DOCENTE: { icon: Megaphone, label: 'Aviso del docente', tone: 'neutral' },
   REUNION_ACADEMICA: { icon: UsersRound, label: 'Reunión de academia', tone: 'neutral' },
+  JUSTIFICANTE_NUEVO: { icon: FileCheck, label: 'Justificante por revisar', tone: 'warning' },
+  JUSTIFICANTE_REVISADO: { icon: FileCheck, label: 'Justificante revisado', tone: 'neutral' },
 }
 
 export const NOTIFICATION_TONE_CLASS = {
@@ -96,6 +98,8 @@ export function resolveNotificationRoute(notificacion, rol) {
     return `/docente/reuniones${referenciaId ? `?reunion=${referenciaId}&acta=${referenciaId}` : ''}`
   }
   switch (referenciaTipo) {
+    case 'Justificante':
+      return '/docente/justificantes'
     case 'Tarea':
       if (!referenciaId) return '/tareas'
       return rol === 'ALUMNO'

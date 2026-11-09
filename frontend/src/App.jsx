@@ -15,6 +15,7 @@ import api from "./api/axios";
 const Login = lazy(() => import("./pages/Login"));
 const Registro = lazy(() => import("./pages/Registro"));
 const ActivarCuenta = lazy(() => import("./pages/ActivarCuenta"));
+const AvisoPrivacidad = lazy(() => import("./pages/AvisoPrivacidad"));
 const VerificarCorreo = lazy(() => import("./pages/VerificarCorreo"));
 const ReenviarVerificacion = lazy(() => import("./pages/ReenviarVerificacion"));
 const RecuperarPassword = lazy(() => import("./pages/RecuperarPassword"));
@@ -49,6 +50,7 @@ const MiHorario = lazy(() => import("./pages/docente/MiHorario"));
 const CalendarioEscolar = lazy(() => import("./pages/admin/CalendarioEscolar"));
 const MisGrupos = lazy(() => import("./pages/docente/MisGrupos"));
 const AlumnosRiesgo = lazy(() => import("./pages/docente/AlumnosRiesgo"));
+const Justificantes = lazy(() => import("./pages/docente/Justificantes"));
 const DashboardDocente = lazy(() => import("./pages/docente/DashboardDocente"));
 const DashboardAlumno = lazy(() => import("./pages/alumno/DashboardAlumno"));
 const SolicitudesPendientes = lazy(() => import("./pages/docente/SolicitudesPendientes"));
@@ -144,6 +146,7 @@ function App() {
             }
           />
           <Route path="/activar" element={<ActivarCuenta />} />
+          <Route path="/aviso-privacidad" element={<AvisoPrivacidad />} />
           <Route
             path="/verificar-correo"
             element={
@@ -224,6 +227,7 @@ function App() {
               <Route path="/docente/horario" element={<MiHorario />} />
               <Route path="/docente/grupos" element={<MisGrupos />} />
               <Route path="/docente/riesgo" element={<AlumnosRiesgo />} />
+              <Route path="/docente/justificantes" element={<Justificantes />} />
               <Route path="/docente/reuniones" element={<MisReuniones />} />
               <Route
                 path="/docente/solicitudes"

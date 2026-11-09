@@ -8,6 +8,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { Boxes as CiBoxes, Calendar as CiCalendar, CalendarDays as CiCalendarDate, Moon as CiDark, House as CiHome, LockKeyhole as CiLock, LogOut as CiLogout, Menu as CiMenuBurger, BookOpen as CiRead, Search as CiSearch, School as CiShop, Sun as CiSun, UserRound as CiUser, List as CiViewList } from 'lucide-react'
 import {
   AlertTriangle,
+  FileCheck,
   BarChart3,
   NotebookPen,
   ClipboardCheck,
@@ -141,6 +142,10 @@ export function BaseLayout({ children }) {
                   <NavLink to="/docente/riesgo" className={navClass} data-tip="Alumnos en riesgo" hidden={!'Alumnos en riesgo'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                     <AlertTriangle className="nav__icon" />
                     <span className="nav__label">Alumnos en riesgo</span>
+                  </NavLink>
+                  <NavLink to="/docente/justificantes" className={navClass} data-tip="Justificantes" hidden={!'Justificantes de faltas'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+                    <FileCheck className="nav__icon" />
+                    <span className="nav__label">Justificantes</span>
                   </NavLink>
                   <NavLink to="/docente/reuniones" className={navClass} data-tip="Reuniones de academia" hidden={!'Reuniones de academia'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                     <Handshake className="nav__icon" />

@@ -195,6 +195,14 @@ enum TipoNotificacion {
   HORARIO_RECHAZADO
   AVISO_DOCENTE
   REUNION_ACADEMICA
+  JUSTIFICANTE_NUEVO
+  JUSTIFICANTE_REVISADO
+}
+
+enum EstadoJustificante {
+  PENDIENTE
+  ACEPTADO
+  RECHAZADO
 }
 
 // ==================== MODELS ====================
@@ -931,9 +939,32 @@ model Asistencia {
   claseSesion          ClaseSesion      @relation(fields: [claseSesionId], references: [id])
   alumno               Usuario          @relation("AsistenciaAlumno", fields: [alumnoId], references: [id])
   editadaPor           Usuario?         @relation("AsistenciaEditor", fields: [editadaPorId], references: [id])
+  justificante         Justificante?
 
   @@unique([claseSesionId, alumnoId])
   @@index([editadaPorId])
+}
+
+/// Lo que el alumno manda para justificar una falta. La falta sigue contando
+/// hasta que el docente de la clase lo acepta.
+model Justificante {
+  id            Int                @id @default(autoincrement())
+  asistenciaId  Int                @unique
+  motivo        String             @db.VarChar(1000)
+  estado        EstadoJustificante @default(PENDIENTE)
+  archivoNombre String?
+  archivoMime   String?
+  archivoTamano Int?
+  archivo       Bytes?
+  respuesta     String?            @db.VarChar(500)
+  /// Quién lo revisó. Sin relación a Usuario, como en CierreCurso.
+  revisadoPorId Int?
+  revisadoEn    DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  asistencia    Asistencia         @relation(fields: [asistenciaId], references: [id], onDelete: Cascade)
+
+  @@index([estado])
 }
 
 model Tarea {

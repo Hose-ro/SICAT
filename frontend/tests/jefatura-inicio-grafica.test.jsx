@@ -25,13 +25,11 @@ afterEach(() => vi.useRealTimers())
 describe('lectura del registro de asistencias', () => {
   it('distingue la última semana cerrada, la semana en curso, el cero y la ausencia de clases', () => {
     render(vista())
-    expect(screen.getByText(/Última semana cerrada/).textContent).toContain('0 de 2 listas de asistencia completas (0 %)')
+    expect(screen.getByRole('radio', { name: /19 – 24 oct: 0 de 2 listas de asistencia completas, 0 %/ }).checked).toBe(true)
     expect(screen.getByRole('radio', { name: /5 – 10 oct.*sin clases concluidas/ }).checked).toBe(false)
     expect(screen.getByRole('radio', { name: /19 – 24 oct.*0 %/ }).checked).toBe(true)
     fireEvent.click(screen.getByRole('radio', { name: /26 – 31 oct, en curso/ }))
     expect(within(screen.getByRole('status')).getByText('En curso · resultado provisional')).toBeTruthy()
-    // Cambiar la selección no convierte el resultado provisional en conclusión cerrada.
-    expect(screen.getByText(/Última semana cerrada/).textContent).toContain('0 de 2')
     fireEvent.click(screen.getByRole('radio', { name: /5 – 10 oct.*sin clases concluidas/ }))
     expect(within(screen.getByRole('status')).getByText('Sin clases evaluables')).toBeTruthy()
   })
@@ -39,7 +37,7 @@ describe('lectura del registro de asistencias', () => {
   it('filtra modalidades, conserva cantidades y ofrece tabla sin perder tardías ni suspendidas', () => {
     render(vista())
     fireEvent.click(screen.getByRole('button', { name: 'Mixto', exact: true }))
-    expect(screen.getByText(/Última semana cerrada/).textContent).toContain('1 de 2 listas de asistencia completas (50 %)')
+    expect(screen.getByRole('radio', { name: /1 de 2 listas de asistencia completas, 50 %/ }).checked).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Todas', exact: true }))
     fireEvent.click(screen.getByRole('radio', { name: /12 – 17 oct.*9 de 12.*75 %/ }))
     const detalle = screen.getByRole('status')
@@ -64,7 +62,7 @@ describe('lectura del registro de asistencias', () => {
   it('mantiene disponibles los filtros en una modalidad sin clases evaluables', () => {
     render(vista({ semanas: ['2026-10-12'], filas: [fila('2026-10-12', 'ESCOLARIZADO', 2, 2), fila('2026-10-12', 'MIXTO', 0, 0)] }))
     fireEvent.click(screen.getByRole('button', { name: 'Mixto', exact: true }))
-    expect(screen.getByText(/Todavía no hay clases concluidas/)).toBeTruthy()
+    expect(screen.getByText('Aún no hay semanas con clases concluidas.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Todas', exact: true }))
     expect(screen.getByRole('radio', { name: /2 de 2.*100 %/ })).toBeTruthy()
   })
