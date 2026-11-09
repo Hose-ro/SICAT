@@ -53,8 +53,11 @@ export class AvisosController {
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
   ) {
-    if (!materiaId) throw new BadRequestException('La materia es obligatoria');
-    return this.avisos.listarAlumno(req.user.id, Number(materiaId));
+    // Sin materia: los avisos recientes de todas, para el Inicio.
+    return this.avisos.listarAlumno(
+      req.user.id,
+      materiaId ? Number(materiaId) : undefined,
+    );
   }
 
   @Get('whatsapp')

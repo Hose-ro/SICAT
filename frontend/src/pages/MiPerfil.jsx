@@ -185,7 +185,7 @@ export default function MiPerfil() {
           <div className="min-w-0 flex-1">
             <h2 id={`${id}-foto`} className="text-lg font-semibold text-foreground">Foto de perfil</h2>
             <p id={`${id}-foto-ayuda`} className="mt-1 text-sm text-muted-foreground">
-              JPG, PNG o WebP de hasta 15 MB. La recortamos en cuadro y le quitamos datos como la ubicación.{' '}
+              JPG, PNG o WebP, hasta 15 MB.{' '}
               {perfil.rol === 'ALUMNO' ? 'La ven tus docentes y la escuela, no tus compañeros.' : 'La ven tus compañeros, tus alumnos y la escuela.'}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">

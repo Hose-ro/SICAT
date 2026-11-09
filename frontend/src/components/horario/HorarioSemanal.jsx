@@ -13,11 +13,19 @@ function generarHoras(inicio = 7, fin = 22) {
   return horas
 }
 
-const HORAS = generarHoras(7, 22)
-const HORA_INICIO_GRID = 7 * 60
+/** La cuadrícula va de la primera clase a la última (7 a 22 si no hay ninguna). */
+function rangoHoras(horarios) {
+  if (!horarios.length) return { inicio: 7, fin: 22 }
+  const inicio = Math.min(...horarios.map((h) => Math.floor(aMinutos(h.horaInicio) / 60)))
+  const fin = Math.max(...horarios.map((h) => Math.ceil(aMinutos(h.horaFin) / 60)))
+  return { inicio, fin: Math.max(fin, inicio + 1) }
+}
+
+// «Miércoles» y «Miercoles» son el mismo día: se comparan sin acentos.
+const sinAcentos = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 function diasDe(horario) {
-  return horario.dias.split(',').map((d) => d.trim().toLowerCase())
+  return horario.dias.split(',').map((d) => sinAcentos(d.trim().toLowerCase()))
 }
 
 /**
@@ -25,11 +33,13 @@ function diasDe(horario) {
  * (sin desplazamiento horizontal); desde `md` y al imprimir, la cuadrícula.
  */
 export default function HorarioSemanal({ horarios, onSelect }) {
+  const { inicio, fin } = useMemo(() => rangoHoras(horarios), [horarios])
+  const horas = useMemo(() => generarHoras(inicio, fin), [inicio, fin])
   const porDia = useMemo(() => {
     const celdas = Object.fromEntries(DIAS_LOWER.map((d) => [d, []]))
     horarios.forEach((horario, colorIndex) => {
-      const inicioMin = aMinutos(horario.horaInicio) - HORA_INICIO_GRID
-      const finMin = aMinutos(horario.horaFin) - HORA_INICIO_GRID
+      const inicioMin = aMinutos(horario.horaInicio) - inicio * 60
+      const finMin = aMinutos(horario.horaFin) - inicio * 60
       // +2: la fila 1 es la cabecera de días; las horas empiezan en la fila 2
       const rowStart = Math.floor(inicioMin / 60) + 2
       const rowSpan = Math.ceil((finMin - inicioMin) / 60)
@@ -39,7 +49,7 @@ export default function HorarioSemanal({ horarios, onSelect }) {
     })
     for (const dia of DIAS_LOWER) celdas[dia].sort((a, b) => aMinutos(a.horario.horaInicio) - aMinutos(b.horario.horaInicio))
     return celdas
-  }, [horarios])
+  }, [horarios, inicio])
 
   return (
     <>
@@ -47,7 +57,7 @@ export default function HorarioSemanal({ horarios, onSelect }) {
       <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card p-3 sm:p-4 md:block print:block print:overflow-visible print:border-0 print:p-0 print:shadow-none">
         <div
           className="grid min-w-[720px] print:min-w-0"
-          style={{ gridTemplateColumns: '64px repeat(6, 1fr)', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+          style={{ gridTemplateColumns: '64px repeat(6, minmax(0, 1fr))', WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
         >
           <div className="py-1 text-center text-xs text-muted-foreground" style={{ gridRow: 1, gridColumn: 1 }} />
           {DIAS.map((dia, diaIdx) => (
@@ -56,7 +66,7 @@ export default function HorarioSemanal({ horarios, onSelect }) {
             </div>
           ))}
 
-          {HORAS.map((hora, rowIdx) => (
+          {horas.map((hora, rowIdx) => (
             <div key={`fila-${hora}`} className="contents">
               <div className="border-t border-border pr-2 pt-1 text-right text-xs text-muted-foreground" style={{ gridRow: rowIdx + 2, gridColumn: 1 }}>
                 {hora}
@@ -110,8 +120,8 @@ function AgendaDia({ porDia, onSelect }) {
               }`}
             >
               <span>{DIAS_CORTO[idx]}</span>
-              <span className={`text-[10px] font-medium ${activo ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
-                {total ? `${total} clase${total !== 1 ? 's' : ''}` : '—'}
+              <span className={`text-xs font-medium tabular-nums ${activo ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
+                {total || '—'}<span className="sr-only">{total === 1 ? ' clase' : ' clases'}</span>
               </span>
             </button>
           )

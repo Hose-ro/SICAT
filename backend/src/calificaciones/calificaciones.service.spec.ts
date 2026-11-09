@@ -20,6 +20,7 @@ describe('CalificacionesService: política docente–materia–grupo', () => {
   const asistenciaFindMany = jest.fn();
   const participacionFindMany = jest.fn();
   const cierreCursoFindFirst = jest.fn();
+  const cierreCursoFindMany = jest.fn();
   const prisma = {
     materia: {
       findUnique: materiaFindUnique,
@@ -42,7 +43,10 @@ describe('CalificacionesService: política docente–materia–grupo', () => {
     claseSesion: { findMany: claseSesionFindMany },
     asistencia: { findMany: asistenciaFindMany },
     participacion: { findMany: participacionFindMany },
-    cierreCurso: { findFirst: cierreCursoFindFirst },
+    cierreCurso: {
+      findFirst: cierreCursoFindFirst,
+      findMany: cierreCursoFindMany,
+    },
     $transaction: transaction,
   } as unknown as PrismaService;
   const service = new CalificacionesService(prisma);
@@ -662,6 +666,53 @@ describe('CalificacionesService: política docente–materia–grupo', () => {
         ),
       ).rejects.toThrow('El curso de 8A está cerrado');
       expect(transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  it('el alumno recibe su resultado del curso sólo de las materias ya cerradas', async () => {
+    cierreCursoFindMany.mockResolvedValue([
+      {
+        materiaId: 12,
+        cerradoEn: new Date('2026-12-10T18:00:00Z'),
+        concentrado: {
+          alumnos: [
+            {
+              alumno: { id: 501 },
+              estado: 'NO_ACREDITADO',
+              final: 60,
+              nivel: null,
+            },
+            {
+              alumno: { id: 500 },
+              estado: 'ACREDITADO',
+              final: 88,
+              nivel: 'NOTABLE',
+            },
+          ],
+        },
+      },
+      // Un cierre donde el alumno no aparece no le da resultado.
+      { materiaId: 14, cerradoEn: new Date(), concentrado: { alumnos: [] } },
+    ]);
+    const finales = await (
+      service as unknown as {
+        finalesDelAlumno: (
+          alumnoId: number,
+          materiaIds: number[],
+        ) => Promise<unknown>;
+      }
+    ).finalesDelAlumno(500, [12, 14]);
+    expect(finales).toEqual([
+      {
+        materiaId: 12,
+        cerradoEn: new Date('2026-12-10T18:00:00Z'),
+        estado: 'ACREDITADO',
+        final: 88,
+        nivel: 'NOTABLE',
+      },
+    ]);
+    expect(cierreCursoFindMany.mock.calls[0][0].where.materiaId).toEqual({
+      in: [12, 14],
     });
   });
 });

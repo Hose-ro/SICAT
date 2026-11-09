@@ -52,6 +52,7 @@ export const calificaciones = {
     fila(3, 1, 74, 'APROBADO', { puntosExtra: 4 }), fila(3, 2, null, 'SIN_CALIFICAR'),
   ],
   metrics: { promedioGeneral: 78 },
+  finales: [{ materiaId: 1, estado: 'ACREDITADO', final: 85, nivel: 'NOTABLE', cerradoEn: dia(-1) }],
 }
 // Materia 2: 10 registros, 3 faltas y 1 retardo (40 %): en riesgo, igual que en el resumen.
 export const misAsistencias = Array.from({ length: 10 }, (_, i) => ({
@@ -61,11 +62,12 @@ export const misAsistencias = Array.from({ length: 10 }, (_, i) => ({
 }))
 export const claseActiva = { id: 50, materiaId: 2, materia: M[2], docente: M[2].docente, grupo, horarioMateria: { aula: { nombre: 'Lab. Cómputo 2' } }, unidad: 2, unidadRef: { nombre: 'Unidad 2' } }
 export const avisos = [
-  { id: 1, titulo: 'Cambio de aula el jueves', cuerpo: 'La clase del jueves será en el Lab. Cómputo 4.', fijado: true, docente: M[2].docente, createdAt: dia(-1) },
-  { id: 2, titulo: 'Llevas 7 faltas', cuerpo: 'Con dos más pierdes el derecho a examen ordinario. Búscame si tienes justificante.', alumnoId: 1, docente: M[2].docente, createdAt: dia(-2) },
+  { id: 1, titulo: 'Cambio de aula el jueves', cuerpo: 'La clase del jueves será en el Lab. Cómputo 4.', fijado: true, docente: M[2].docente, materia: { id: 2, nombre: M[2].nombre }, createdAt: dia(-1) },
+  { id: 2, titulo: 'Llevas 7 faltas', cuerpo: 'Con dos más pierdes el derecho a examen ordinario. Búscame si tienes justificante.', alumnoId: 1, docente: M[2].docente, materia: { id: 2, nombre: M[2].nombre }, createdAt: dia(-2) },
+  { id: 3, titulo: 'Examen de la unidad 3', cuerpo: 'Será el viernes; entra todo lo visto en clase.', docente: M[3].docente, materia: { id: 3, nombre: M[3].nombre }, createdAt: dia(-20) },
 ]
 
-export async function prepararAlumno(page, { activa = true } = {}) {
+export async function prepararAlumno(page, { activa = true, miAsistencia = null } = {}) {
   const requests = await mockApi(page, 'ALUMNO')
   const json = (data) => (route) => route.fulfill({ json: data })
   const detalle = (i) => ({ ...tareas[i].tarea, estadoAlumno: tareas[i].estadoAlumno, miEntrega: tareas[i].miEntrega, puedeEditarEntrega: tareas[i].puedeEditarEntrega, archivos: [], criterios: [] })
@@ -80,7 +82,7 @@ export async function prepararAlumno(page, { activa = true } = {}) {
     { fecha: dia(4).slice(0, 10), motivo: 'Comisión del docente', institucional: false, materias: ['Cálculo Integral'] },
     { fecha: dia(11).slice(0, 10), motivo: 'Día de la Revolución', institucional: true, materias: [] },
   ]))
-  await page.route('**/api/clases/mis-clases-activas', json(activa ? [claseActiva] : []))
+  await page.route('**/api/clases/mis-clases-activas', json(activa ? [{ ...claseActiva, miAsistencia }] : []))
   await page.route('**/api/materias/para-alumno', json(materias))
   await page.route('**/api/calificaciones/alumno**', json(calificaciones))
   await page.route('**/api/avisos/mios**', json(avisos))

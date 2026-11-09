@@ -52,7 +52,48 @@ export function estaEnRiesgo(total, ausencias) {
   return total >= MIN_REGISTROS_RIESGO && ausencias / total >= UMBRAL_RIESGO
 }
 
+/** Cerca del riesgo: a esta distancia o menos se avisa. */
+export const AVISO_CERCA_RIESGO = 3
+
+/**
+ * Qué tan lejos está el alumno del riesgo, en clases: cuántas faltas o
+ * retardos seguidos lo meterían, o cuántas asistencias seguidas lo sacan.
+ */
+export function margenRiesgo(total, ausencias) {
+  if (estaEnRiesgo(total, ausencias)) {
+    let asistencias = 1
+    while (estaEnRiesgo(total + asistencias, ausencias)) asistencias++
+    return { enRiesgo: true, asistenciasParaSalir: asistencias, faltasParaRiesgo: 0 }
+  }
+  let faltas = 1
+  while (!estaEnRiesgo(total + faltas, ausencias + faltas)) faltas++
+  return { enRiesgo: false, asistenciasParaSalir: 0, faltasParaRiesgo: faltas }
+}
+
+/** Una línea para el alumno, o null si está lejos del riesgo. */
+export function textoMargenRiesgo({ total = 0, faltas = 0, retardos = 0 }) {
+  const m = margenRiesgo(total, faltas + retardos)
+  if (m.enRiesgo) return { tono: 'alerta', texto: `Para salir del riesgo: ${m.asistenciasParaSalir} ${m.asistenciasParaSalir === 1 ? 'asistencia' : 'asistencias'} seguidas, sin retardo` }
+  // Con muy pocos registros cualquiera queda «cerca»: se avisa desde el mínimo del servidor.
+  if (total >= MIN_REGISTROS_RIESGO && m.faltasParaRiesgo <= AVISO_CERCA_RIESGO) return { tono: 'aviso', texto: `A ${m.faltasParaRiesgo} ${m.faltasParaRiesgo === 1 ? 'falta o retardo' : 'faltas o retardos'} de entrar en riesgo` }
+  return null
+}
+
 /** Semáforo binario, como en Calificaciones: 70 o más aprueba. */
 export const CALIFICACION_APROBATORIA = 70
 export const tonoCalificacion = (valor) =>
   typeof valor !== 'number' ? 'neutral' : valor >= CALIFICACION_APROBATORIA ? 'bien' : 'alerta'
+
+const NIVEL = { EXCELENTE: 'Excelente', NOTABLE: 'Notable', BUENO: 'Bueno', SUFICIENTE: 'Suficiente', INSUFICIENTE: 'Insuficiente' }
+
+/** El resultado del curso que entregó el docente al cerrarlo. */
+export function resultadoCurso(final) {
+  if (!final || final.estado === 'PENDIENTE') return null
+  const acreditada = final.estado === 'ACREDITADO'
+  return {
+    etiqueta: acreditada ? 'Acreditada' : 'No acreditada',
+    tono: acreditada ? 'bien' : 'alerta',
+    calificacion: final.final,
+    nivel: NIVEL[final.nivel] ?? null,
+  }
+}

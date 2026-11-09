@@ -90,7 +90,7 @@ export default function MateriaDetalleAlumno() {
 
   return (
     <div className="mx-auto max-w-[60rem] space-y-5">
-      <Link to="/materias" className="-ml-2 inline-flex min-h-9 items-center gap-2 rounded-[10px] px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+      <Link to="/materias" className="-ml-2 inline-flex min-h-11 items-center sm:min-h-9 gap-2 rounded-[10px] px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden="true" />Materias
       </Link>
       <header>

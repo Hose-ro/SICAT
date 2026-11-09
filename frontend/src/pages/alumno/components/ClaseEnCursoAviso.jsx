@@ -1,10 +1,16 @@
 import { Link } from 'react-router-dom'
 import { Radio } from 'lucide-react'
 
-/** La clase que el docente acaba de iniciar. Igual en Inicio y en el detalle de la materia. */
+const REGISTRO = { ASISTENCIA: 'Asistencia', RETARDO: 'Retardo', FALTA: 'Falta', JUSTIFICADA: 'Justificada' }
+
+/**
+ * La clase que el docente acaba de iniciar. Igual en Inicio y en el detalle de
+ * la materia. Si ya pasaron lista, dice cómo quedó el alumno.
+ */
 export default function ClaseEnCursoAviso({ sesion, enlace = false }) {
+  const registro = REGISTRO[sesion.miAsistencia]
   const detalle = [
-    sesion.docente?.nombre && `${sesion.docente.nombre} está pasando lista`,
+    registro ? `Ya te registraron: ${registro}` : sesion.docente?.nombre && `${sesion.docente.nombre} está pasando lista`,
     sesion.horarioMateria?.aula?.nombre,
     sesion.unidadRef?.nombre,
   ].filter(Boolean).join(' · ')

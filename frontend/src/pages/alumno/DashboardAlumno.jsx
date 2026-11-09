@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '../../store/authStore'
-import { RIESGO_FALTAS } from '../../lib/estadosAlumno'
+import { RIESGO_FALTAS, textoMargenRiesgo } from '../../lib/estadosAlumno'
 import { clasesDeHoy, fechaDeClave, proximoDiaSinClases, tareasPorHacer } from '../../lib/inicioAlumno'
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
 import EstadoTareaChip from './components/EstadoTareaChip'
@@ -16,7 +16,8 @@ const CLASES_ACTIVAS_MS = 30000
 const TAREAS_VISIBLES = 5
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
-const enlace = 'text-sm font-medium text-primary-ink underline-offset-4 hover:underline'
+const enlace = 'inline-flex min-h-11 items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline sm:min-h-8'
+const fechaCorta = (valor) => new Date(valor).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
 
 function fechaLarga(fecha) {
   const texto = fecha.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -56,18 +57,25 @@ function ActivarAvisos() {
 }
 
 /** Sólo lo que pide atención; sin nada que decir, no ocupa lugar. */
-function Alertas({ enRiesgo }) {
-  if (!enRiesgo.length) return null
+function Alertas({ materias }) {
+  const alertas = materias
+    .map(({ materia, resumen }) => ({ materia, resumen, margen: textoMargenRiesgo(resumen ?? {}) }))
+    .filter((item) => item.margen)
+    .sort((a, b) => (a.margen.tono === 'alerta' ? 0 : 1) - (b.margen.tono === 'alerta' ? 0 : 1))
+  if (!alertas.length) return null
+  const hayRiesgo = alertas.some((a) => a.margen.tono === 'alerta')
   return (
-    <section aria-label="Alertas" className="rounded-2xl border border-destructive/35 bg-destructive/5 px-4 py-1">
-      <ul className="divide-y divide-destructive/15">
-        {enRiesgo.map(({ materia, resumen }) => (
+    <section aria-label="Alertas" className={cn('rounded-2xl border px-4 py-1', hayRiesgo ? 'border-destructive/35 bg-destructive/5' : 'border-warning/40 bg-warning/5')}>
+      <ul className="divide-y divide-border">
+        {alertas.map(({ materia, resumen, margen }) => (
           <li key={materia.id}>
             <Link to={`/alumno/materias/${materia.id}`} className="-mx-1 flex min-h-12 items-center gap-3 rounded-lg px-1 py-2 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
-              <AlertTriangle className="size-4 shrink-0 text-destructive-foreground" aria-hidden="true" />
+              <AlertTriangle className={cn('size-4 shrink-0', margen.tono === 'alerta' ? 'text-destructive-foreground' : 'text-warning-foreground')} aria-hidden="true" />
               <span className="min-w-0 flex-1 text-sm">
                 <span className="font-medium text-foreground">{materia.nombre}</span>
-                <span className="block text-destructive-foreground">{RIESGO_FALTAS} · {resumen.porcentaje} % de asistencia</span>
+                <span className={cn('block', margen.tono === 'alerta' ? 'text-destructive-foreground' : 'text-warning-foreground')}>
+                  {margen.tono === 'alerta' ? `${RIESGO_FALTAS} (${resumen.porcentaje} %). ${margen.texto.replace('Para salir del riesgo: ', 'Para salir: ')}` : margen.texto}
+                </span>
               </span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </Link>
@@ -75,6 +83,38 @@ function Alertas({ enRiesgo }) {
         ))}
       </ul>
     </section>
+  )
+}
+
+const AVISOS_VISIBLES = 3
+const DIAS_AVISO_NUEVO = 7
+
+/** Lo último que escribieron los docentes; lo dirigido al alumno va primero. */
+function AvisosRecientes({ avisos, ahora }) {
+  const recientes = avisos
+    .filter((a) => ahora - new Date(a.createdAt) <= DIAS_AVISO_NUEVO * 86400000)
+    .sort((a, b) => Number(Boolean(b.alumnoId)) - Number(Boolean(a.alumnoId)) || new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, AVISOS_VISIBLES)
+  if (!recientes.length) return null
+  return (
+    <Bloque titulo="Avisos">
+      <ul className="divide-y divide-border">
+        {recientes.map((aviso) => (
+          <li key={aviso.id}>
+            <Link to={`/alumno/materias/${aviso.materia?.id}`} className="-mx-1 block rounded-lg px-1 py-2.5 first:pt-0 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
+              <span className="flex items-baseline gap-2">
+                <span className="min-w-0 flex-1 text-sm font-medium text-foreground">{aviso.titulo}</span>
+                {aviso.alumnoId && <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-ink">Sólo para ti</span>}
+              </span>
+              <span className="mt-0.5 line-clamp-2 block text-sm text-muted-foreground">{aviso.cuerpo}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                {[aviso.materia?.nombre, aviso.docente?.nombre, fechaCorta(aviso.createdAt)].filter(Boolean).join(' · ')}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Bloque>
   )
 }
 
@@ -160,6 +200,7 @@ export default function DashboardAlumno() {
       asistencias: () => api.get('/asistencias/mis-resumen'),
       horario: () => api.get('/horarios/mis-horarios-alumno'),
       diasSinClases: () => api.get('/periodos/actual/dias-sin-clases'),
+      avisos: () => api.get('/avisos/mios'),
     }
     Promise.allSettled(Object.values(fuentes).map((cargar) => cargar())).then((resultados) => {
       if (cancelado) return
@@ -193,7 +234,6 @@ export default function DashboardAlumno() {
 
   const tareas = useMemo(() => tareasPorHacer(datos.tareas ?? [], ahora), [datos.tareas, ahora])
   const clasesHoy = useMemo(() => clasesDeHoy(datos.horario?.horarios ?? [], ahora), [datos.horario, ahora])
-  const enRiesgo = (datos.asistencias ?? []).filter((m) => m.resumen?.enRiesgo)
   const diaSinClases = proximoDiaSinClases(datos.diasSinClases ?? [], ahora)
 
   const urgentes = tareas.filter((t) => t.motivo !== 'pendiente').length
@@ -213,9 +253,10 @@ export default function DashboardAlumno() {
       {clasesActivas.map((sesion) => <ClaseEnCursoAviso key={sesion.id} sesion={sesion} enlace />)}
       {errores.asistencias
         ? <ErrorSeccion>No se pudo revisar tu asistencia.</ErrorSeccion>
-        : !cargando && <Alertas enRiesgo={enRiesgo} />}
+        : !cargando && <Alertas materias={datos.asistencias ?? []} />}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+        <div className="min-w-0 space-y-5">
         <Bloque
           titulo="Por hacer"
           accion={<Link to="/tareas" className={enlace}>{tareas.length > TAREAS_VISIBLES ? `Ver todas (${tareas.length})` : 'Mis tareas'}</Link>}
@@ -223,11 +264,13 @@ export default function DashboardAlumno() {
           {errores.tareas ? <ErrorSeccion>No se pudieron cargar tus tareas.</ErrorSeccion>
             : cargando ? <Vacio>Cargando…</Vacio> : <TareasPendientes tareas={tareas} />}
         </Bloque>
+        {!cargando && <AvisosRecientes avisos={datos.avisos ?? []} ahora={ahora} />}
+        </div>
         <Bloque titulo="Hoy" accion={<ActivarAvisos />}>
           {errores.horario ? <ErrorSeccion>No se pudo cargar tu horario.</ErrorSeccion>
             : cargando ? <Vacio>Cargando…</Vacio> : <ClasesHoy clases={clasesHoy} />}
           {!cargando && <DiaSinClases dia={diaSinClases} />}
-          <Link to="/alumno/horario" className={cn(enlace, 'mt-4 inline-flex min-h-9 items-center')}>Ver la semana</Link>
+          <Link to="/alumno/horario" className={cn(enlace, 'mt-3')}>Ver la semana</Link>
         </Bloque>
       </div>
     </div>

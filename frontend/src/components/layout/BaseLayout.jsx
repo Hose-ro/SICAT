@@ -43,6 +43,8 @@ export function BaseLayout({ children }) {
   const displayName = user?.nombre || user?.username || user?.email || 'Usuario'
   const displayRole = { ADMIN: 'Administración', JEFE_CARRERA: 'Jefe de carrera', DOCENTE: 'Docente', ALUMNO: 'Alumno' }[role] ?? 'Miembro'
   const esDocente = role === 'DOCENTE'
+  // El alumno tiene seis opciones: buscar en el menú estorba, y su contraseña ya está en Mi perfil.
+  const menuCorto = role === 'ALUMNO'
 
   useEffect(() => (esDocente ? vigilarCola() : undefined), [esDocente])
 
@@ -89,10 +91,12 @@ export function BaseLayout({ children }) {
         </div>
 
         {/* Search */}
-        <div className="sidebar__search">
-          <CiSearch className="sidebar__search-icon" />
-          <input aria-label="Buscar en el menú" type="search" placeholder="Buscar..." value={menuQuery} onChange={(event) => setMenuQuery(event.target.value)} />
-        </div>
+        {!menuCorto && (
+          <div className="sidebar__search">
+            <CiSearch className="sidebar__search-icon" />
+            <input aria-label="Buscar en el menú" type="search" placeholder="Buscar..." value={menuQuery} onChange={(event) => setMenuQuery(event.target.value)} />
+          </div>
+        )}
 
         {/* Nav */}
         <nav className="sidebar__nav">
@@ -150,10 +154,6 @@ export function BaseLayout({ children }) {
                   <NavLink to="/docente/reuniones" className={navClass} data-tip="Reuniones de academia" hidden={!'Reuniones de academia'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                     <Handshake className="nav__icon" />
                     <span className="nav__label">Reuniones</span>
-                  </NavLink>
-                  <NavLink to="/docente/solicitudes" className={navClass} data-tip="Solicitudes" hidden={!'Solicitudes de inscripción'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                    <UserPlus className="nav__icon" />
-                    <span className="nav__label">Solicitudes</span>
                   </NavLink>
                 </>
               )}
@@ -287,14 +287,16 @@ export function BaseLayout({ children }) {
           </div>
 
           {/* Change password button */}
-          <Button variant="ghost"
-            type="button"
-            className="sidebar__pw-btn" aria-label="Cambiar contraseña"
-            onClick={() => setPwModal(true)}
-          >
-            <CiLock className="sidebar__pw-icon" />
-            <span className="sidebar__pw-label">Cambiar contraseña</span>
-          </Button>
+          {!menuCorto && (
+            <Button variant="ghost"
+              type="button"
+              className="sidebar__pw-btn" aria-label="Cambiar contraseña"
+              onClick={() => setPwModal(true)}
+            >
+              <CiLock className="sidebar__pw-icon" />
+              <span className="sidebar__pw-label">Cambiar contraseña</span>
+            </Button>
+          )}
 
         </div>
       </>

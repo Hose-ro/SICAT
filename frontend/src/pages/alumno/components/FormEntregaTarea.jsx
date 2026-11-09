@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { useMemo, useState } from 'react'
-import { FileBadge2, UploadCloud } from 'lucide-react'
+import { FileBadge2, Upload } from 'lucide-react'
 import api from '../../../api/axios'
 import { useTareaStore } from '../../../store/tareaStore'
 
@@ -27,9 +27,9 @@ export default function FormEntregaTarea({ tarea, miEntrega, puedeEditar, onSucc
 
   const summaryText = useMemo(() => {
     if (tarea.tipoEntrega === 'PRESENCIAL') return 'Esta tarea se registra presencialmente por el docente.'
-    if (tarea.tipoEntrega === 'FIRMA') return 'Sube una o varias imágenes de la firma o evidencia fotográfica.'
-    if (tarea.tipoEntrega === 'REVISION_EN_LINEA') return 'Puedes enviar comentario, archivos o ambos.'
-    return 'Adjunta uno o varios archivos en PDF, Word o imagen.'
+    if (tarea.tipoEntrega === 'FIRMA') return 'Fotos de la firma o evidencia'
+    if (tarea.tipoEntrega === 'REVISION_EN_LINEA') return 'Comentario, archivos o ambos'
+    return 'PDF, Word o imagen'
   }, [tarea.tipoEntrega])
 
   const toggleRemove = (id) => {
@@ -76,42 +76,37 @@ export default function FormEntregaTarea({ tarea, miEntrega, puedeEditar, onSucc
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <TaskNotice error={error} success={success} />
-      {/* El estado de la entrega ya se dice arriba, en "Tu entrega". */}
-      <div className="rounded-[var(--radius-item)] bg-muted/60 px-4 py-3">
-        <p className="text-sm font-medium text-foreground">Indicaciones de entrega</p>
-        <p className="mt-1 text-sm text-muted-foreground">{summaryText}</p>
-      </div>
 
       {existingFiles.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm font-medium text-foreground">Archivos actuales</p>
           {existingFiles.map((file) => (
-            <label key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-item)] border border-border px-4 py-3 text-sm text-muted-foreground">
-              <a href={taskFileUrl(file.url, api.defaults.baseURL)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 font-medium text-foreground hover:text-primary-ink">
-                <FileBadge2 className="h-4 w-4" />
+            <div key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-item)] border border-border px-4 py-3 text-sm text-muted-foreground">
+              <a href={taskFileUrl(file.url, api.defaults.baseURL)} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-2 font-medium text-foreground hover:text-primary-ink">
+                <FileBadge2 className="h-4 w-4" aria-hidden="true" />
                 {file.nombre}
               </a>
               {isEditable && (
-                <span className="flex items-center gap-2">Quitar al enviar<input
+                <label className="flex min-h-9 cursor-pointer items-center gap-2">Quitar al enviar<input
                   type="checkbox"
                   disabled={saving}
                   checked={removeIds.includes(file.id)}
                   onChange={() => toggleRemove(file.id)}
-                /></span>
+                  className="size-4"
+                /></label>
               )}
-            </label>
+            </div>
           ))}
         </div>
       )}
 
-      <label className="flex cursor-pointer flex-col gap-3 rounded-[var(--radius-item)] border border-dashed border-border px-5 py-6 text-center transition-colors hover:bg-muted/40">
-        <div className="mx-auto rounded-full bg-muted p-3">
-          <UploadCloud className="h-5 w-5 text-muted-foreground" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-foreground">Agregar archivos</p>
-          <p className="mt-1 text-sm text-muted-foreground">Hasta 12 archivos nuevos, máximo 15 MB cada uno</p>
-        </div>
+      {/* El selector nativo queda oculto: toda la zona abre el diálogo de archivos. */}
+      <label className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-item)] border border-dashed border-border px-4 py-4 transition-colors hover:bg-muted/40 focus-within:ring-3 focus-within:ring-ring/40">
+        <Upload className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold text-foreground">Agregar archivos</span>
+          <span className="block text-sm text-muted-foreground">{summaryText} · hasta 15 MB cada uno</span>
+        </span>
         <input
           type="file"
           multiple
@@ -124,7 +119,7 @@ export default function FormEntregaTarea({ tarea, miEntrega, puedeEditar, onSucc
             event.target.value = ''
           }}
           disabled={!isEditable || saving}
-          className="mx-auto block max-w-full text-sm"
+          className="sr-only"
         />
       </label>
 

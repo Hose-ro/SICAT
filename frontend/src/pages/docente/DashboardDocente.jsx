@@ -691,19 +691,12 @@ function Pendientes({ pendientes }) {
       texto: (n) => `${plural(n, 'justificante', 'justificantes')} de faltas por revisar`,
       to: '/docente/justificantes',
     },
-    {
-      icono: UserPlus,
-      tono: 'text-primary-ink',
-      n: pendientes.solicitudes ?? 0,
-      texto: (n) => `${plural(n, 'solicitud', 'solicitudes')} de inscripción`,
-      to: '/docente/solicitudes',
-    },
   ].filter((fila) => fila.n > 0)
 
   if (!filas.length) return (
     <article className="flex items-center gap-3 rounded-[var(--radius-card)] border border-border bg-success/18 p-5">
       <Check className="h-5 w-5 shrink-0 text-success-foreground" aria-hidden="true" />
-      <div><h2 className="text-sm font-semibold">Estás al día</h2><p className="mt-1 text-xs text-muted-foreground">No hay pendientes por revisar.</p></div>
+      <div><h2 className="text-sm font-semibold">Estás al día</h2><p className="mt-1 text-xs text-foreground">No hay pendientes por revisar.</p></div>
     </article>
   )
 

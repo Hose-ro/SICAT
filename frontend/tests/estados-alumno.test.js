@@ -43,3 +43,17 @@ test('riesgo y calificación usan las mismas reglas que el servidor', () => {
   expect(tonoCalificacion(64)).toBe('alerta')
   expect(tonoCalificacion(null)).toBe('neutral')
 })
+
+test('el margen de riesgo se cuenta en clases, con la misma regla del servidor', async () => {
+  const { margenRiesgo, textoMargenRiesgo } = await import('../src/lib/estadosAlumno')
+  // 10 clases, 2 ausencias: con 2 más (4 de 12 = 33 %) entra en riesgo.
+  expect(margenRiesgo(10, 2)).toEqual({ enRiesgo: false, asistenciasParaSalir: 0, faltasParaRiesgo: 2 })
+  // 10 clases, 4 ausencias (40 %): necesita 4 asistencias para bajar de 30 % (4 de 14).
+  expect(margenRiesgo(10, 4)).toEqual({ enRiesgo: true, asistenciasParaSalir: 4, faltasParaRiesgo: 0 })
+  // Con menos de 3 registros nadie está en riesgo todavía.
+  expect(margenRiesgo(1, 1).faltasParaRiesgo).toBe(2)
+  expect(textoMargenRiesgo({ total: 10, faltas: 1, retardos: 1 }).texto).toBe('A 2 faltas o retardos de entrar en riesgo')
+  expect(textoMargenRiesgo({ total: 10, faltas: 4 }).texto).toBe('Para salir del riesgo: 4 asistencias seguidas, sin retardo')
+  expect(textoMargenRiesgo({ total: 30, faltas: 1 })).toBeNull()
+  expect(textoMargenRiesgo({ total: 0 })).toBeNull()
+})

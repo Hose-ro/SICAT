@@ -40,6 +40,9 @@ test('el alumno ve los avisos de su grupo y los que son sólo para él', async (
   ] }))
   await page.goto('/alumno/materias/1')
   await expect(page.getByRole('heading', { name: 'Avisos del docente' })).toBeVisible()
-  await expect(page.getByText('Cambio de aula', { exact: true })).toBeVisible()
+  // El dirigido al alumno va primero; los demás, a un toque.
   await expect(page.getByText(/Sólo para ti/)).toBeVisible()
+  await expect(page.getByText('Cambio de aula', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ver los 2 avisos' }).click()
+  await expect(page.getByText('Cambio de aula', { exact: true })).toBeVisible()
 })

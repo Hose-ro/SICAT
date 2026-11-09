@@ -132,19 +132,41 @@ describe('AvisosService', () => {
 
   it('el alumno ve los de su grupo y los suyos; sin inscripción, nada', async () => {
     usuarioFindUnique.mockResolvedValue({ grupoId: 3 });
-    inscripcionFindMany.mockResolvedValue([{ grupoId: 8 }]);
+    inscripcionFindMany.mockResolvedValue([{ materiaId: 12, grupoId: 8 }]);
     avisoFindMany.mockResolvedValue([]);
     await service.listarAlumno(500, 12);
     expect(
       (avisoFindMany.mock.calls[0] as [{ where: unknown }])[0].where,
     ).toEqual({
-      materiaId: 12,
-      grupoId: { in: [3, 8] },
-      OR: [{ alumnoId: null }, { alumnoId: 500 }],
+      OR: [{ materiaId: 12, grupoId: { in: [8, 3] } }],
+      AND: [{ OR: [{ alumnoId: null }, { alumnoId: 500 }] }],
     });
 
     inscripcionFindMany.mockResolvedValue([]);
     await expect(service.listarAlumno(500, 13)).resolves.toEqual([]);
+  });
+
+  it('sin materia, el Inicio recibe los avisos recientes de cada materia en su grupo', async () => {
+    usuarioFindUnique.mockResolvedValue({ grupoId: 3 });
+    inscripcionFindMany.mockResolvedValue([
+      { materiaId: 12, grupoId: 3 },
+      { materiaId: 14, grupoId: null },
+    ]);
+    avisoFindMany.mockResolvedValue([]);
+    await service.listarAlumno(500);
+    const { where, take } = (
+      avisoFindMany.mock.calls[0] as [
+        { where: { OR: unknown; createdAt: { gte: Date } }; take: number },
+      ]
+    )[0];
+    expect(where.OR).toEqual([
+      { materiaId: 12, grupoId: { in: [3] } },
+      { materiaId: 14, grupoId: { in: [3] } },
+    ]);
+    expect(Date.now() - where.createdAt.gte.getTime()).toBeGreaterThan(
+      13 * 86400000,
+    );
+    expect(take).toBe(10);
   });
 
   it('no deja editar el aviso de otro docente', async () => {

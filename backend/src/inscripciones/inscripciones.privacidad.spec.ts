@@ -92,28 +92,8 @@ describe('InscripcionesService no devuelve datos sensibles de Usuario', () => {
     );
   });
 
-  it('las solicitudes pendientes del docente no traen el hash del alumno', async () => {
-    await service.obtenerPendientes(7);
-    expect(usuariosExpuestos(argsDe(inscripcionFindMany))).toEqual([]);
-  });
-
-  it('las solicitudes y materias del alumno no traen el hash del docente', async () => {
-    await service.obtenerMisSolicitudes(20);
-    await service.obtenerMisMaterias(20);
-    for (const [args] of inscripcionFindMany.mock.calls)
-      expect(usuariosExpuestos(args)).toEqual([]);
-  });
-
   it('la lista de alumnos de una materia no trae hashes', async () => {
     await service.obtenerAlumnosMateria(4, { id: 7, rol: 'DOCENTE' } as never);
     expect(usuariosExpuestos(argsDe(inscripcionFindMany))).toEqual([]);
-  });
-
-  it('solicitar inscripción sólo lee el nombre del alumno', async () => {
-    await service.solicitar(20, { materiaId: 4, periodo: '2026-B' } as never);
-    expect((argsDe(usuarioFindUnique) as { select: unknown }).select).toEqual({
-      nombre: true,
-    });
-    expect(usuariosExpuestos(argsDe(materiaFindUnique))).toEqual([]);
   });
 });

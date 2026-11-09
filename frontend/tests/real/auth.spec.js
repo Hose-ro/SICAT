@@ -24,8 +24,8 @@ test('inicia sesión con cookie httpOnly y la sesión sobrevive a una recarga', 
 
 test('las rutas de otro rol no son accesibles', async ({ page }) => {
   await login(page, USERS.alumno, PASSWORD)
-  await page.goto('/docente/solicitudes')
-  await expect(page).not.toHaveURL(/\/docente\/solicitudes/)
-  const res = await page.request.get(`${API}/api/inscripciones/pendientes`)
+  await page.goto('/docente/justificantes')
+  await expect(page).not.toHaveURL(/\/docente\/justificantes/)
+  const res = await page.request.get(`${API}/api/justificantes`)
   expect(res.status()).toBe(403)
 })

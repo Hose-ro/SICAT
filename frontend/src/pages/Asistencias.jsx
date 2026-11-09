@@ -12,7 +12,7 @@ import SexoBadge from '../components/SexoBadge'
 import AsistenciaSesionPanel from './docente/components/AsistenciaSesionPanel'
 import VistaPreviaReporteModal from './docente/components/VistaPreviaReporteModal'
 import ReporteAsistenciasCalendario from './docente/components/ReporteAsistenciasCalendario'
-import { RIESGO_FALTAS } from '../lib/estadosAlumno'
+import MargenRiesgo from './alumno/components/MargenRiesgo'
 
 function formatDate(value) {
   if (!value) return 'Sin fecha'
@@ -1038,11 +1038,7 @@ function AlumnoMateriaCard({ item }) {
       </div>
 
       {sesiones > 0 && <div className="mt-3"><AttendanceBar percentage={pct} enRiesgo={resumen.enRiesgo} label={`Asistencia en ${materia.nombre}: ${pct} %`} /></div>}
-      {resumen.enRiesgo && (
-        <p className="mt-2 flex items-center gap-1.5 text-sm font-medium text-destructive-foreground">
-          <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />{RIESGO_FALTAS}
-        </p>
-      )}
+      <MargenRiesgo resumen={resumen} className="mt-2" />
 
       <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground">
         {conteos.map(([uno, varios, n]) => (

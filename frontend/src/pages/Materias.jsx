@@ -7,6 +7,7 @@ import Modal from '../components/Modal'
 import api from '../api/axios'
 import { confirmAction, notify } from '@/lib/feedback'
 import { useAuthStore } from '../store/authStore'
+import MisMateriasAlumno from './alumno/MisMateriasAlumno'
 
 const FORM_VACIO = {
   nombre: '', clave: '', descripcion: '',
@@ -36,7 +37,8 @@ function resumirErrores(errores, materias) {
   return ` ${errores.length} no se pudieron procesar: ${detalle.join('; ')}.`
 }
 
-export default function Materias() {
+/** Catálogo de materias de admin y docente: crear, editar, pausar. */
+function MateriasGestion() {
   const { user } = useAuthStore()
   const [materias, setMaterias] = useState([])
   const [busqueda, setBusqueda] = useState('')
@@ -55,7 +57,6 @@ export default function Materias() {
   const [formLote, setFormLote] = useState(FORM_LOTE_VACIO)
   const [aviso, setAviso] = useState('')
 
-  const esAlumno = user?.rol === 'ALUMNO'
   const esAdmin = user?.rol === 'ADMIN'
   // Admin y docente crean, editan y eliminan; el backend limita al docente a
   // las materias que imparte.
@@ -65,11 +66,11 @@ export default function Materias() {
   const [pausandoId, setPausandoId] = useState(null)
 
   const fetchMaterias = useCallback(() => {
-    const endpoint = esAlumno ? '/materias/para-alumno' : user?.rol === 'DOCENTE' ? '/materias/mis-materias' : '/materias'
+    const endpoint = user?.rol === 'DOCENTE' ? '/materias/mis-materias' : '/materias'
     // Aquí el docente ve también las que pausó, para poder reanudarlas.
     const params = user?.rol === 'DOCENTE' ? { incluirPausadas: true } : undefined
     return api.get(endpoint, { params }).then((r) => setMaterias(r.data))
-  }, [esAlumno, user?.rol])
+  }, [user?.rol])
 
   useEffect(() => {
     fetchMaterias()
@@ -291,7 +292,7 @@ export default function Materias() {
           <h2 className="font-semibold text-foreground mt-1">
             {modoSeleccion
               ? m.nombre
-              : <Link className="hover:underline" to={esAlumno ? `/alumno/materias/${m.id}` : `/materias/${m.id}`}>{m.nombre}</Link>}
+              : <Link className="hover:underline" to={`/materias/${m.id}`}>{m.nombre}</Link>}
           </h2>
         </div>
         <span className="ml-2 shrink-0 text-xs text-muted-foreground">{m._count?.inscripciones ?? 0} alumnos</span>
@@ -404,8 +405,7 @@ export default function Materias() {
         </div>
       )}
 
-      {/* Filtros — solo para admin/docente */}
-      {!esAlumno && (
+      {/* Filtros */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <input aria-label="Buscar por nombre o clave"
             type="text"
@@ -446,7 +446,6 @@ export default function Materias() {
             </span>
           )}
         </div>
-      )}
 
       {modoSeleccion && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
@@ -493,10 +492,7 @@ export default function Materias() {
         {materiasFiltradas.map(renderMateria)}
         {materiasFiltradas.length === 0 && (
           <div className="col-span-full text-center py-16 text-muted-foreground">
-            {esAlumno
-              ? 'No hay materias disponibles para tu grupo, carrera o semestre.'
-              : hayFiltros ? 'No hay materias que coincidan con los filtros.'
-              : 'No hay materias registradas'}
+            {hayFiltros ? 'No hay materias que coincidan con los filtros.' : 'No hay materias registradas'}
           </div>
         )}
       </div>
@@ -668,4 +664,9 @@ export default function Materias() {
       </Modal>
     </>
   )
+}
+
+export default function Materias() {
+  const rol = useAuthStore((state) => state.user?.rol)
+  return rol === 'ALUMNO' ? <MisMateriasAlumno /> : <MateriasGestion />
 }

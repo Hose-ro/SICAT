@@ -86,16 +86,6 @@ test('quitar un grupo y rechazar una solicitud piden confirmación', async ({ pa
   await quitar.getByRole('button', { name: 'Cancelar' }).click()
   expect(quitados).toBe(0)
   await expect(page.getByRole('heading', { name: '7B' })).toBeVisible()
-
-  await page.route('**/api/inscripciones/pendientes', (route) => route.fulfill({ json: [
-    { id: 1, alumno: { nombre: 'Rebeca Paredes' }, materia: { nombre: 'Matemáticas' }, periodo: '2026-B', createdAt: '2026-10-05T10:00:00Z' },
-  ] }))
-  await page.goto('/docente/solicitudes')
-  await page.getByRole('button', { name: 'Rechazar' }).click()
-  const rechazar = page.getByRole('dialog', { name: 'Rechazar solicitud' })
-  await expect(rechazar).toContainText('Rebeca Paredes no quedará inscrito en Matemáticas')
-  await rechazar.getByRole('button', { name: 'Cancelar' }).click()
-  expect(requests.filter((r) => r.path.includes('/rechazar'))).toHaveLength(0)
 })
 
 for (const width of [390, 1440]) {

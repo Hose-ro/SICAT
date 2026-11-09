@@ -17,10 +17,7 @@ import {
   UMBRAL_ENTREGAS,
   resumirRiesgoFilas,
 } from '../common/desempeno.util';
-import {
-  materiasActivasDelDocenteWhere,
-  materiasDelDocenteWhere,
-} from '../common/materia-ownership';
+import { materiasActivasDelDocenteWhere } from '../common/materia-ownership';
 import { gruposDelDocenteWhere } from '../common/grupo-ownership';
 import { horarioVigente, usuarioActivo } from '../common/usuarios-activos';
 import {
@@ -125,9 +122,7 @@ export class DashboardService {
    */
   async obtenerPanelDocente(docenteId: number) {
     const periodo = getCurrentAcademicPeriod();
-    const materiasDelDocente = materiasDelDocenteWhere(docenteId);
-    // Las materias pausadas por el docente no entran a su panel; las
-    // solicitudes pendientes sí se cuentan para que nadie quede sin respuesta.
+    // Las materias pausadas por el docente no entran a su panel.
     const materiasActivas = materiasActivasDelDocenteWhere(docenteId);
 
     const [
@@ -136,7 +131,6 @@ export class DashboardService {
       registros,
       entregas,
       inscritos,
-      solicitudes,
       grupos,
       clasesProgramadas,
       justificantes,
@@ -196,11 +190,6 @@ export class DashboardService {
           alumno: usuarioActivo,
         },
         select: { materiaId: true, grupoId: true, alumnoId: true },
-      }),
-      // Sin filtro de periodo, igual que InscripcionesService.obtenerPendientes,
-      // para que el contador coincida con la lista de solicitudes.
-      this.prisma.inscripcion.count({
-        where: { estado: 'PENDIENTE', materia: materiasDelDocente },
       }),
       // Lo que la guía de primeros pasos necesita para saber qué falta.
       this.prisma.grupo.findMany({
@@ -338,7 +327,6 @@ export class DashboardService {
       pendientes: {
         entregasSinCalificar: entregas.length,
         alumnosEnRiesgo: alumnosEnRiesgo.size,
-        solicitudes,
         justificantes,
       },
       materias: resumenMaterias,

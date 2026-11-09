@@ -368,7 +368,44 @@ export class CalificacionesService {
       reportes,
       rows,
       metrics: this.calcularMetricas(rows, 1),
+      finales: await this.finalesDelAlumno(alumnoId, materiaIds),
     };
+  }
+
+  /**
+   * El resultado del curso que el docente entregó al cerrar (la foto del
+   * cierre), sólo para las materias ya cerradas este periodo.
+   */
+  private async finalesDelAlumno(alumnoId: number, materiaIds: number[]) {
+    if (!materiaIds.length) return [];
+    const cierres = await this.prisma.cierreCurso.findMany({
+      where: {
+        materiaId: { in: materiaIds },
+        periodo: getCurrentAcademicPeriod(),
+      },
+      select: { materiaId: true, cerradoEn: true, concentrado: true },
+    });
+    return cierres.flatMap((cierre) => {
+      const foto = cierre.concentrado as unknown as {
+        alumnos?: Array<{
+          alumno: { id: number };
+          estado: string;
+          final: number | null;
+          nivel: string | null;
+        }>;
+      };
+      const propio = foto?.alumnos?.find((item) => item.alumno.id === alumnoId);
+      if (!propio) return [];
+      return [
+        {
+          materiaId: cierre.materiaId,
+          cerradoEn: cierre.cerradoEn,
+          estado: propio.estado,
+          final: propio.final,
+          nivel: propio.nivel,
+        },
+      ];
+    });
   }
 
   /**

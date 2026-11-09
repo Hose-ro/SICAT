@@ -67,3 +67,28 @@ export function fechaDeClave(clave) {
   const [y, m, d] = clave.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
 }
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado']
+const NOMBRE_DIA = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+
+/**
+ * La siguiente clase de una materia según el horario: hoy si aún no empieza,
+ * si no, el primer día de la semana que la tenga. Null si no tiene horario.
+ */
+export function proximaClase(horarios, materiaId, ahora = new Date()) {
+  const minutos = ahora.getHours() * 60 + ahora.getMinutes()
+  let mejor = null
+  for (const h of horarios) {
+    if ((h.materiaId ?? h.materia?.id) !== materiaId) continue
+    const dias = String(h.dias ?? '').split(',').map((d) => DIAS_SEMANA.indexOf(normalizar(d))).filter((d) => d >= 0)
+    for (const dia of dias) {
+      let enDias = (dia - ahora.getDay() + 7) % 7
+      if (enDias === 0 && aMinutos(h.horaInicio) <= minutos) enDias = 7
+      const orden = enDias * 1440 + aMinutos(h.horaInicio)
+      if (!mejor || orden < mejor.orden) mejor = { orden, enDias, dia, horario: h }
+    }
+  }
+  if (!mejor) return null
+  const cuando = mejor.enDias === 0 ? 'Hoy' : mejor.enDias === 1 ? 'Mañana' : NOMBRE_DIA[mejor.dia]
+  return { cuando, horaInicio: mejor.horario.horaInicio, aula: mejor.horario.aula?.nombre ?? null }
+}

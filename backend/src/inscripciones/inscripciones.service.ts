@@ -10,7 +10,6 @@ import { docenteVigente } from '../common/usuarios-activos';
 import { PrismaService } from '../prisma.service';
 import { NotificacionesService } from '../notificaciones/notificaciones.service';
 import { UsuariosService } from '../usuarios/usuarios.service';
-import { SolicitarInscripcionDto } from './dto/solicitar-inscripcion.dto';
 import { InscribirAlumnosDto } from './dto/inscribir-alumnos.dto';
 import { CrearAlumnoInscripcionDto } from './dto/crear-alumno-inscripcion.dto';
 import { ImportarAlumnosDto } from './dto/importar-alumnos.dto';
@@ -65,134 +64,6 @@ export class InscripcionesService {
     private notificaciones: NotificacionesService,
     private usuarios: UsuariosService,
   ) {}
-
-  async solicitar(alumnoId: number, dto: SolicitarInscripcionDto) {
-    const periodo = normalizeAcademicPeriod(dto.periodo);
-    const existe = await this.prisma.inscripcion.findUnique({
-      where: {
-        alumnoId_materiaId_periodo: {
-          alumnoId,
-          materiaId: dto.materiaId,
-          periodo,
-        },
-      },
-    });
-    if (existe)
-      throw new ConflictException(
-        'Ya existe una solicitud para esta materia en este periodo',
-      );
-
-    const materia = await this.prisma.materia.findUnique({
-      where: { id: dto.materiaId },
-    });
-    if (!materia) throw new NotFoundException('Materia no encontrada');
-
-    const inscripcion = await this.prisma.inscripcion.create({
-      data: { alumnoId, materiaId: dto.materiaId, periodo },
-    });
-
-    const alumno = await this.prisma.usuario.findUnique({
-      where: { id: alumnoId },
-      select: { nombre: true },
-    });
-
-    if (materia.docenteId) {
-      await this.notificaciones.crear({
-        usuarioId: materia.docenteId,
-        tipo: TipoNotificacion.SOLICITUD_MATERIA,
-        titulo: 'Nueva solicitud de inscripción',
-        mensaje: `${alumno?.nombre ?? 'Un alumno'} solicita inscribirse a ${materia.nombre}`,
-        referenciaId: inscripcion.id,
-        referenciaTipo: 'Solicitud',
-      });
-    }
-
-    return inscripcion;
-  }
-
-  async obtenerMisSolicitudes(alumnoId: number) {
-    return sinDocenteInactivo(
-      await this.prisma.inscripcion.findMany({
-        where: { alumnoId },
-        include: { materia: { include: { docente: DOCENTE_PUBLICO } } },
-        orderBy: { createdAt: 'desc' },
-      }),
-    );
-  }
-
-  async obtenerPendientes(docenteId: number) {
-    return this.prisma.inscripcion.findMany({
-      // La materia puede ser suya por asignación directa o por horario activo.
-      where: {
-        estado: 'PENDIENTE',
-        materia: materiasDelDocenteWhere(docenteId),
-      },
-      include: { alumno: ALUMNO_PUBLICO, materia: true },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
-
-  async aceptar(id: number, docenteId: number) {
-    const inscripcion = await this.prisma.inscripcion.findUnique({
-      where: { id },
-      include: { materia: true },
-    });
-    if (!inscripcion) throw new NotFoundException('Inscripción no encontrada');
-    await asegurarAccesoMateria(
-      this.prisma,
-      { id: docenteId, rol: 'DOCENTE' },
-      inscripcion.materiaId,
-    );
-    if (inscripcion.estado !== 'PENDIENTE')
-      throw new ConflictException('La solicitud ya fue procesada');
-
-    const updated = await this.prisma.inscripcion.update({
-      where: { id },
-      data: { estado: 'ACEPTADA', aceptadaAt: new Date() },
-    });
-
-    await this.notificaciones.crear({
-      usuarioId: inscripcion.alumnoId,
-      tipo: TipoNotificacion.SOLICITUD_ACEPTADA,
-      titulo: 'Inscripción aceptada',
-      mensaje: `Tu inscripción a ${inscripcion.materia.nombre} fue aceptada`,
-      referenciaId: id,
-      referenciaTipo: 'Solicitud',
-    });
-
-    return updated;
-  }
-
-  async rechazar(id: number, docenteId: number) {
-    const inscripcion = await this.prisma.inscripcion.findUnique({
-      where: { id },
-      include: { materia: true },
-    });
-    if (!inscripcion) throw new NotFoundException('Inscripción no encontrada');
-    await asegurarAccesoMateria(
-      this.prisma,
-      { id: docenteId, rol: 'DOCENTE' },
-      inscripcion.materiaId,
-    );
-    if (inscripcion.estado !== 'PENDIENTE')
-      throw new ConflictException('La solicitud ya fue procesada');
-
-    const updated = await this.prisma.inscripcion.update({
-      where: { id },
-      data: { estado: 'RECHAZADA' },
-    });
-
-    await this.notificaciones.crear({
-      usuarioId: inscripcion.alumnoId,
-      tipo: TipoNotificacion.SOLICITUD_RECHAZADA,
-      titulo: 'Inscripción rechazada',
-      mensaje: `Tu inscripción a ${inscripcion.materia.nombre} fue rechazada`,
-      referenciaId: id,
-      referenciaTipo: 'Solicitud',
-    });
-
-    return updated;
-  }
 
   async obtenerAlumnosMateria(materiaId: number, actor: ActorMateria) {
     await asegurarAccesoMateria(this.prisma, actor, materiaId);
@@ -660,19 +531,5 @@ export class InscripcionesService {
     });
 
     return { dadosDeBaja: inscripciones.length };
-  }
-
-  async obtenerMisMaterias(alumnoId: number, periodo?: string) {
-    const periodoNormalizado = normalizeAcademicPeriod(periodo);
-    return sinDocenteInactivo(
-      await this.prisma.inscripcion.findMany({
-        where: {
-          alumnoId,
-          estado: 'ACEPTADA',
-          periodo: periodoNormalizado,
-        },
-        include: { materia: { include: { docente: DOCENTE_PUBLICO } } },
-      }),
-    );
   }
 }

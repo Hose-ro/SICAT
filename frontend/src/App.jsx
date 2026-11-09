@@ -53,7 +53,6 @@ const AlumnosRiesgo = lazy(() => import("./pages/docente/AlumnosRiesgo"));
 const Justificantes = lazy(() => import("./pages/docente/Justificantes"));
 const DashboardDocente = lazy(() => import("./pages/docente/DashboardDocente"));
 const DashboardAlumno = lazy(() => import("./pages/alumno/DashboardAlumno"));
-const SolicitudesPendientes = lazy(() => import("./pages/docente/SolicitudesPendientes"));
 const JefeInicio = lazy(() => import("./pages/jefe-carrera/JefeInicio"));
 const JefeGrupos = lazy(() => import("./pages/jefe-carrera/JefeGrupos"));
 const JefeGrupoDetalle = lazy(() => import("./pages/jefe-carrera/JefeGrupoDetalle"));
@@ -229,10 +228,6 @@ function App() {
               <Route path="/docente/riesgo" element={<AlumnosRiesgo />} />
               <Route path="/docente/justificantes" element={<Justificantes />} />
               <Route path="/docente/reuniones" element={<MisReuniones />} />
-              <Route
-                path="/docente/solicitudes"
-                element={<SolicitudesPendientes />}
-              />
               <Route
                 path="/docente/horario/editar"
                 element={<HorariosPage soloPropias />}

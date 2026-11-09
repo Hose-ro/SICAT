@@ -1056,7 +1056,7 @@ export class ClasesService {
     );
     if (!materiaIds.length) return [];
 
-    return this.prisma.claseSesion.findMany({
+    const sesiones = await this.prisma.claseSesion.findMany({
       where: {
         materiaId: { in: materiaIds },
         grupoId: alumno.grupoId,
@@ -1073,9 +1073,15 @@ export class ClasesService {
             aula: { select: { id: true, nombre: true } },
           },
         },
+        // Sólo su propio registro: para decirle si ya le pasaron lista.
+        asistencias: { where: { alumnoId }, select: { estado: true } },
       },
       orderBy: { horaInicio: 'desc' },
     });
+    return sesiones.map(({ asistencias, ...sesion }) => ({
+      ...sesion,
+      miAsistencia: asistencias[0]?.estado ?? null,
+    }));
   }
 
   private async obtenerAlumnoIdsFormales(materiaId: number, grupoId: number) {

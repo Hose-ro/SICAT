@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import Modal from '@/components/Modal'
 import { useEffect, useState } from 'react'
-import { CalendarClock, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import api from '../../api/axios'
 import HorarioSemanal from '../../components/horario/HorarioSemanal'
 import SuscripcionCalendario from '../../components/horario/SuscripcionCalendario'
@@ -68,15 +68,11 @@ export default function MiHorarioAlumno() {
   const sinGrupo = !loading && !error && !grupo
 
   return (
-    <div className="flex h-full flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6 print:gap-2 print:px-0 print:py-0">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
-          <CalendarClock className="h-5 w-5" />
-        </div>
+    <div className="mx-auto flex h-full max-w-[76rem] flex-col gap-5 print:gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-foreground sm:text-2xl">Mi Horario</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Mi horario</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             {loading
               ? 'Cargando...'
               : error
@@ -85,7 +81,6 @@ export default function MiHorarioAlumno() {
                   ? `${grupo.nombre} · ${horarios.length} clase${horarios.length !== 1 ? 's' : ''} · ${horasSemanales}h semanales`
                   : 'Sin grupo asignado'}
           </p>
-        </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -101,9 +96,9 @@ export default function MiHorarioAlumno() {
                 horarios,
               })
             }
-            className="print-hidden inline-flex items-center gap-2 border px-4 py-2 text-sm font-medium shadow-sm duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+            className="print-hidden"
           >
-            <Download className="h-4 w-4" />
+            <Download aria-hidden="true" />
             Descargar PDF
           </Button>
         )}

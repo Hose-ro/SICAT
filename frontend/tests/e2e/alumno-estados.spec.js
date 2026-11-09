@@ -35,7 +35,7 @@ test('cada tarea se llama igual en Inicio, Tareas y el detalle de la materia', a
   await page.goto('/alumno/tareas/13')
   await expect(page.getByText('Para corregir', { exact: true })).toBeVisible()
   // La observación de algo por corregir no se pinta de éxito.
-  const observacion = page.getByText('Observación de tu docente').locator('..')
+  const observacion = page.getByText(/Tu docente: Falta el procedimiento/).locator('..')
   await expect(observacion).not.toHaveClass(/bg-success/)
 })
 
@@ -91,4 +91,42 @@ test('el detalle de materia dice cuál es, cabe en el teléfono y sus pestañas 
   const tarea = page.getByRole('link', { name: /Práctica 4: herencia y polimorfismo/ })
   await expect(tarea).toHaveAttribute('href', '/alumno/tareas/11')
   if (OUT) await page.screenshot({ path: `${OUT}/materia-tareas.png`, fullPage: true })
+})
+
+test('Mis materias: una ficha por materia con asistencia, pendientes y próxima clase', async ({ page }) => {
+  await prepararAlumno(page)
+  await page.goto('/materias')
+  await expect(page.getByRole('heading', { level: 1, name: 'Mis materias' })).toBeVisible()
+  // Nada del catálogo del administrador.
+  await expect(page.getByText(/alumnos$/)).toHaveCount(0)
+  await expect(page.getByText('Por asignar desde horarios')).toHaveCount(0)
+
+  const poo = page.getByRole('link', { name: /Programación Orientada a Objetos/ })
+  await expect(poo).toHaveAttribute('href', '/alumno/materias/2')
+  await expect(poo.getByText('67 % · 7 faltas')).toBeVisible()
+  await expect(poo.getByText('En riesgo por faltas y retardos')).toBeVisible()
+  await expect(poo.getByText(/2 tareas/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /Taller de Ética/ }).getByText('Nada pendiente')).toBeVisible()
+  if (OUT) await page.screenshot({ path: `${OUT}/mis-materias-${page.viewportSize().width}.png`, fullPage: true })
+})
+
+test('Mis tareas: tres pestañas en lugar de cuatro filtros, y sin «Sin calificar» en lo no entregado', async ({ page }) => {
+  await prepararAlumno(page)
+  await page.goto('/tareas')
+  await expect(page.getByRole('tab', { name: /Por hacer 4/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Ordenar por')).toHaveCount(0)
+  await expect(page.getByLabel('Buscar tarea')).toHaveCount(0)
+  const filas = page.getByRole('tabpanel').getByRole('link')
+  // Lo urgente primero: atrasada y por corregir antes que lo que vence después.
+  await expect(filas.first()).toContainText('Ejercicios de relaciones y funciones')
+  await expect(filas.nth(1)).toContainText('Integrales por partes')
+  await expect(filas.nth(1)).toContainText('Falta el procedimiento del ejercicio 6.')
+  await expect(page.getByText('Sin calificar')).toHaveCount(0)
+  if (OUT) await page.screenshot({ path: `${OUT}/tareas-por-hacer-${page.viewportSize().width}.png`, fullPage: true })
+
+  await page.getByRole('tab', { name: /Terminadas/ }).click()
+  await expect(page).toHaveURL(/vista=terminadas/)
+  await expect(page.getByRole('tabpanel').getByRole('link', { name: /Sumas de Riemann/ })).toContainText('64')
+  await page.getByLabel('Materia').selectOption({ label: 'Cálculo Integral' })
+  await expect(page.getByRole('tabpanel').getByRole('link')).toHaveCount(1)
 })

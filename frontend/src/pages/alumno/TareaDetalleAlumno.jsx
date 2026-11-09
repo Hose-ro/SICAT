@@ -47,7 +47,7 @@ export default function TareaDetalleAlumno() {
 
   return (
     <div className="mx-auto max-w-[76rem] space-y-6">
-      <Link to="/tareas" className="inline-flex min-h-9 items-center gap-2 rounded-[10px] px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+      <Link to="/tareas" className="-ml-2 inline-flex min-h-11 items-center sm:min-h-9 gap-2 rounded-[10px] px-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden="true" />Mis tareas
       </Link>
 
@@ -63,8 +63,14 @@ export default function TareaDetalleAlumno() {
           {[tareaActiva.materia?.nombre, tareaActiva.grupo?.nombre, tareaActiva.unidadRef?.nombre].filter(Boolean).join(' · ')}
           {' · '}Fecha límite: <span className="text-foreground">{tareaActiva.tieneFechaLimite ? formatDateTime(tareaActiva.fechaLimite) : 'sin límite'}</span>
         </p>
+        {/* Lo que dijo el docente va primero: es lo que hay que atender. */}
+        {miEntrega?.observacion && (
+          <div className="max-w-[65ch] rounded-[var(--radius-item)] border border-border bg-muted/60 px-4 py-3 text-sm text-foreground">
+            <p className="font-medium">Tu docente: <span className="font-normal">{miEntrega.observacion}</span></p>
+          </div>
+        )}
         {tareaActiva.instrucciones && (
-          <p className="max-w-3xl whitespace-pre-wrap pt-1 text-sm text-foreground">{tareaActiva.instrucciones}</p>
+          <p className="max-w-[65ch] whitespace-pre-wrap pt-1 text-sm text-foreground">{tareaActiva.instrucciones}</p>
         )}
       </header>
 
@@ -86,20 +92,16 @@ export default function TareaDetalleAlumno() {
         <section aria-labelledby="tu-entrega" className="rounded-[var(--radius-card)] border border-border bg-card p-5 sm:p-6">
           <h2 id="tu-entrega" className="text-lg font-semibold text-foreground">Tu entrega</h2>
           <dl className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
-            <dt className="text-muted-foreground">Calificación</dt>
-            <dd className="text-lg font-semibold tabular-nums text-foreground">{calificacion ?? 'Sin calificar'}</dd>
+            {calificacion != null && <>
+              <dt className="text-muted-foreground">Calificación</dt>
+              <dd className="text-lg font-semibold tabular-nums text-foreground">{calificacion}</dd>
+            </>}
             <dt className="text-muted-foreground">Entregada</dt>
             <dd className="text-foreground">{miEntrega?.fechaEntrega ? formatDateTime(miEntrega.fechaEntrega) : 'Aún no'}</dd>
             <dt className="text-muted-foreground">Estado</dt>
             <dd className="text-foreground">{deliveryHelp(tareaActiva, miEntrega, tareaActiva.puedeEditarEntrega)}</dd>
           </dl>
 
-          {miEntrega?.observacion && (
-            <div className="mt-5 rounded-[var(--radius-item)] bg-muted/60 px-4 py-3 text-sm text-foreground">
-              <p className="font-medium">Observación de tu docente</p>
-              <p className="mt-1">{miEntrega.observacion}</p>
-            </div>
-          )}
           {miEntrega?.comentarioAlumno && (
             <div className="mt-3 rounded-[var(--radius-item)] bg-muted/60 px-4 py-3 text-sm text-foreground">
               <p className="font-medium">Tu comentario</p>
@@ -124,11 +126,9 @@ export default function TareaDetalleAlumno() {
           <h2 id="entregar" className="text-lg font-semibold text-foreground">
             {esEnClase(tareaActiva) ? 'Se aplica en clase' : miEntrega ? 'Actualizar entrega' : 'Entregar tarea'}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {esEnClase(tareaActiva)
-              ? 'No necesitas subir nada: tu docente captura la calificación después de la clase.'
-              : 'Puedes subir varios archivos y quitar los que ya no quieras antes de volver a enviar.'}
-          </p>
+          {esEnClase(tareaActiva) && (
+            <p className="mt-1 text-sm text-muted-foreground">No necesitas subir nada: tu docente captura la calificación después de la clase.</p>
+          )}
           {tareaActiva.esGrupal && !tareaActiva.miEquipo && <p className="mt-3 rounded-xl bg-warning/10 px-3 py-2 text-sm text-warning-foreground">Forma o únete a un equipo antes de entregar.</p>}
           <div className="mt-5">
             <FormEntregaTarea

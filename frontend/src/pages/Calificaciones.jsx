@@ -29,6 +29,7 @@ import { Chip } from '@/components/Chip'
 import { cn } from '@/lib/utils'
 import { moverFoco } from '@/lib/capturaTeclado'
 import { Segmentado } from '@/pages/docente/components/tareas/Controles'
+import { TONO, resultadoCurso } from '@/lib/estadosAlumno'
 
 // Mínima aprobatoria, la misma que usa el servidor.
 const CALIFICACION_APROBATORIA = 70
@@ -1132,6 +1133,20 @@ function DocenteCalificaciones() {
   )
 }
 
+/** Lo que entregó el docente al cerrar el curso; antes del cierre no se muestra. */
+function ResultadoCurso({ resultado }) {
+  if (!resultado) return null
+  return (
+    <p className="flex items-center gap-2 text-sm">
+      <span className="text-muted-foreground">Final del curso</span>
+      {typeof resultado.calificacion === 'number' && <span className="text-lg font-semibold tabular-nums text-foreground">{resultado.calificacion}</span>}
+      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${TONO[resultado.tono]}`}>
+        {resultado.etiqueta}{resultado.nivel ? ` · ${resultado.nivel}` : ''}
+      </span>
+    </p>
+  )
+}
+
 function AlumnoCalificaciones() {
   const { reporteAlumno, loading, error, obtenerAlumno } = useCalificacionStore()
   const [materias, setMaterias] = useState([])
@@ -1150,6 +1165,7 @@ function AlumnoCalificaciones() {
   const rows = useMemo(() => reporteAlumno?.rows ?? [], [reporteAlumno?.rows])
   const resumen = useMemo(() => resumenDesempeno(rows), [rows])
   const metrics = reporteAlumno?.metrics ?? {}
+  const finales = useMemo(() => new Map((reporteAlumno?.finales ?? []).map((f) => [f.materiaId, resultadoCurso(f)])), [reporteAlumno?.finales])
   // Agrupadas por materia y en el orden de las unidades: así lee el alumno su avance.
   const porMateria = useMemo(() => {
     const grupos = new Map()
@@ -1192,10 +1208,13 @@ function AlumnoCalificaciones() {
         <EmptyState>Todavía no tienes calificaciones.</EmptyState>
       ) : porMateria.map(({ materia, rows: unidades }) => (
         <section key={materia?.id ?? 'sin-materia'} aria-labelledby={`materia-${materia?.id}`} className="rounded-[var(--radius-card)] border border-border bg-card p-5">
-          <h2 id={`materia-${materia?.id}`} className="text-lg font-semibold text-foreground">
-            {materia?.nombre ?? 'Materia'}
-            {materia?.clave && <span className="font-normal text-muted-foreground"> · {materia.clave}</span>}
-          </h2>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+            <h2 id={`materia-${materia?.id}`} className="text-lg font-semibold text-foreground">
+              {materia?.nombre ?? 'Materia'}
+              {materia?.clave && <span className="font-normal text-muted-foreground"> · {materia.clave}</span>}
+            </h2>
+            <ResultadoCurso resultado={finales.get(materia?.id)} />
+          </div>
           <ul className="mt-3 divide-y divide-border border-y border-border">
             {unidades.map((row) => (
               <li key={getRowKey(row)} className="grid gap-x-5 gap-y-1 py-3 sm:grid-cols-[9rem_10rem_minmax(0,1fr)] sm:items-center">

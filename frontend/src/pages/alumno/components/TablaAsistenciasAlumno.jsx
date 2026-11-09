@@ -3,8 +3,8 @@ import Modal from '@/components/Modal'
 import { notify } from '@/lib/feedback'
 import { useEffect, useState } from 'react'
 import { useAsistenciaStore } from '../../../store/asistenciaStore'
-import { AlertTriangle } from 'lucide-react'
-import { RIESGO_FALTAS, estaEnRiesgo } from '../../../lib/estadosAlumno'
+import { estaEnRiesgo } from '../../../lib/estadosAlumno'
+import MargenRiesgo from './MargenRiesgo'
 
 const ESTADO_CONFIG = {
   ASISTENCIA: { label: 'Asistencia', bg: 'bg-success/18', text: 'text-success-foreground', dot: 'bg-success' },
@@ -137,11 +137,7 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
           {plural(totales.FALTA ?? 0, 'falta', 'faltas')} · {plural(totales.RETARDO ?? 0, 'retardo', 'retardos')}
           {(totales.JUSTIFICADA ?? 0) > 0 && ` · ${plural(totales.JUSTIFICADA, 'justificada', 'justificadas')}`}
         </p>
-        {enRiesgo && (
-          <p className="mt-1 flex items-center gap-1.5 font-medium text-destructive-foreground">
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />{RIESGO_FALTAS}
-          </p>
-        )}
+        <MargenRiesgo resumen={{ total: registradas.length, faltas: registradas.filter((a) => a.estado === 'FALTA').length, retardos: registradas.filter((a) => a.estado === 'RETARDO').length }} className="mt-1" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

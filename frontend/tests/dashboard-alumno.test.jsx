@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 vi.mock('../src/api/axios', () => ({ default: { get: vi.fn() } }))
 import api from '../src/api/axios'
 import DashboardAlumno from '../src/pages/alumno/DashboardAlumno'
-import { clasesDeHoy, proximoDiaSinClases, tareasPorHacer } from '../src/lib/inicioAlumno'
+import { clasesDeHoy, proximaClase, proximoDiaSinClases, tareasPorHacer } from '../src/lib/inicioAlumno'
 import { useAuthStore } from '../src/store/authStore'
 
 // Miércoles 16 de septiembre de 2026, 10:30.
@@ -85,10 +85,11 @@ test('el inicio dice qué urge, qué hay por hacer y qué clases hay hoy', async
  expect(enCurso.textContent).toContain('Prof. Ruiz está pasando lista · Aula 3')
  expect(enCurso.getAttribute('href')).toBe('/alumno/materias/1')
 
- // Sólo la materia en riesgo aparece como alerta, con enlace a su detalle.
+ // Primero la materia en riesgo y luego la que está cerca; la que va lejos no aparece.
  const alertas = within(screen.getByRole('region', { name: 'Alertas' }))
- expect(alertas.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/alumno/materias/2'])
- expect(alertas.getByText(/En riesgo por faltas y retardos · 50 % de asistencia/)).toBeTruthy()
+ expect(alertas.getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/alumno/materias/2', '/alumno/materias/1'])
+ expect(alertas.getByText(/En riesgo por faltas y retardos \(50 %\)\. Para salir: 5 asistencias seguidas/)).toBeTruthy()
+ expect(alertas.getByText('A 3 faltas o retardos de entrar en riesgo')).toBeTruthy()
 
  const pendientes = within(screen.getByRole('region', { name: 'Por hacer' }))
  expect(pendientes.getByRole('link', { name: 'Corregir Reporte' }).getAttribute('href')).toBe('/alumno/tareas/4')
@@ -117,4 +118,17 @@ test('si una sección falla, las demás se siguen viendo', async () => {
  render(<MemoryRouter><DashboardAlumno /></MemoryRouter>)
  expect(await screen.findByText('No se pudo revisar tu asistencia.')).toBeTruthy()
  expect(within(screen.getByRole('region', { name: 'Por hacer' })).getByText('Ensayo')).toBeTruthy()
+})
+
+test('la próxima clase de una materia es hoy si aún no empieza; si no, el siguiente día con clase', () => {
+ const h = [
+  { materia: { id: 1 }, dias: 'Lunes,Miércoles', horaInicio: '10:00', aula: { nombre: 'Aula 3' } },
+  { materia: { id: 1 }, dias: 'Viernes', horaInicio: '12:00' },
+  { materia: { id: 2 }, dias: 'Miércoles', horaInicio: '12:00' },
+ ]
+ // Miércoles 10:30: la de las 10:00 ya empezó, sigue el viernes.
+ expect(proximaClase(h, 1, AHORA)).toEqual({ cuando: 'Viernes', horaInicio: '12:00', aula: null })
+ expect(proximaClase(h, 2, AHORA)).toEqual({ cuando: 'Hoy', horaInicio: '12:00', aula: null })
+ expect(proximaClase(h, 1, new Date(2026, 8, 15, 9, 0)).cuando).toBe('Mañana')
+ expect(proximaClase(h, 3, AHORA)).toBeNull()
 })

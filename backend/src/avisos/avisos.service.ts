@@ -156,32 +156,43 @@ export class AvisosService {
   }
 
   /** Lo que ve el alumno en la materia: avisos de su grupo y los suyos. */
-  async listarAlumno(alumnoId: number, materiaId: number) {
+  /**
+   * Los avisos que ve el alumno: los de una materia, o sin materia los
+   * recientes (14 días) de todas, para su Inicio. Cada aviso es de una materia
+   * en un grupo; sólo cuentan los pares en los que está inscrito.
+   */
+  async listarAlumno(alumnoId: number, materiaId?: number) {
     const [usuario, inscripciones] = await Promise.all([
       this.prisma.usuario.findUnique({
         where: { id: alumnoId },
         select: { grupoId: true },
       }),
       this.prisma.inscripcion.findMany({
-        where: { alumnoId, materiaId, estado: 'ACEPTADA' },
-        select: { grupoId: true },
+        where: {
+          alumnoId,
+          estado: 'ACEPTADA',
+          ...(materiaId ? { materiaId } : {}),
+        },
+        select: { materiaId: true, grupoId: true },
       }),
     ]);
-    if (!inscripciones.length) return [];
-    const grupoIds = [
-      ...new Set(
-        [usuario?.grupoId, ...inscripciones.map((item) => item.grupoId)].filter(
-          (id): id is number => typeof id === 'number',
-        ),
-      ),
-    ];
-    if (!grupoIds.length) return [];
+    const pares = inscripciones.flatMap((item) => {
+      const grupos = [item.grupoId, usuario?.grupoId].filter(
+        (id): id is number => typeof id === 'number',
+      );
+      return grupos.length
+        ? [{ materiaId: item.materiaId, grupoId: { in: [...new Set(grupos)] } }]
+        : [];
+    });
+    if (!pares.length) return [];
 
     return this.prisma.aviso.findMany({
       where: {
-        materiaId,
-        grupoId: { in: grupoIds },
-        OR: [{ alumnoId: null }, { alumnoId }],
+        OR: pares,
+        AND: [{ OR: [{ alumnoId: null }, { alumnoId }] }],
+        ...(materiaId
+          ? {}
+          : { createdAt: { gte: new Date(Date.now() - 14 * 86400000) } }),
       },
       select: {
         id: true,
@@ -192,9 +203,12 @@ export class AvisosService {
         createdAt: true,
         updatedAt: true,
         docente: AUTOR,
+        materia: { select: { id: true, nombre: true } },
       },
-      orderBy: [{ fijado: 'desc' }, { createdAt: 'desc' }],
-      take: 30,
+      orderBy: materiaId
+        ? [{ fijado: 'desc' }, { createdAt: 'desc' }]
+        : [{ createdAt: 'desc' }],
+      take: materiaId ? 30 : 10,
     });
   }
 

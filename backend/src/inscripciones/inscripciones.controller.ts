@@ -15,7 +15,6 @@ import { InscripcionesService } from './inscripciones.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { SolicitarInscripcionDto } from './dto/solicitar-inscripcion.dto';
 import { InscribirAlumnosDto } from './dto/inscribir-alumnos.dto';
 import { CrearAlumnoInscripcionDto } from './dto/crear-alumno-inscripcion.dto';
 import { ImportarAlumnosDto } from './dto/importar-alumnos.dto';
@@ -25,30 +24,6 @@ import { CompletarAlumnoDto } from './dto/completar-alumno.dto';
 @Controller('inscripciones')
 export class InscripcionesController {
   constructor(private readonly inscripcionesService: InscripcionesService) {}
-
-  @Post('solicitar')
-  @Roles('ALUMNO')
-  solicitar(@Req() req, @Body() dto: SolicitarInscripcionDto) {
-    return this.inscripcionesService.solicitar(req.user.id, dto);
-  }
-
-  @Get('mis-solicitudes')
-  @Roles('ALUMNO')
-  misSolicitudes(@Req() req) {
-    return this.inscripcionesService.obtenerMisSolicitudes(req.user.id);
-  }
-
-  @Get('pendientes')
-  @Roles('DOCENTE')
-  pendientes(@Req() req) {
-    return this.inscripcionesService.obtenerPendientes(req.user.id);
-  }
-
-  @Get('mis-materias')
-  @Roles('ALUMNO')
-  misMaterias(@Req() req, @Query('periodo') periodo?: string) {
-    return this.inscripcionesService.obtenerMisMaterias(req.user.id, periodo);
-  }
 
   @Get('alumnos/:materiaId')
   @Roles('DOCENTE', 'ADMIN')
@@ -131,17 +106,5 @@ export class InscripcionesController {
     @Req() req,
   ) {
     return this.inscripcionesService.darDeBaja(materiaId, alumnoId, req.user);
-  }
-
-  @Patch(':id/aceptar')
-  @Roles('DOCENTE')
-  aceptar(@Param('id', ParseIntPipe) id: number, @Req() req) {
-    return this.inscripcionesService.aceptar(id, req.user.id);
-  }
-
-  @Patch(':id/rechazar')
-  @Roles('DOCENTE')
-  rechazar(@Param('id', ParseIntPipe) id: number, @Req() req) {
-    return this.inscripcionesService.rechazar(id, req.user.id);
   }
 }
