@@ -61,3 +61,28 @@ test('la materia reúne asistencia, tareas y calificaciones; Asistencias sale de
   await expect(panel).toContainText('92')
   if (OUT) await page.screenshot({ path: `${OUT}/materia-calificaciones.png`, fullPage: true })
 })
+
+test('en el teléfono, la barra inferior lleva a lo de todos los días', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await prepararAlumno(page, { activa: false })
+  await page.goto('/dashboard')
+  const barra = page.getByRole('navigation', { name: 'Accesos del alumno' })
+  await expect(barra.getByRole('link')).toHaveText(['Inicio', 'Materias', 'Tareas', 'Horario'])
+  await expect(barra.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page')
+
+  await barra.getByRole('link', { name: 'Materias' }).click()
+  await expect(page).toHaveURL(/\/materias$/)
+  // En el detalle de una materia, «Materias» sigue marcada.
+  await page.goto('/alumno/materias/2')
+  await expect(barra.getByRole('link', { name: 'Materias' })).toHaveClass(/active/)
+  if (OUT) await page.screenshot({ path: `${OUT}/barra-inferior-materia.png` })
+
+  await barra.getByRole('button', { name: 'Más' }).click()
+  await expect(page.getByRole('dialog', { name: 'Menú principal' }).getByRole('link', { name: 'Calificaciones' })).toBeVisible()
+})
+
+test('en escritorio el alumno no tiene barra inferior', async ({ page }) => {
+  await prepararAlumno(page, { activa: false })
+  await page.goto('/dashboard')
+  await expect(page.getByRole('navigation', { name: 'Accesos del alumno' })).toBeHidden()
+})

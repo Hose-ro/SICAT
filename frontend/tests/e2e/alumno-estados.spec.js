@@ -77,7 +77,7 @@ test('el detalle de materia dice cuál es, cabe en el teléfono y sus pestañas 
   await prepararAlumno(page)
   await page.goto('/alumno/materias/2')
   await expect(page.getByRole('heading', { level: 1, name: 'Programación Orientada a Objetos' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Materias', exact: true })).toHaveAttribute('href', '/materias')
+  await expect(page.getByRole('main').getByRole('link', { name: 'Materias', exact: true })).toHaveAttribute('href', '/materias')
   await expect(page.getByRole('tab', { name: 'Asistencias' })).toHaveAttribute('aria-selected', 'true')
 
   // Una sola lista: las faltas no se repiten en otro recuadro.

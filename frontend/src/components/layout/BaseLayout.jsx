@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import FeedbackDialogs from '@/components/FeedbackDialogs'
 import CompartirWhatsapp from '@/components/whatsapp/CompartirWhatsapp'
 import { useEffect, useState, useRef } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Boxes as CiBoxes, Calendar as CiCalendar, CalendarDays as CiCalendarDate, Moon as CiDark, House as CiHome, LockKeyhole as CiLock, LogOut as CiLogout, Menu as CiMenuBurger, BookOpen as CiRead, Search as CiSearch, School as CiShop, Sun as CiSun, UserRound as CiUser, List as CiViewList } from 'lucide-react'
 import {
   AlertTriangle,
@@ -33,6 +33,26 @@ import UserAvatar from '@/components/shared/UserAvatar'
 import CambiarPasswordForm from '@/components/CambiarPasswordForm'
 import { vigilarCola } from '@/lib/colaAsistencia'
 
+const BARRA_INFERIOR = {
+  DOCENTE: {
+    etiqueta: 'Accesos del docente',
+    items: [
+      { to: '/dashboard', icono: <CiHome aria-hidden="true" />, label: 'Inicio' },
+      { to: '/docente/pasar-lista', icono: <ClipboardCheck aria-hidden="true" />, label: 'Pasar lista' },
+      { to: '/tareas', icono: <CiViewList aria-hidden="true" />, label: 'Tareas' },
+    ],
+  },
+  ALUMNO: {
+    etiqueta: 'Accesos del alumno',
+    items: [
+      { to: '/dashboard', icono: <CiHome aria-hidden="true" />, label: 'Inicio' },
+      { to: '/materias', icono: <CiRead aria-hidden="true" />, label: 'Materias', tambien: '/alumno/materias/' },
+      { to: '/tareas', icono: <CiViewList aria-hidden="true" />, label: 'Tareas', tambien: '/alumno/tareas/' },
+      { to: '/alumno/horario', icono: <CalendarClock aria-hidden="true" />, label: 'Horario' },
+    ],
+  },
+}
+
 export function BaseLayout({ children }) {
   const desktop = useDesktop()
   useNotificacionesPolling()
@@ -47,6 +67,9 @@ export function BaseLayout({ children }) {
   const menuCorto = role === 'ALUMNO'
 
   useEffect(() => (esDocente ? vigilarCola() : undefined), [esDocente])
+  // En el teléfono, lo de todos los días queda abajo; el resto, en «Más».
+  const accesos = BARRA_INFERIOR[role]
+  const { pathname } = useLocation()
 
   const [menuQuery, setMenuQuery] = useState('')
   const [collapsed, setCollapsed] = useState(false)
@@ -335,17 +358,14 @@ export function BaseLayout({ children }) {
         <NotificacionesBell />
       </div>
 
-      {esDocente && (
-        <nav aria-label="Accesos del docente" className="barra-inferior print-hidden">
-          <NavLink to="/dashboard" className={({ isActive }) => `barra-inferior__item${isActive ? ' active' : ''}`}>
-            <CiHome aria-hidden="true" /><span>Inicio</span>
-          </NavLink>
-          <NavLink to="/docente/pasar-lista" className={({ isActive }) => `barra-inferior__item${isActive ? ' active' : ''}`}>
-            <ClipboardCheck aria-hidden="true" /><span>Pasar lista</span>
-          </NavLink>
-          <NavLink to="/tareas" className={({ isActive }) => `barra-inferior__item${isActive ? ' active' : ''}`}>
-            <CiViewList aria-hidden="true" /><span>Tareas</span>
-          </NavLink>
+      {accesos && (
+        <nav aria-label={accesos.etiqueta} className="barra-inferior print-hidden">
+          {accesos.items.map(({ to, icono, label, tambien }) => (
+            // El detalle de una materia o tarea sigue marcando su sección.
+            <NavLink key={to} to={to} className={({ isActive }) => `barra-inferior__item${isActive || (tambien && pathname.startsWith(tambien)) ? ' active' : ''}`}>
+              {icono}<span>{label}</span>
+            </NavLink>
+          ))}
           <button type="button" className="barra-inferior__item" aria-haspopup="dialog" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)}>
             <MoreHorizontal aria-hidden="true" /><span>Más</span>
           </button>
