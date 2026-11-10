@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import Modal from '../../../components/Modal'
 import SexoBadge from '../../../components/SexoBadge'
 import api from '../../../api/axios'
+import { FileText } from 'lucide-react'
+import { generarCodigosActivacionPdf } from '@/lib/codigosActivacionPdf'
 import {
   FILA_ALUMNO_VACIA,
   esNumeroControlValido,
@@ -12,7 +14,6 @@ import {
 const FORM_NUEVO = {
   nombre: '',
   numeroControl: '',
-  password: '',
   email: '',
   telefono: '',
 }
@@ -49,6 +50,9 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
   const [materiaId, setMateriaId] = useState(misMaterias[0]?.id ?? null)
   const materiaElegida = misMaterias.find((materia) => materia.id === materiaId)
   const [form, setForm] = useState(FORM_NUEVO)
+  const [entregaNuevo, setEntregaNuevo] = useState('PERSONA')
+  const [correoDisponible, setCorreoDisponible] = useState(null)
+  const [creado, setCreado] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
@@ -78,8 +82,30 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
     }
   }, [pestana, busqueda, grupo.id])
 
+  // Sólo se pregunta por el correo si SICAT puede enviarlo.
+  useEffect(() => {
+    if (pestana !== 'nuevo' || correoDisponible !== null) return undefined
+    let activo = true
+    api
+      .get('/grupos/codigos-activacion/opciones')
+      .then(({ data }) => {
+        if (activo) setCorreoDisponible(data?.correo ? { dominio: data.dominio ?? null } : false)
+      })
+      .catch(() => {
+        if (activo) setCorreoDisponible(false)
+      })
+    return () => {
+      activo = false
+    }
+  }, [pestana, correoDisponible])
+
   const cerrar = () => {
     if (guardando) return
+    // Con el código a la vista, cerrar equivale a "Listo": la lista se recarga.
+    if (creado) {
+      onListo(`${creado.alumno.nombre} quedó dado de alta en ${grupo.nombre}.`)
+      return
+    }
     onClose()
   }
 
@@ -113,14 +139,14 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
     setGuardando(true)
     setError('')
     try {
-      await api.post(`/grupos/mis-grupos/${grupo.id}/alumnos/nuevo`, {
+      const { data } = await api.post(`/grupos/mis-grupos/${grupo.id}/alumnos/nuevo`, {
         nombre: form.nombre.trim(),
         numeroControl: form.numeroControl.trim().toUpperCase(),
-        password: form.password,
+        entrega: entregaNuevo,
         ...(form.email.trim() ? { email: form.email.trim() } : {}),
         ...(form.telefono.trim() ? { telefono: form.telefono.trim() } : {}),
       })
-      await onListo(`${form.nombre.trim()} quedó dado de alta en ${grupo.nombre}.`)
+      setCreado(data)
     } catch (err) {
       setError(mensajeError(err, 'No se pudo crear al alumno'))
     } finally {
@@ -334,13 +360,16 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
           </div>
         )}
 
-        {pestana === 'nuevo' && (
+        {pestana === 'nuevo' && creado && (
+          <AlumnoCreado grupo={grupo} creado={creado} onListo={cerrar} />
+        )}
+
+        {pestana === 'nuevo' && !creado && (
           <form onSubmit={crearAlumno} className="space-y-3">
             {[
               { campo: 'nombre', etiqueta: 'Nombre completo *', tipo: 'text', requerido: true },
               { campo: 'numeroControl', etiqueta: 'Número de control *', tipo: 'text', requerido: true, placeholder: '225Q0103' },
-              { campo: 'password', etiqueta: 'Contraseña inicial *', tipo: 'password', requerido: true },
-              { campo: 'email', etiqueta: 'Correo', tipo: 'email', requerido: false },
+                      { campo: 'email', etiqueta: 'Correo', tipo: 'email', requerido: false },
               { campo: 'telefono', etiqueta: 'Teléfono', tipo: 'text', requerido: false, placeholder: '9611234567' },
             ].map((campo) => (
               <div key={campo.campo}>
@@ -354,7 +383,6 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
                   id={`grupo-alumno-${campo.campo}`}
                   type={campo.tipo}
                   required={campo.requerido}
-                  minLength={campo.campo === 'password' ? 8 : undefined}
                   placeholder={campo.placeholder}
                   value={form[campo.campo]}
                   onChange={(event) =>
@@ -364,9 +392,31 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
                 />
               </div>
             ))}
+            {correoDisponible && (
+              <fieldset className="space-y-1.5">
+                <legend className="mb-1 text-xs font-medium text-foreground">Su código de activación</legend>
+                {[
+                  { valor: 'PERSONA', texto: 'Se lo entrego en persona' },
+                  {
+                    valor: 'CORREO',
+                    texto: `Enviarlo a su correo ${correoDisponible.dominio ? `@${correoDisponible.dominio}` : 'institucional'}`,
+                  },
+                ].map((opcion) => (
+                  <label key={opcion.valor} className="flex items-center gap-2 text-sm text-foreground">
+                    <input
+                      type="radio"
+                      name="entrega-nuevo"
+                      checked={entregaNuevo === opcion.valor}
+                      onChange={() => setEntregaNuevo(opcion.valor)}
+                    />
+                    {opcion.texto}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <p className="text-xs text-muted-foreground">
-              La carrera y el semestre son los del grupo. Entrega la contraseña al
-              alumno: podrá cambiarla desde su perfil.
+              La carrera y el semestre son los del grupo. No le pones contraseña:
+              el alumno activa su cuenta con un código de un solo uso y elige la suya.
             </p>
             {error && (
               <p role="alert" className="text-sm text-destructive-foreground">
@@ -570,5 +620,64 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
         )}
       </div>
     </Modal>
+  )
+}
+
+/**
+ * El alumno recién creado todavía no puede entrar: aquí se ve su código (una
+ * sola vez) o la confirmación de que se fue a su correo.
+ */
+function AlumnoCreado({ grupo, creado, onListo }) {
+  const [error, setError] = useState('')
+  const pendiente = creado.alumnos?.[0]
+  const enviado = creado.entrega === 'CORREO' && creado.enviados > 0
+
+  const descargarPdf = () =>
+    generarCodigosActivacionPdf({
+      grupo,
+      alumnos: [pendiente],
+      vigenciaDias: creado.vigenciaDias,
+      nombreArchivo: `codigo-acceso-${(pendiente.numeroControl ?? pendiente.nombre).toLowerCase()}`,
+    }).catch(() => setError('No se pudo generar el PDF. Intenta de nuevo.'))
+
+  return (
+    <div className="space-y-4">
+      <p className="rounded-xl border border-success/45 bg-success/18 px-3 py-2 text-sm text-foreground">
+        {creado.alumno.nombre} quedó dado de alta en {grupo.nombre}.
+      </p>
+      {enviado ? (
+        <p role="status" className="text-sm text-foreground">
+          Su código de activación se envió a su correo. Si no le llega, genérale uno nuevo desde
+          «Códigos de activación» del grupo.
+        </p>
+      ) : pendiente ? (
+        <>
+          <p role="status" className="rounded-xl border border-warning/40 bg-warning/18 px-3 py-2 text-sm text-foreground">
+            {creado.entrega === 'CORREO'
+              ? 'No se pudo enviar a su correo: entrégale este código en persona. '
+              : 'Entrégale este código en persona para que active su cuenta. '}
+            Vale {creado.vigenciaDias} días y un solo uso; al cerrar ya no se puede volver a ver.
+          </p>
+          <div className="rounded-xl border border-border px-4 py-3 text-center">
+            <p className="text-xs text-muted-foreground">
+              Número de control <span className="font-mono text-foreground">{pendiente.numeroControl ?? '—'}</span>
+            </p>
+            <p className="mt-1 whitespace-nowrap font-mono text-3xl font-semibold tracking-widest text-foreground">
+              {pendiente.codigo}
+            </p>
+          </div>
+        </>
+      ) : null}
+      {error && <p role="alert" className="text-sm text-destructive-foreground">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        {!enviado && pendiente && (
+          <Button variant="outline" type="button" onClick={descargarPdf}>
+            <FileText aria-hidden="true" />
+            Descargar PDF
+          </Button>
+        )}
+        <Button type="button" onClick={onListo}>Listo</Button>
+      </div>
+    </div>
   )
 }

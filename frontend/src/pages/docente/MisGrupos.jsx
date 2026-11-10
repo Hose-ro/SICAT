@@ -1001,7 +1001,6 @@ function ModalEditarAlumnoGrupo({ grupo, alumno, onClose, onGuardado }) {
     numeroControl: alumno.numeroControl || '',
     email: alumno.email || '',
     telefono: alumno.telefono || '',
-    password: '',
     sexo: alumno.sexo ?? null,
   })
   const [guardando, setGuardando] = useState(false)
@@ -1023,7 +1022,6 @@ function ModalEditarAlumnoGrupo({ grupo, alumno, onClose, onGuardado }) {
       if (form.numeroControl.trim()) payload.numeroControl = form.numeroControl.trim().toUpperCase()
       if (form.email.trim()) payload.email = form.email.trim()
       if (form.telefono.trim()) payload.telefono = form.telefono.trim()
-      if (form.password.trim()) payload.password = form.password.trim()
       if (form.sexo && form.sexo !== alumno.sexo) payload.sexo = form.sexo
       if (Object.keys(payload).length === 0) {
         onClose()
@@ -1044,7 +1042,7 @@ function ModalEditarAlumnoGrupo({ grupo, alumno, onClose, onGuardado }) {
       <form onSubmit={guardar} className="space-y-3">
         <p className="text-xs text-muted-foreground">
           {alumno.numeroControl
-            ? 'Corrige los datos del alumno. Deja la contraseña vacía si no quieres cambiarla.'
+            ? 'Corrige los datos del alumno. Si olvidó su contraseña, la administración le genera un código de acceso nuevo.'
             : 'Este alumno se dio de alta sólo con su nombre. Agrega lo que tengas a la mano; puedes completar el resto más tarde.'}
         </p>
         <div>
@@ -1060,7 +1058,6 @@ function ModalEditarAlumnoGrupo({ grupo, alumno, onClose, onGuardado }) {
           { campo: 'numeroControl', etiqueta: 'Número de control', tipo: 'text', placeholder: '225Q0103' },
           { campo: 'email', etiqueta: 'Correo', tipo: 'email' },
           { campo: 'telefono', etiqueta: 'Teléfono', tipo: 'text', placeholder: '9611234567' },
-          { campo: 'password', etiqueta: 'Contraseña (déjalo vacío para no cambiarla)', tipo: 'password' },
         ].map((campo) => (
           <div key={campo.campo}>
             <label
@@ -1072,7 +1069,6 @@ function ModalEditarAlumnoGrupo({ grupo, alumno, onClose, onGuardado }) {
             <input
               id={`editar-alumno-grupo-${campo.campo}`}
               type={campo.tipo}
-              minLength={campo.campo === 'password' ? 8 : undefined}
               placeholder={campo.placeholder}
               value={form[campo.campo]}
               onChange={(event) => setForm({ ...form, [campo.campo]: event.target.value })}

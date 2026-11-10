@@ -177,6 +177,62 @@ test('en Mis grupos, tras importar la lista se abre el grupo directo en sus cód
   expect(screen.getByText(/los 2 alumnos que no han activado/)).toBeTruthy()
 })
 
+test('crear un alumno nuevo no pide contraseña: muestra su código para entregarlo', async () => {
+  api.get.mockResolvedValue({ data: { correo: false, dominio: null } })
+  api.post.mockResolvedValueOnce({
+    data: {
+      alumno: { id: 30, nombre: 'Eva Ríos', numeroControl: '22560030' },
+      entrega: 'PERSONA',
+      vigenciaDias: 180,
+      enviados: 0,
+      alumnos: [{ id: 30, nombre: 'Eva Ríos', numeroControl: '22560030', codigo: 'Q7RT-4KMW' }],
+    },
+  })
+  const onListo = vi.fn()
+  const user = userEvent.setup()
+  render(<AgregarAlumnosGrupoModal grupo={grupo} pestanaInicial="nuevo" onClose={() => {}} onListo={onListo} />)
+
+  expect(screen.queryByLabelText(/Contraseña/)).toBeNull()
+  await user.type(screen.getByLabelText('Nombre completo *'), 'Eva Ríos')
+  await user.type(screen.getByLabelText('Número de control *'), '22560030')
+  // Sin correo configurado no se pregunta cómo entregarlo.
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/grupos/codigos-activacion/opciones'))
+  expect(screen.queryByText('Su código de activación')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Crear y agregar al grupo' }))
+
+  expect(api.post).toHaveBeenCalledWith('/grupos/mis-grupos/9/alumnos/nuevo', {
+    nombre: 'Eva Ríos',
+    numeroControl: '22560030',
+    entrega: 'PERSONA',
+  })
+  expect(await screen.findByText('Q7RT-4KMW')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toContain('Entrégale este código en persona')
+  await user.click(screen.getByRole('button', { name: 'Listo' }))
+  expect(onListo).toHaveBeenCalledWith('Eva Ríos quedó dado de alta en 103-SA.')
+})
+
+test('con correo configurado el docente puede mandarle el código al alumno nuevo', async () => {
+  api.get.mockResolvedValue({ data: { correo: true, dominio: 'itsco.edu.mx' } })
+  api.post.mockResolvedValueOnce({
+    data: { alumno: { id: 30, nombre: 'Eva Ríos', numeroControl: '22560030' }, entrega: 'CORREO', vigenciaDias: 180, enviados: 1, alumnos: [] },
+  })
+  const user = userEvent.setup()
+  render(<AgregarAlumnosGrupoModal grupo={grupo} pestanaInicial="nuevo" onClose={() => {}} onListo={() => {}} />)
+
+  await user.type(screen.getByLabelText('Nombre completo *'), 'Eva Ríos')
+  await user.type(screen.getByLabelText('Número de control *'), '22560030')
+  await user.type(screen.getByLabelText('Correo'), 'eva@itsco.edu.mx')
+  await user.click(await screen.findByLabelText('Enviarlo a su correo @itsco.edu.mx'))
+  await user.click(screen.getByRole('button', { name: 'Crear y agregar al grupo' }))
+
+  expect(api.post).toHaveBeenCalledWith(
+    '/grupos/mis-grupos/9/alumnos/nuevo',
+    expect.objectContaining({ entrega: 'CORREO', email: 'eva@itsco.edu.mx' }),
+  )
+  expect((await screen.findByRole('status')).textContent).toContain('se envió a su correo')
+  expect(screen.queryByRole('button', { name: 'Descargar PDF' })).toBeNull()
+})
+
 test('lee la lista del SIE con apellido paterno, materno y nombre en columnas separadas', () => {
   const filas = filasDesdeHoja([
     ['INSTITUTO TECNOLÓGICO SUPERIOR'],

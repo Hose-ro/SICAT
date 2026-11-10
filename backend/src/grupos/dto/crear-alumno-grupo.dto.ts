@@ -6,16 +6,20 @@ import {
   IsString,
   Matches,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 import {
   NUMERO_CONTROL_MENSAJE,
   NUMERO_CONTROL_PATRON,
 } from '../../common/identity-normalization';
+import {
+  ENTREGAS_CODIGOS,
+  type EntregaCodigos,
+} from './generar-codigos-activacion.dto';
 
 /**
  * Alta de un alumno directamente en el grupo del docente. La carrera y el
- * semestre no se piden: son los del grupo.
+ * semestre no se piden: son los del grupo. Tampoco la contraseña: el alumno
+ * activa su cuenta con un código de un solo uso.
  */
 export class CrearAlumnoGrupoDto {
   @V.Matches(/\S/, { message: 'El texto no puede estar vacío' })
@@ -31,12 +35,11 @@ export class CrearAlumnoGrupoDto {
   @Matches(NUMERO_CONTROL_PATRON, { message: NUMERO_CONTROL_MENSAJE })
   numeroControl: string;
 
-  @V.IsByteLength(0, 72)
-  @ApiProperty({ minLength: 8, maxLength: 72 })
-  @IsString()
-  @MinLength(8)
-  @MaxLength(72)
-  password: string;
+  /** Cómo le llega su código de activación: en persona o a su correo. */
+  @ApiPropertyOptional({ enum: ENTREGAS_CODIGOS, default: 'PERSONA' })
+  @V.IsOptional()
+  @V.IsIn(ENTREGAS_CODIGOS)
+  entrega?: EntregaCodigos;
 
   @ApiPropertyOptional()
   @V.ValidateIf((_object, value: unknown) => value !== undefined)

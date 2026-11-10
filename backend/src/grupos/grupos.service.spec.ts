@@ -61,7 +61,8 @@ describe('GruposService', () => {
     $transaction: transaction,
   } as unknown as PrismaService;
   const horarios = {} as unknown as HorariosService;
-  const usuarios = {} as unknown as UsuariosService;
+  const usuariosCreate = jest.fn();
+  const usuarios = { create: usuariosCreate } as unknown as UsuariosService;
   const service = new GruposService(prisma, horarios, usuarios);
 
   beforeEach(() => {
@@ -495,6 +496,98 @@ describe('GruposService', () => {
       expect(resultado.entrega).toBe('PERSONA');
       expect(resultado.alumnos[0].codigo).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
       expect(correo.enviarCodigo).not.toHaveBeenCalled();
+    });
+
+    it('el alumno que crea el docente nace sin activar y con su código, sin contraseña conocida', async () => {
+      grupoFindFirst.mockResolvedValue({
+        id: 4,
+        nombre: 'ISC-1A',
+        carreraId: 1,
+        semestre: 3,
+      });
+      usuariosCreate.mockResolvedValue({
+        id: 30,
+        nombre: 'Eva Ríos',
+        numeroControl: '22560030',
+        email: 'eva@itsco.edu.mx',
+      });
+
+      const resultado = await conCorreo.crearAlumnoEnMiGrupo(4, 7, {
+        nombre: 'Eva Ríos',
+        numeroControl: '22560030',
+        email: 'eva@itsco.edu.mx',
+      });
+
+      const [datos] = usuariosCreate.mock.calls[0] as [
+        { password: string; carreraId: number; semestre: number },
+      ];
+      expect(datos.password).toMatch(/^[0-9a-f]{48}$/);
+      expect(datos).toEqual(
+        expect.objectContaining({ carreraId: 1, semestre: 3 }),
+      );
+      expect(usuarioUpdate).toHaveBeenCalledWith({
+        where: { id: 30 },
+        data: { grupoId: 4, activadoAt: null },
+      });
+      expect(resultado.entrega).toBe('PERSONA');
+      expect(resultado.alumnos).toEqual([
+        expect.objectContaining({
+          id: 30,
+          codigo: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/) as unknown,
+        }),
+      ]);
+      expect(correo.enviarCodigo).not.toHaveBeenCalled();
+    });
+
+    it('si el docente lo pide, el código del alumno nuevo se va a su correo', async () => {
+      grupoFindFirst.mockResolvedValue({
+        id: 4,
+        nombre: 'ISC-1A',
+        carreraId: 1,
+        semestre: 3,
+      });
+      usuariosCreate.mockResolvedValue({
+        id: 30,
+        nombre: 'Eva Ríos',
+        numeroControl: '22560030',
+        email: 'eva@itsco.edu.mx',
+      });
+
+      const resultado = await conCorreo.crearAlumnoEnMiGrupo(4, 7, {
+        nombre: 'Eva Ríos',
+        numeroControl: '22560030',
+        email: 'eva@itsco.edu.mx',
+        entrega: 'CORREO',
+      });
+
+      expect(correo.enviarCodigo).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'eva@itsco.edu.mx' }),
+      );
+      expect(resultado).toEqual(
+        expect.objectContaining({
+          entrega: 'CORREO',
+          enviados: 1,
+          alumnos: [],
+        }),
+      );
+    });
+
+    it('por correo sin configurar no crea la cuenta', async () => {
+      grupoFindFirst.mockResolvedValue({
+        id: 4,
+        nombre: 'ISC-1A',
+        carreraId: 1,
+        semestre: 3,
+      });
+      correo.disponible.mockReturnValue(false);
+      await expect(
+        conCorreo.crearAlumnoEnMiGrupo(4, 7, {
+          nombre: 'Eva Ríos',
+          numeroControl: '22560030',
+          entrega: 'CORREO',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(usuariosCreate).not.toHaveBeenCalled();
     });
 
     it('rechaza el grupo que no es del docente', async () => {

@@ -8,7 +8,6 @@ import {
   IsString,
   Matches,
   MaxLength,
-  MinLength,
 } from 'class-validator';
 import {
   NUMERO_CONTROL_MENSAJE,
@@ -48,14 +47,6 @@ export class CompletarAlumnoGrupoDto {
   @IsString()
   @Matches(/^\d{10}$/, { message: 'El teléfono debe contener 10 dígitos' })
   telefono?: string;
-
-  @V.IsByteLength(0, 72)
-  @ApiPropertyOptional({ minLength: 8, maxLength: 72 })
-  @V.ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsString()
-  @MinLength(8)
-  @MaxLength(72)
-  password?: string;
 
   @ApiPropertyOptional({ enum: Sexo })
   @V.ValidateIf((_object, value: unknown) => value !== undefined)

@@ -736,18 +736,25 @@ export class GruposService {
     return this.obtenerGrupoDocente(grupoId, docenteId);
   }
 
-  /** Da de alta la cuenta y la deja en el grupo, con su carrera y semestre. */
+  /**
+   * Da de alta la cuenta y la deja en el grupo, con su carrera y semestre.
+   * El docente no le pone contraseña: la cuenta nace pendiente de activar y
+   * el alumno la activa con su código, igual que los que vienen en la lista.
+   */
   async crearAlumnoEnMiGrupo(
     grupoId: number,
     docenteId: number,
     dto: CrearAlumnoGrupoDto,
   ) {
     const grupo = await this.asegurarGrupoDelDocente(grupoId, docenteId);
+    const entrega = dto.entrega ?? 'PERSONA';
+    this.asegurarEntregaDisponible(entrega);
 
     const alumno = await this.usuarios.create({
       nombre: dto.nombre,
       numeroControl: dto.numeroControl,
-      password: dto.password,
+      // Nadie la conoce: sólo existe porque la cuenta la exige.
+      password: randomBytes(24).toString('hex'),
       email: dto.email,
       telefono: dto.telefono,
       carreraId: grupo.carreraId,
@@ -757,13 +764,31 @@ export class GruposService {
 
     await this.prisma.usuario.update({
       where: { id: alumno.id },
-      data: { grupoId },
+      data: { grupoId, activadoAt: null },
     });
     await inscribirAlumnosDelGrupo(this.prisma, grupoId, {
       alumnoIds: [alumno.id],
     });
 
-    return alumno;
+    const codigo = await this.entregarCodigos(
+      [
+        {
+          id: alumno.id,
+          nombre: alumno.nombre,
+          numeroControl: alumno.numeroControl,
+          email: alumno.email,
+        },
+      ],
+      entrega,
+    );
+    return {
+      alumno: {
+        id: alumno.id,
+        nombre: alumno.nombre,
+        numeroControl: alumno.numeroControl,
+      },
+      ...codigo,
+    };
   }
 
   /**
@@ -844,19 +869,8 @@ export class GruposService {
     grupo: { id: number; nombre: string },
     todos: boolean,
     entrega: EntregaCodigos,
-  ): Promise<{
-    grupo: { id: number; nombre: string };
-    entrega: EntregaCodigos;
-    vigenciaDias: number;
-    enviados: number;
-    alumnos: CodigoParaEntregar[];
-  }> {
-    const porCorreo = entrega === 'CORREO';
-    if (porCorreo && !this.correo?.disponible()) {
-      throw new BadRequestException(
-        'El envío de códigos por correo no está configurado; entrégalos en persona',
-      );
-    }
+  ) {
+    this.asegurarEntregaDisponible(entrega);
     const alumnos = await this.prisma.usuario.findMany({
       where: {
         grupoId: grupo.id,
@@ -872,6 +886,36 @@ export class GruposService {
       },
       orderBy: { nombre: 'asc' },
     });
+    return { grupo, ...(await this.entregarCodigos(alumnos, entrega)) };
+  }
+
+  private asegurarEntregaDisponible(entrega: EntregaCodigos) {
+    if (entrega === 'CORREO' && !this.correo?.disponible()) {
+      throw new BadRequestException(
+        'El envío de códigos por correo no está configurado; entrégalos en persona',
+      );
+    }
+  }
+
+  /**
+   * Genera un código por alumno y, si se pidió por correo, manda cada uno.
+   * El código enviado ya no se devuelve: sólo vuelven los que hay que
+   * entregar en persona (sin correo válido o con envío fallido).
+   */
+  private async entregarCodigos(
+    alumnos: {
+      id: number;
+      nombre: string;
+      numeroControl: string | null;
+      email: string | null;
+    }[],
+    entrega: EntregaCodigos,
+  ): Promise<{
+    entrega: EntregaCodigos;
+    vigenciaDias: number;
+    enviados: number;
+    alumnos: CodigoParaEntregar[];
+  }> {
     const ahora = new Date();
     const codigos = await this.prisma.$transaction((tx) =>
       crearCodigosActivacion(
@@ -885,9 +929,8 @@ export class GruposService {
     );
     const vigenciaDias = Math.round(VIGENCIA_CODIGO_MS / 86_400_000);
 
-    if (!porCorreo || !this.correo) {
+    if (entrega !== 'CORREO' || !this.correo) {
       return {
-        grupo,
         entrega: 'PERSONA',
         vigenciaDias,
         enviados: 0,
@@ -927,13 +970,7 @@ export class GruposService {
       if (ok) enviados += 1;
       else enPersona.push({ ...base, motivo: 'ENVIO_FALLIDO' });
     }
-    return {
-      grupo,
-      entrega: 'CORREO',
-      vigenciaDias,
-      enviados,
-      alumnos: enPersona,
-    };
+    return { entrega: 'CORREO', vigenciaDias, enviados, alumnos: enPersona };
   }
 
   private async importarAlumnosEnGrupo(
@@ -1231,10 +1268,8 @@ export class GruposService {
       }
     }
 
-    const password = dto.password
-      ? await bcrypt.hash(dto.password, 12)
-      : undefined;
-
+    // Sin contraseña: el docente no la conoce ni la cambia. Si el alumno la
+    // olvidó, la administración le genera un código de acceso nuevo.
     return this.prisma.usuario.update({
       where: { id: alumnoId },
       data: {
@@ -1243,8 +1278,6 @@ export class GruposService {
         email,
         telefono,
         sexo: dto.sexo,
-        password,
-        tokenVersion: password ? { increment: 1 } : undefined,
       },
       select: {
         id: true,
