@@ -23,6 +23,8 @@ describe('GruposService', () => {
   const grupoFindUnique = jest.fn();
   const grupoFindFirst = jest.fn();
   const grupoUpdate = jest.fn();
+  const grupoFindMany = jest.fn();
+  const usuarioGroupBy = jest.fn();
   const usuarioFindFirst = jest.fn();
   const usuarioFindUnique = jest.fn();
   const usuarioUpdate = jest.fn();
@@ -39,8 +41,10 @@ describe('GruposService', () => {
       findUnique: grupoFindUnique,
       findFirst: grupoFindFirst,
       update: grupoUpdate,
+      findMany: grupoFindMany,
     },
     usuario: {
+      groupBy: usuarioGroupBy,
       findFirst: usuarioFindFirst,
       findUnique: usuarioFindUnique,
       update: usuarioUpdate,
@@ -437,5 +441,34 @@ describe('GruposService', () => {
         }),
       );
     });
+  });
+
+  it('dice cuántos alumnos de cada grupo faltan por activar su cuenta', async () => {
+    grupoFindMany.mockResolvedValue([
+      { id: 4, nombre: '806A', _count: { alumnos: 3, materias: 5 } },
+      { id: 5, nombre: '806B', _count: { alumnos: 2, materias: 5 } },
+    ]);
+    usuarioGroupBy.mockResolvedValue([{ grupoId: 4, _count: { _all: 2 } }]);
+
+    const grupos = await service.listarGrupos({});
+
+    expect(usuarioGroupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ['grupoId'],
+        where: expect.objectContaining({
+          grupoId: { in: [4, 5] },
+          activadoAt: null,
+          activo: true,
+        }),
+      }),
+    );
+    expect(grupos.map((grupo) => grupo.alumnosSinActivar)).toEqual([2, 0]);
+  });
+
+  it('no consulta activaciones si no hay grupos', async () => {
+    grupoFindMany.mockResolvedValue([]);
+
+    await expect(service.listarGrupos({})).resolves.toEqual([]);
+    expect(usuarioGroupBy).not.toHaveBeenCalled();
   });
 });

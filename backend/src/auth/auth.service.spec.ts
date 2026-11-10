@@ -584,6 +584,7 @@ describe('AuthService', () => {
           numeroControl: ' 225q0104 ',
           codigo: 'k7p2 m9qx',
           password: 'mi-clave-nueva',
+          avisoPrivacidadVersion: '2026-11-05',
         }),
       ).resolves.toEqual({ activada: true, numeroControl: '225Q0104' });
 
@@ -607,6 +608,12 @@ describe('AuthService', () => {
         expect.objectContaining({
           data: expect.objectContaining({
             tipo: TipoEventoAuth.CUENTA_ACTIVADA,
+            metadata: {
+              avisoPrivacidad: {
+                version: '2026-11-05',
+                aceptadoEn: expect.any(String) as unknown,
+              },
+            },
           }) as unknown,
         }),
       );

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import AuthPageShell from "../components/auth/AuthPageShell";
+import { AVISO_PRIVACIDAD } from "../lib/avisoPrivacidad";
 import { useAuthStore } from "../store/authStore";
 
 const CAMPO =
@@ -25,6 +26,7 @@ export default function ActivarCuenta() {
     password: "",
     confirmacion: "",
   });
+  const [aceptaAviso, setAceptaAviso] = useState(false);
   const [error, setError] = useState("");
   const [activada, setActivada] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -41,6 +43,10 @@ export default function ActivarCuenta() {
       setError("Las contraseñas no coinciden");
       return;
     }
+    if (!aceptaAviso) {
+      setError("Para activar tu cuenta acepta el aviso de privacidad");
+      return;
+    }
     setLoading(true);
     try {
       const numeroControl = form.numeroControl.trim().toUpperCase();
@@ -48,6 +54,8 @@ export default function ActivarCuenta() {
         numeroControl,
         codigo: form.codigo.trim(),
         password: form.password,
+        aceptaAvisoPrivacidad: true,
+        avisoPrivacidadVersion: AVISO_PRIVACIDAD.version,
       });
       // Ya con su contraseña, entra directo a su inicio.
       try {
@@ -167,6 +175,28 @@ export default function ActivarCuenta() {
             className={CAMPO}
           />
         </div>
+        <label htmlFor="acepta-aviso" className="flex items-start gap-3 text-sm text-foreground">
+          <input
+            id="acepta-aviso"
+            type="checkbox"
+            checked={aceptaAviso}
+            onChange={(event) => setAceptaAviso(event.target.checked)}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
+          />
+          <span>
+            He leído y acepto el{" "}
+            {/* En otra pestaña, para no perder lo que ya escribió. */}
+            <Link
+              to="/aviso-privacidad"
+              target="_blank"
+              rel="noopener"
+              className="font-medium text-primary-ink underline"
+            >
+              aviso de privacidad
+            </Link>
+            .
+          </span>
+        </label>
         {error && (
           <div role="alert" className="rounded-lg bg-destructive/18 p-3 text-sm text-destructive-foreground">
             {error}

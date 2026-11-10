@@ -22,4 +22,16 @@ export class ActivarCuentaDto {
   @MinLength(8)
   @MaxLength(72)
   password: string;
+
+  /** Sin aceptar el aviso de privacidad no se activa la cuenta. */
+  @ApiProperty({ example: true })
+  @V.Equals(true, { message: 'Debes aceptar el aviso de privacidad' })
+  aceptaAvisoPrivacidad: boolean;
+
+  /** Versión del aviso que leyó, para saber qué texto aceptó. */
+  @ApiProperty({ example: '2026-11-05' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(20)
+  avisoPrivacidadVersion: string;
 }

@@ -1,9 +1,10 @@
-import { ConflictException } from '@nestjs/common';
-import { Prisma, Rol, TipoEventoAuth } from '@prisma/client';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { Prisma, Rol, TipoEventoAuth, TipoTokenAuth } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma.service';
 import { UsuariosService } from './usuarios.service';
 import { inscribirAlumnosDelGrupo } from '../common/inscripciones-grupo';
+import { hashCodigoActivacion } from '../common/activacion.util';
 
 jest.mock('../common/inscripciones-grupo', () => ({
   inscribirAlumnosDelGrupo: jest
@@ -679,5 +680,98 @@ describe('UsuariosService', () => {
     await expect(service.removePermanently(20, 1)).rejects.toBeInstanceOf(
       ConflictException,
     );
+  });
+
+  describe('generarCodigoAcceso', () => {
+    function txAlumno(alumno: Record<string, unknown> | null) {
+      const tx = {
+        usuario: {
+          findUnique: jest.fn().mockResolvedValue(alumno),
+          update: jest.fn().mockResolvedValue({}),
+        },
+        sesion: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+        authToken: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        authAudit: { create: jest.fn().mockResolvedValue({}) },
+      };
+      transaction.mockImplementation(
+        (callback: (client: typeof tx) => unknown) =>
+          Promise.resolve(callback(tx)),
+      );
+      return tx;
+    }
+
+    it('deja al alumno entrar sólo con el código nuevo', async () => {
+      const tx = txAlumno({
+        id: 31,
+        nombre: 'Luis Pérez',
+        numeroControl: '225Q0104',
+        rol: Rol.ALUMNO,
+        activo: true,
+        activadoAt: new Date('2026-09-01'),
+      });
+
+      const resultado = await service.generarCodigoAcceso(31, 1);
+
+      expect(resultado).toEqual({
+        alumno: expect.objectContaining({ id: 31, numeroControl: '225Q0104' }),
+        vigenciaDias: 180,
+      });
+      expect(resultado.alumno.codigo).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+      // La contraseña anterior deja de servir y debe volver a activar.
+      expect(tx.usuario.update).toHaveBeenCalledWith({
+        where: { id: 31 },
+        data: expect.objectContaining({
+          password: expect.any(String),
+          activadoAt: null,
+          tokenVersion: { increment: 1 },
+        }),
+      });
+      expect(tx.sesion.updateMany).toHaveBeenCalledWith({
+        where: { usuarioId: 31, revocadaEn: null },
+        data: { revocadaEn: expect.any(Date) },
+      });
+      // El código anterior se invalida y el nuevo abre sólo su cuenta.
+      expect(tx.authToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ usuarioId: { in: [31] } }),
+        }),
+      );
+      expect(tx.authToken.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            usuarioId: 31,
+            tipo: TipoTokenAuth.ACTIVACION_CUENTA,
+            tokenHash: hashCodigoActivacion(31, resultado.alumno.codigo),
+          }),
+        ],
+      });
+      expect(tx.authAudit.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          usuarioId: 31,
+          tipo: TipoEventoAuth.PASSWORD_RESTABLECIDA,
+          metadata: expect.objectContaining({
+            adminUserId: 1,
+            motivo: 'codigo_acceso',
+            estabaActivada: true,
+          }),
+        }),
+      });
+    });
+
+    it.each([
+      [{ rol: Rol.DOCENTE, activo: true }, /Sólo los alumnos/],
+      [{ rol: Rol.ALUMNO, activo: false }, /desactivada/],
+    ])('rechaza %o sin tocar la cuenta', async (cuenta, mensaje) => {
+      const tx = txAlumno({ id: 40, nombre: 'X', ...cuenta });
+
+      const promesa = service.generarCodigoAcceso(40, 1);
+      await expect(promesa).rejects.toBeInstanceOf(BadRequestException);
+      await expect(promesa).rejects.toThrow(mensaje);
+      expect(tx.usuario.update).not.toHaveBeenCalled();
+      expect(tx.authToken.createMany).not.toHaveBeenCalled();
+    });
   });
 });

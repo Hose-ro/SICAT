@@ -1,10 +1,11 @@
 import { Button } from '@/components/ui/button'
 import { useId, useCallback, useEffect, useState } from 'react'
-import { CheckCircle2, Eye, GraduationCap, KeyRound, Pencil, Power, Trash2 } from 'lucide-react'
+import { CheckCircle2, Eye, GraduationCap, KeyRound, Pencil, Power, Ticket, Trash2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
 import SwipeableRow from '../components/SwipeableRow'
 import SexoBadge from '../components/SexoBadge'
+import ModalCodigoAcceso from '../components/auth/ModalCodigoAcceso'
 import api from '../api/axios'
 import { EMAIL_AUTH_ENABLED } from '../lib/authFeatures'
 
@@ -300,6 +301,8 @@ export default function Usuarios() {
     loading: false,
   })
   const [pwModal, setPwModal] = useState({ open: false, user: null })
+  // Alumno al que se le genera un código de acceso nuevo.
+  const [codigoUser, setCodigoUser] = useState(null)
   const [newPassword, setNewPassword] = useState('')
   const [pwMsg, setPwMsg] = useState('')
   const [formError, setFormError] = useState('')
@@ -510,7 +513,10 @@ export default function Usuarios() {
       key: 'toggle', label: u.activo ? 'Desactivar' : 'Activar', icon: <Power className="h-4 w-4" />,
       className: u.activo ? "bg-warning text-warning-on-fill" : "bg-success text-success-on-fill", onClick: () => solicitarConfirmacion(u, 'toggle'),
     },
-    { key: 'password', label: 'Clave', icon: <KeyRound className="h-4 w-4" />, className: "bg-primary text-primary-foreground", onClick: () => abrirPassword(u) },
+    u.rol === 'ALUMNO' && u.activo && {
+      key: 'codigo', label: 'Código', icon: <Ticket className="h-4 w-4" />, className: "bg-muted", onClick: () => setCodigoUser(u),
+    },
+    u.rol !== 'ALUMNO' && { key: 'password', label: 'Clave', icon: <KeyRound className="h-4 w-4" />, className: "bg-primary text-primary-foreground", onClick: () => abrirPassword(u) },
     { key: 'eliminar', label: 'Eliminar', icon: <Trash2 className="h-4 w-4" />, className: "bg-destructive text-destructive-on-fill", onClick: () => solicitarConfirmacion(u, 'delete') },
   ].filter(Boolean)
 
@@ -787,7 +793,7 @@ export default function Usuarios() {
                         </Button>
                       )}
 
-                    {/* Desactivar/Contraseña/Eliminar: sólo aparecen con el mouse encima de la fila. */}
+                    {/* Desactivar/Código/Contraseña/Eliminar: sólo aparecen con el mouse encima de la fila. */}
                     <div className="hidden items-center gap-2 group-hover:flex">
                       <Button variant="ghost"
                         onClick={() => solicitarConfirmacion(u, 'toggle')}
@@ -800,12 +806,25 @@ export default function Usuarios() {
                         {u.activo ? 'Desactivar' : 'Activar'}
                       </Button>
 
-                      <Button variant="outline"
-                        onClick={() => abrirPassword(u)}
-                        className="text-xs px-3 py-1.5 font-medium border"
-                      >
-                        Contraseña
-                      </Button>
+                      {u.rol === 'ALUMNO' && u.activo && (
+                        <Button variant="outline"
+                          onClick={() => setCodigoUser(u)}
+                          aria-label={`Código de acceso de ${u.nombre}`}
+                          className="text-xs px-3 py-1.5 font-medium border"
+                        >
+                          Código de acceso
+                        </Button>
+                      )}
+
+                      {/* Los alumnos entran con su código de acceso, no con una contraseña puesta por el admin. */}
+                      {u.rol !== 'ALUMNO' && (
+                        <Button variant="outline"
+                          onClick={() => abrirPassword(u)}
+                          className="text-xs px-3 py-1.5 font-medium border"
+                        >
+                          Contraseña
+                        </Button>
+                      )}
 
                       <Button variant="destructive"
                         onClick={() => solicitarConfirmacion(u, 'delete')}
@@ -1103,6 +1122,15 @@ export default function Usuarios() {
           </div>
         </div>
       </Modal>
+
+      {codigoUser && (
+        <ModalCodigoAcceso
+          alumno={codigoUser}
+          grupo={codigoUser.grupo}
+          onClose={() => setCodigoUser(null)}
+          onGenerado={fetchUsuarios}
+        />
+      )}
     </>
   )
 }

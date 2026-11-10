@@ -8,7 +8,12 @@ import { Prisma, Rol, TipoEventoAuth, TipoNotificacion } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma.service';
 import * as bcrypt from 'bcrypt';
+import { randomBytes } from 'crypto';
 import { RegisterDto } from '../auth/dto/register.dto';
+import {
+  crearCodigosActivacion,
+  VIGENCIA_CODIGO_MS,
+} from '../common/activacion.util';
 import { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
 import { inscribirAlumnosDelGrupo } from '../common/inscripciones-grupo';
@@ -239,6 +244,7 @@ export class UsuariosService {
         activo: true,
         registroAprobado: true,
         emailVerificadoAt: true,
+        activadoAt: true,
         // Los identificadores planos los usa el panel para filtrar por carrera
         // y saber si el alumno ya pertenece a un grupo.
         carreraId: true,
@@ -722,6 +728,79 @@ export class UsuariosService {
         usuarioId: id,
         carreraId,
       })),
+    });
+  }
+
+  /**
+   * Código de acceso nuevo para un solo alumno: sirve cuando perdió su código
+   * u olvidó su contraseña, o cuando alguien más entró a su cuenta. Su
+   * contraseña deja de servir y se cierran sus sesiones, así que sólo vuelve a
+   * entrar quien tenga el código que le entrega la escuela.
+   */
+  async generarCodigoAcceso(id: number, adminUserId: number) {
+    const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 12);
+    return this.prisma.$transaction(async (tx) => {
+      const alumno = await tx.usuario.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          nombre: true,
+          numeroControl: true,
+          rol: true,
+          activo: true,
+          activadoAt: true,
+        },
+      });
+      if (!alumno) throw new NotFoundException('Usuario no encontrado');
+      if (alumno.rol !== Rol.ALUMNO) {
+        throw new BadRequestException(
+          'Sólo los alumnos entran con código de acceso',
+        );
+      }
+      if (!alumno.activo) {
+        throw new BadRequestException(
+          'La cuenta está desactivada; actívala antes de generar un código',
+        );
+      }
+
+      const ahora = new Date();
+      await tx.usuario.update({
+        where: { id },
+        data: {
+          password: hash,
+          activadoAt: null,
+          tokenVersion: { increment: 1 },
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
+      });
+      await tx.sesion.updateMany({
+        where: { usuarioId: id, revocadaEn: null },
+        data: { revocadaEn: ahora },
+      });
+      const [{ codigo }] = await crearCodigosActivacion(tx, [id], ahora);
+      await tx.authAudit.create({
+        data: {
+          usuarioId: id,
+          tipo: TipoEventoAuth.PASSWORD_RESTABLECIDA,
+          identifier: alumno.numeroControl,
+          metadata: {
+            adminUserId,
+            motivo: 'codigo_acceso',
+            estabaActivada: Boolean(alumno.activadoAt),
+          },
+        },
+      });
+
+      return {
+        alumno: {
+          id: alumno.id,
+          nombre: alumno.nombre,
+          numeroControl: alumno.numeroControl,
+          codigo,
+        },
+        vigenciaDias: Math.round(VIGENCIA_CODIGO_MS / 86_400_000),
+      };
     });
   }
 

@@ -20,7 +20,8 @@ export function crearCodigosActivacionPdf(jsPDF, { grupo, alumnos, vigenciaDias 
   const anchoTarjeta = (util - SEPARACION * (COLUMNAS - 1)) / COLUMNAS
   const relleno = 3.5
 
-  let y = encabezadoPdf(doc, { titulo: 'Códigos de activación', subtitulo: `Grupo ${grupo.nombre}` }, logos)
+  const subtitulo = grupo?.nombre ? `Grupo ${grupo.nombre}` : undefined
+  let y = encabezadoPdf(doc, { titulo: 'Códigos de activación', subtitulo }, logos)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
   doc.setTextColor(60, 60, 60)

@@ -277,6 +277,14 @@ export default function Login() {
                         </Link>
                       </p>
                     )}
+                    <p>
+                      <Link
+                        to="/aviso-privacidad"
+                        className="text-xs text-muted-foreground transition-colors hover:text-foreground hover:underline"
+                      >
+                        Aviso de privacidad
+                      </Link>
+                    </p>
                   </div>
                 </form>
               </div>

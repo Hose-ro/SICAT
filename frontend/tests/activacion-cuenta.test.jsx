@@ -14,7 +14,10 @@ import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
 import { crearCodigosActivacionPdf, generarCodigosActivacionPdf } from '../src/lib/codigosActivacionPdf'
 import ActivarCuenta from '../src/pages/ActivarCuenta'
+import AvisoPrivacidad from '../src/pages/AvisoPrivacidad'
+import { AVISO_PRIVACIDAD } from '../src/lib/avisoPrivacidad'
 import ModalCodigosActivacion from '../src/pages/admin/grupos/components/ModalCodigosActivacion'
+import ModalCodigoAcceso from '../src/components/auth/ModalCodigoAcceso'
 import { useAuthStore } from '../src/store/authStore'
 
 beforeEach(() => {
@@ -33,11 +36,12 @@ function renderActivar() {
  )
 }
 
-async function llenar(user, { control = '225q0103', codigo = 'k7p2-m9qx', password = 'clave-nueva', confirmacion = password } = {}) {
+async function llenar(user, { control = '225q0103', codigo = 'k7p2-m9qx', password = 'clave-nueva', confirmacion = password, aceptaAviso = true } = {}) {
  await user.type(screen.getByLabelText('Número de control'), control)
  await user.type(screen.getByLabelText('Código de activación'), codigo)
  await user.type(screen.getByLabelText('Nueva contraseña'), password)
  await user.type(screen.getByLabelText('Confirmar contraseña'), confirmacion)
+ if (aceptaAviso) await user.click(screen.getByLabelText(/acepto el aviso de privacidad/))
  await user.click(screen.getByRole('button', { name: 'Activar mi cuenta' }))
 }
 
@@ -50,7 +54,13 @@ test('activa la cuenta y entra directo a su inicio', async () => {
  await llenar(user)
 
  expect(await screen.findByText('Inicio del alumno')).toBeTruthy()
- expect(api.post).toHaveBeenNthCalledWith(1, '/auth/activar', { numeroControl: '225Q0103', codigo: 'k7p2-m9qx', password: 'clave-nueva' })
+ expect(api.post).toHaveBeenNthCalledWith(1, '/auth/activar', {
+  numeroControl: '225Q0103',
+  codigo: 'k7p2-m9qx',
+  password: 'clave-nueva',
+  aceptaAvisoPrivacidad: true,
+  avisoPrivacidadVersion: AVISO_PRIVACIDAD.version,
+ })
  expect(api.post).toHaveBeenNthCalledWith(2, '/auth/login', { identifier: '225Q0103', password: 'clave-nueva' })
  expect(useAuthStore.getState().user).toEqual(expect.objectContaining({ id: 31 }))
 })
@@ -61,6 +71,30 @@ test('si las contraseñas no coinciden no envía nada', async () => {
  await llenar(user, { confirmacion: 'otra-clave' })
  expect(screen.getByRole('alert').textContent).toBe('Las contraseñas no coinciden')
  expect(api.post).not.toHaveBeenCalled()
+})
+
+test('sin aceptar el aviso de privacidad no activa la cuenta', async () => {
+ const user = userEvent.setup()
+ renderActivar()
+ await llenar(user, { aceptaAviso: false })
+ expect(screen.getByRole('alert').textContent).toBe('Para activar tu cuenta acepta el aviso de privacidad')
+ expect(api.post).not.toHaveBeenCalled()
+})
+
+test('el aviso de privacidad se abre sin sesión y avisa que es preliminar', () => {
+ render(<MemoryRouter><AvisoPrivacidad /></MemoryRouter>)
+ expect(screen.getByRole('heading', { name: 'Aviso de privacidad' })).toBeTruthy()
+ expect(screen.getByRole('heading', { name: 'Qué datos se tratan' })).toBeTruthy()
+ expect(screen.getByText(/Versión preliminar/)).toBeTruthy()
+ expect(screen.queryByRole('link', { name: 'Aviso de privacidad' })).toBeNull()
+})
+
+test('la pantalla de activación enlaza al aviso en otra pestaña', () => {
+ renderActivar()
+ const enlace = screen.getByRole('link', { name: 'aviso de privacidad' })
+ expect(enlace.getAttribute('href')).toBe('/aviso-privacidad')
+ expect(enlace.getAttribute('target')).toBe('_blank')
+ expect(screen.getByRole('link', { name: 'Aviso de privacidad' }).getAttribute('href')).toBe('/aviso-privacidad')
 })
 
 test('muestra el motivo cuando el código no sirve', async () => {
@@ -120,4 +154,56 @@ test('el PDF lleva una tarjeta por alumno y pasa de página cuando no caben', ()
  expect(contenido).toContain('AAAA-0000')
  expect(contenido).toContain('AAAA-0019')
  expect(contenido).toContain('Grupo 806A')
+})
+
+test('el admin genera el código de un solo alumno y le avisa que su contraseña deja de servir', async () => {
+ const user = userEvent.setup()
+ const onGenerado = vi.fn()
+ api.post.mockResolvedValueOnce({ data: {
+  vigenciaDias: 180,
+  alumno: { id: 31, nombre: 'Luis Pérez', numeroControl: '225Q0104', codigo: 'R4TW-8HNA' },
+ } })
+ render(
+  <ModalCodigoAcceso
+   alumno={{ id: 31, nombre: 'Luis Pérez', activadoAt: '2026-09-01' }}
+   grupo={{ nombre: '806A' }}
+   onClose={() => {}}
+   onGenerado={onGenerado}
+  />,
+ )
+
+ expect(screen.getByText(/contraseña actual dejará de servir/)).toBeTruthy()
+ await user.click(screen.getByRole('button', { name: 'Generar código' }))
+
+ expect(await screen.findByText('R4TW-8HNA')).toBeTruthy()
+ expect(api.post).toHaveBeenCalledWith('/usuarios/31/codigo-acceso')
+ expect(onGenerado).toHaveBeenCalledTimes(1)
+ expect(screen.getByRole('status').textContent).toContain('ya no se puede volver a ver')
+
+ await user.click(screen.getByRole('button', { name: 'Descargar PDF' }))
+ expect(generarCodigosActivacionPdf).toHaveBeenCalledWith(expect.objectContaining({
+  grupo: { nombre: '806A' },
+  alumnos: [expect.objectContaining({ codigo: 'R4TW-8HNA' })],
+  nombreArchivo: 'codigo-acceso-225q0104',
+ }))
+})
+
+test('si el backend rechaza el código individual muestra el motivo', async () => {
+ const user = userEvent.setup()
+ api.post.mockRejectedValueOnce({ response: { data: { message: 'La cuenta está desactivada; actívala antes de generar un código' } } })
+ render(<ModalCodigoAcceso alumno={{ id: 40, nombre: 'Ana', activadoAt: null }} onClose={() => {}} />)
+
+ expect(screen.getByText(/Todavía no activa su cuenta/)).toBeTruthy()
+ await user.click(screen.getByRole('button', { name: 'Generar código' }))
+ expect((await screen.findByRole('alert')).textContent).toContain('desactivada')
+})
+
+test('la tarjeta de un alumno sin grupo sale sin subtítulo de grupo', () => {
+ const doc = crearCodigosActivacionPdf(jsPDF, {
+  alumnos: [{ id: 1, nombre: 'Ana', numeroControl: '1', codigo: 'BBBB-CCCC' }],
+  vigenciaDias: 180,
+ }, null)
+ const contenido = doc.internal.pages.flat().filter(Boolean).join('\n')
+ expect(contenido).toContain('BBBB-CCCC')
+ expect(contenido).not.toContain('Grupo')
 })

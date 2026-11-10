@@ -35,13 +35,18 @@ export default function GrupoCard({ grupo, seleccionable = false, seleccionado =
         )}
       </p>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <span className="text-xs bg-muted text-muted-foreground px-2.5 py-1 rounded-full">
           {grupo._count?.alumnos ?? 0} alumnos
         </span>
         <span className="text-xs bg-muted text-muted-foreground px-2.5 py-1 rounded-full">
           {grupo._count?.materias ?? 0} materias
         </span>
+        {grupo.alumnosSinActivar > 0 && (
+          <span className="text-xs font-medium bg-warning/22 text-warning-foreground px-2.5 py-1 rounded-full">
+            {grupo.alumnosSinActivar} sin activar
+          </span>
+        )}
       </div>
     </>
   )

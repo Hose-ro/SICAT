@@ -617,7 +617,12 @@ export class AuthService {
    * escuela le genera un código nuevo.
    */
   async activarCuenta(
-    dto: { numeroControl: string; codigo: string; password: string },
+    dto: {
+      numeroControl: string;
+      codigo: string;
+      password: string;
+      avisoPrivacidadVersion?: string;
+    },
     context: AuthRequestContext = {},
   ) {
     const invalido = () =>
@@ -699,6 +704,15 @@ export class AuthService {
           identifier: usuario.numeroControl,
           ip: context.ip,
           userAgent: context.userAgent,
+          // Constancia de que aceptó el aviso de privacidad y de cuál versión.
+          ...(dto.avisoPrivacidadVersion && {
+            metadata: {
+              avisoPrivacidad: {
+                version: dto.avisoPrivacidadVersion,
+                aceptadoEn: ahora.toISOString(),
+              },
+            },
+          }),
         },
       });
     });

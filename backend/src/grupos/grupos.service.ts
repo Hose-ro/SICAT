@@ -281,13 +281,13 @@ export class GruposService {
 
   // ─── Listar grupos ──────────────────────────────────────────────────────────
 
-  listarGrupos(filtros: {
+  async listarGrupos(filtros: {
     carreraId?: number;
     semestre?: number;
     periodo?: string;
     modalidad?: ModalidadGrupo;
   }) {
-    return this.prisma.grupo.findMany({
+    const grupos = await this.prisma.grupo.findMany({
       where: {
         activo: true,
         ...(filtros.carreraId && { carreraId: filtros.carreraId }),
@@ -298,6 +298,28 @@ export class GruposService {
       include: INCLUDE_LIST,
       orderBy: [{ semestre: 'asc' }, { nombre: 'asc' }],
     });
+
+    // Cuántos alumnos de cada grupo no han activado su cuenta: así se ve qué
+    // grupos van atrasados sin abrirlos uno por uno.
+    const sinActivar = grupos.length
+      ? await this.prisma.usuario.groupBy({
+          by: ['grupoId'],
+          where: {
+            grupoId: { in: grupos.map((grupo) => grupo.id) },
+            rol: Rol.ALUMNO,
+            activo: true,
+            activadoAt: null,
+          },
+          _count: { _all: true },
+        })
+      : [];
+    const sinActivarPorGrupo = new Map(
+      sinActivar.map((fila) => [fila.grupoId, fila._count._all]),
+    );
+    return grupos.map((grupo) => ({
+      ...grupo,
+      alumnosSinActivar: sinActivarPorGrupo.get(grupo.id) ?? 0,
+    }));
   }
 
   /**

@@ -172,6 +172,19 @@ export class UsuariosController {
     return this.usuarios.approveRegistration(id, req.user.id);
   }
 
+  @Post(':id/codigo-acceso')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary:
+      'Código de acceso nuevo para un alumno (invalida su contraseña y sesiones)',
+  })
+  generarCodigoAcceso(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.usuarios.generarCodigoAcceso(id, req.user.id);
+  }
+
   @Delete('lote')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Eliminar varios usuarios definitivamente (admin)' })
