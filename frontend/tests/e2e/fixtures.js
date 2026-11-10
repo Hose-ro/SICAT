@@ -1,3 +1,4 @@
+import { AVISO_PRIVACIDAD } from '../../src/lib/avisoPrivacidad.js'
 export const docente={id:2,nombre:'Docente de prueba',rol:'DOCENTE',activo:true}
 export const materia={id:1,nombre:'Matemáticas',clave:'MAT-1',semestre:1,numUnidades:3,unidades:[],_count:{inscripciones:2},carrera:{id:1,nombre:'Sistemas',codigo:'ISC'}}
 export const grupo={id:1,nombre:'101A',semestre:1,periodo:'2026-B',carrera:materia.carrera}
@@ -9,6 +10,9 @@ export const notificaciones=[
 export const horario={id:1,materiaId:1,docenteId:2,grupoId:1,materia,docente,grupo,aula:{id:1,nombre:'Aula 1'},dias:'Lunes,Martes',horaInicio:'08:00',horaFin:'09:00'}
 export async function mockApi(page,role='ALUMNO') {
  const requests=[];let finalized=false
+ // Las diapositivas de bienvenida del alumno y de administración se abren solas la primera vez;
+ // las pruebas que no tratan de ellas entran como quien ya las vio.
+ await page.addInitScript(()=>{for(const perfil of ['alumno','admin'])for(const id of [1,2])localStorage.setItem(`sicat.${perfil}.bienvenida.${id}`,'vista')})
  await page.route('**/api/**',async route=>{
   const req=route.request(),url=new URL(req.url()); if (!url.pathname.startsWith('/api/')) return route.continue()
   const p=url.pathname.replace(/^\/api/,'');let payload
@@ -18,6 +22,8 @@ export async function mockApi(page,role='ALUMNO') {
   let data=[],status=200
   if(p==='/auth/me'){data=user||{message:'No autenticado'};if(!user)status=401}
   else if(p==='/auth/login'){role='ALUMNO';data={user:{...docente,rol:'ALUMNO'}}}
+  // El alumno de prueba ya aceptó la versión vigente del aviso de privacidad.
+  else if(p==='/auth/aviso-privacidad')data={version:AVISO_PRIVACIDAD.version}
   else if(p==='/notificaciones/no-leidas')data=1
   else if(p==='/notificaciones'){const items=url.searchParams.get('soloNoLeidas')==='true'?notificaciones.filter(n=>!n.leida):notificaciones;data={items,total:items.length}}
   else if(p.startsWith('/notificaciones/')&&(req.method()==='PATCH'||req.method()==='DELETE'))data={ok:true}

@@ -11,6 +11,9 @@ import { clasesDeHoy, fechaDeClave, proximoDiaSinClases, tareasPorHacer } from '
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
 import EstadoTareaChip from './components/EstadoTareaChip'
 import { pedirPermisoAvisos, permisoAvisos } from '../../lib/avisosSistema'
+import Recorrido from '@/components/onboarding/Recorrido'
+import { claveRecorrido } from '@/components/onboarding/recorridos'
+import usePrimeraVez from '@/components/onboarding/usePrimeraVez'
 
 const CLASES_ACTIVAS_MS = 30000
 const TAREAS_VISIBLES = 5
@@ -186,6 +189,8 @@ function DiaSinClases({ dia }) {
 /** Inicio del alumno: qué urge, qué tiene que hacer y qué clases tiene hoy. */
 export default function DashboardAlumno() {
   const user = useAuthStore((state) => state.user)
+  // La primera vez que entra, el alumno ve cómo funciona su panel.
+  const [bienvenida, cerrarBienvenida] = usePrimeraVez(claveRecorrido('alumno', user?.id))
   const [datos, setDatos] = useState({})
   const [errores, setErrores] = useState({})
   const [cargando, setCargando] = useState(true)
@@ -273,6 +278,7 @@ export default function DashboardAlumno() {
           <Link to="/alumno/horario" className={cn(enlace, 'mt-3')}>Ver la semana</Link>
         </Bloque>
       </div>
+      <Recorrido rol="ALUMNO" open={bienvenida} onClose={cerrarBienvenida} />
     </div>
   )
 }

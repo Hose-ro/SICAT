@@ -15,7 +15,7 @@ import { BotonSeguimiento, EstadoSeguimiento } from './supervision/Seguimiento'
 import { esParaHoy, useSeguimientos } from './supervision/useSeguimientos'
 import { calendariosFaltantes } from './supervision/pendientes'
 import TendenciaCobertura from './graficas/TendenciaCobertura'
-import BienvenidaJefatura from './components/BienvenidaJefatura'
+import Recorrido from '@/components/onboarding/Recorrido'
 import PrimerosPasosJefatura from './components/PrimerosPasosJefatura'
 import HoyEnLaCarrera from './components/HoyEnLaCarrera'
 import DocentesEnLinea from './components/DocentesEnLinea'
@@ -146,7 +146,7 @@ function Contenido({ j, resumen }) {
       onComoFunciona={() => setBienvenida(true)}
     />
   )
-  const ventana = <BienvenidaJefatura open={bienvenida} onClose={cerrarBienvenida} />
+  const ventana = <Recorrido rol="JEFE_CARRERA" open={bienvenida} onClose={cerrarBienvenida} />
 
   if (vacia) {
     return (

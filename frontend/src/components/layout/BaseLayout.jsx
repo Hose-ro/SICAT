@@ -14,6 +14,7 @@ import {
   ClipboardCheck,
   MoreHorizontal,
   CalendarClock,
+  CircleHelp,
   DoorOpen,
   Handshake,
   GraduationCap,
@@ -31,6 +32,7 @@ import BrandMark from '@/components/branding/BrandMark'
 import UserAvatar from '@/components/shared/UserAvatar'
 import CambiarPasswordForm from '@/components/CambiarPasswordForm'
 import { vigilarCola } from '@/lib/colaAsistencia'
+import Recorrido from '@/components/onboarding/Recorrido'
 
 const ADMIN_SECCIONES = [
   {
@@ -97,6 +99,7 @@ export function BaseLayout({ children }) {
   const dark = useThemeStore((s) => s.isDark)
   const toggleDark = useThemeStore((s) => s.toggle)
   const [pwModal, setPwModal] = useState(false)
+  const [recorrido, setRecorrido] = useState(false)
 
 
   const handleLogout = async () => {
@@ -303,6 +306,16 @@ export function BaseLayout({ children }) {
             <Button variant="ghost" size="icon" aria-label="Cerrar sesión" className="sidebar-logout" onClick={handleLogout} title="Cerrar sesión"><LogOut aria-hidden="true" /></Button>
           </div>
 
+          {/* Las diapositivas de bienvenida, siempre a la mano. */}
+          <Button variant="ghost"
+            type="button"
+            className="sidebar__pw-btn" aria-label="Cómo funciona SICAT" title="Cómo funciona SICAT"
+            onClick={() => { setMobileOpen(false); setRecorrido(true) }}
+          >
+            <CircleHelp className="sidebar__pw-icon" aria-hidden="true" />
+            <span className="sidebar__pw-label">Cómo funciona SICAT</span>
+          </Button>
+
           {/* Change password button */}
           {!menuCorto && (
             <Button variant="ghost"
@@ -403,6 +416,8 @@ export function BaseLayout({ children }) {
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>
+
+      <Recorrido rol={role} open={recorrido} onClose={() => setRecorrido(false)} />
     </div>
   )
 }

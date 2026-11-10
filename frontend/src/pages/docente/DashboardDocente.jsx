@@ -24,7 +24,7 @@ import PeriodoEscolarCard from '../../components/PeriodoEscolarCard'
 import DesempenoUnidad from './components/DesempenoUnidad'
 import MisClasesRiesgo from './components/MisClasesRiesgo'
 import ProximasReuniones from './components/ProximasReuniones'
-import BienvenidaDocente from './components/BienvenidaDocente'
+import Recorrido from '@/components/onboarding/Recorrido'
 import PrimerosPasos from './components/PrimerosPasos'
 import { pasosDelDocente } from './primerosPasos'
 import { claveDeFecha, fechaDeClave } from '../../lib/periodo'
@@ -258,7 +258,7 @@ export default function DashboardDocente() {
             </section>
           </aside>
         </div>
-        <BienvenidaDocente open={bienvenida} onClose={cerrarBienvenida} />
+        <Recorrido rol="DOCENTE" open={bienvenida} onClose={cerrarBienvenida} />
       </div>
     )
   }
@@ -268,7 +268,7 @@ export default function DashboardDocente() {
       <Encabezado nombre={user?.nombre?.split(' ')[0] ?? 'Docente'} fecha={ahora} resumen={panel?.resumen} />
       {errorClase && <p role="alert" className="mb-4 rounded-xl bg-destructive/18 p-3 text-sm text-destructive-foreground">{errorClase}</p>}
       {guia && <div className="mb-7">{guia}</div>}
-      <BienvenidaDocente open={bienvenida} onClose={cerrarBienvenida} />
+      <Recorrido rol="DOCENTE" open={bienvenida} onClose={cerrarBienvenida} />
       <div className="docente-agenda-grid">
         <div className="min-w-0 space-y-7">
           <AgendaHoy

@@ -19,7 +19,9 @@ test('jefatura nueva: bienvenida una vez y sólo "Empieza por aquí" en Inicio',
   await page.goto('/dashboard')
 
   const bienvenida = page.getByRole('dialog', { name: 'Cómo funciona SICAT' })
-  await expect(bienvenida).toContainText('Bienvenido a SICAT')
+  await expect(bienvenida).toContainText('Te damos la bienvenida a SICAT')
+  await bienvenida.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(bienvenida).toContainText('Tu menú')
   await bienvenida.getByRole('button', { name: 'Siguiente' }).click()
   await expect(bienvenida).toContainText('Primero, prepara tu carrera')
   await bienvenida.getByRole('button', { name: 'Siguiente' }).click()

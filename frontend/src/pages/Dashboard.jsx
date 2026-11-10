@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarClock, CalendarDays, KeyRound, UserCheck, UsersRound } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import api from '../api/axios'
+import { useAuthStore } from '@/store/authStore'
+import Recorrido from '@/components/onboarding/Recorrido'
+import { claveRecorrido } from '@/components/onboarding/recorridos'
+import usePrimeraVez from '@/components/onboarding/usePrimeraVez'
 
 const ACCESOS = [
   { to: '/usuarios', etiqueta: 'Usuarios y accesos', Icono: UserCheck },
@@ -29,6 +33,9 @@ function Pendiente({ to, titulo, detalle, Icono, valor }) {
 }
 
 export default function Dashboard() {
+  const userId = useAuthStore((state) => state.user?.id)
+  // La primera vez que entra, administración ve cómo funciona su panel.
+  const [bienvenida, cerrarBienvenida] = usePrimeraVez(claveRecorrido('admin', userId))
   const [panel, setPanel] = useState(null)
   const [error, setError] = useState('')
   const [intento, setIntento] = useState(0)
@@ -102,6 +109,7 @@ export default function Dashboard() {
           ))}
         </ul>
       </nav>
+      <Recorrido rol="ADMIN" open={bienvenida} onClose={cerrarBienvenida} />
     </div>
   )
 }

@@ -397,6 +397,53 @@
 .dialog-panel[data-starting-style], .dialog-panel[data-ending-style] { opacity: 0; transform: translate(-50%, -50%) scale(0.97); }
 .dialog-backdrop[data-ending-style], .dialog-panel[data-ending-style] { transition-duration: 120ms; }
 .dialog-panel--report { width: min(72rem, calc(100vw - 2rem)); }
+/* «Cómo funciona SICAT» se ve una vez, al llegar: aquí sí cabe el lucimiento.
+   Como en una presentación, la diapositiva anterior sale hacia un lado y la nueva
+   entra por partes: el icono salta, el título llega del lado al que se avanza,
+   el texto sube y luego cada renglón, uno tras otro. */
+.diapositiva-sale { animation: diapositiva-sale 260ms var(--ease) forwards; pointer-events: none; }
+@keyframes diapositiva-sale { to { opacity: 0; transform: translateX(var(--hacia, -28px)); } }
+
+.diapositiva-icono { position: relative; }
+.diapositiva .diapositiva-icono { animation: diapositiva-icono 620ms var(--ease) both; }
+@keyframes diapositiva-icono {
+  0% { opacity: 0; transform: scale(0.6) rotate(-14deg); }
+  55% { opacity: 1; transform: scale(1.12) rotate(4deg); }
+  100% { opacity: 1; transform: none; }
+}
+/* Una onda sale del icono cuando termina de saltar. */
+.diapositiva-icono::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--primary); opacity: 0; pointer-events: none; }
+.diapositiva .diapositiva-icono::after { animation: diapositiva-onda 900ms var(--ease) 260ms both; }
+@keyframes diapositiva-onda { from { opacity: 0.45; transform: scale(1); } to { opacity: 0; transform: scale(1.75); } }
+
+.diapositiva .diapositiva-pieza { animation: diapositiva-pieza 520ms var(--ease) both; animation-delay: calc(80ms + var(--orden, 0) * 70ms); }
+@keyframes diapositiva-pieza { from { opacity: 0; transform: translateX(var(--desde, 28px)); } }
+.diapositiva p.diapositiva-pieza { animation-name: diapositiva-sube; }
+.diapositiva .diapositiva-renglon { animation: diapositiva-sube 460ms var(--ease) both; animation-delay: calc(80ms + var(--orden, 0) * 70ms); }
+@keyframes diapositiva-sube { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+
+/* La última diapositiva celebra con un poco de confeti alrededor del icono. */
+.diapositiva-confeti { opacity: 0; animation: diapositiva-confeti 820ms var(--ease) 320ms both; }
+@keyframes diapositiva-confeti {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1); }
+}
+
+.diapositiva-punto { transition: background-color 200ms ease; }
+
+/* Con movimiento reducido no se mueve nada: sólo aparece y desaparece. */
+@media (prefers-reduced-motion: reduce) {
+  .diapositiva-sale { animation-name: diapositiva-desvanece; }
+  .diapositiva .diapositiva-icono,
+  .diapositiva .diapositiva-pieza,
+  .diapositiva p.diapositiva-pieza,
+  .diapositiva .diapositiva-renglon { animation: diapositiva-aparece 200ms ease both; }
+  .diapositiva .diapositiva-icono::after { animation: none; }
+  .diapositiva-confeti { display: none; }
+}
+@keyframes diapositiva-desvanece { to { opacity: 0; } }
+@keyframes diapositiva-aparece { from { opacity: 0; } }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 200; background: color-mix(in oklab, var(--overlay) 18%, transparent); transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1); }
 .sheet-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 201; width: min(430px, 100vw); overflow-y: auto; overscroll-behavior: contain; border-left: 1px solid var(--border); background: var(--card); color: var(--foreground); box-shadow: -10px 0 30px oklch(0.27 0.03 264 / 0.08); transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
 .sheet-backdrop[data-starting-style], .sheet-backdrop[data-ending-style], .sheet-panel[data-starting-style], .sheet-panel[data-ending-style] { opacity: 0; }
