@@ -19,7 +19,7 @@ import api from '../src/api/axios'
 import MisGrupos from '../src/pages/docente/MisGrupos'
 import ModalCodigosActivacion from '../src/components/auth/ModalCodigosActivacion'
 import AgregarAlumnosGrupoModal from '../src/pages/docente/components/AgregarAlumnosGrupoModal'
-import { filasDesdeHoja } from '../src/lib/listaAlumnosArchivo'
+import { filasDesdeHoja, textoDeCsv } from '../src/lib/listaAlumnosArchivo'
 
 const grupo = {
   id: 9,
@@ -39,6 +39,19 @@ const alumnos = [
   // De otro grupo, sólo en la materia: activa desde su propio grupo.
   { id: 4, nombre: 'Dani Paz', numeroControl: '22560004', email: null, activadoAt: null, externo: true, materias: [{ id: 1, nombre: 'Redes' }] },
 ]
+
+// Primera carga del grupo: nada que decidir, se importa sin paso de revisión.
+const comparacionSinCambios = {
+  nuevos: [
+    { nombre: 'ANA PÉREZ', numeroControl: '22560001' },
+    { nombre: 'BETO CRUZ', numeroControl: '22560002' },
+  ],
+  vinculados: [],
+  sinCambios: 0,
+  cambios: [],
+  ausentes: [],
+  errores: [],
+}
 
 function mockApi({ correo = false, dominio = null } = {}) {
   api.get.mockImplementation((url) => {
@@ -141,7 +154,9 @@ test('si todos recibieron su código por correo no queda nada que repartir', asy
 })
 
 test('al importar alumnos nuevos el docente pasa directo a generar sus códigos', async () => {
-  api.post.mockResolvedValueOnce({ data: { creados: 2, vinculados: 0, yaEnGrupo: 0, errores: [] } })
+  api.post
+    .mockResolvedValueOnce({ data: comparacionSinCambios })
+    .mockResolvedValueOnce({ data: { creados: 2, vinculados: 0, yaEnGrupo: 0, errores: [] } })
   const onGenerarCodigos = vi.fn()
   const user = userEvent.setup()
   render(
@@ -163,7 +178,9 @@ test('al importar alumnos nuevos el docente pasa directo a generar sus códigos'
 
 test('en Mis grupos, tras importar la lista se abre el grupo directo en sus códigos', async () => {
   mockApi()
-  api.post.mockResolvedValueOnce({ data: { creados: 2, vinculados: 0, yaEnGrupo: 0, errores: [] } })
+  api.post
+    .mockResolvedValueOnce({ data: comparacionSinCambios })
+    .mockResolvedValueOnce({ data: { creados: 2, vinculados: 0, yaEnGrupo: 0, errores: [] } })
   const user = userEvent.setup()
   render(<MemoryRouter><MisGrupos /></MemoryRouter>)
 
@@ -233,6 +250,55 @@ test('con correo configurado el docente puede mandarle el código al alumno nuev
   expect(screen.queryByRole('button', { name: 'Descargar PDF' })).toBeNull()
 })
 
+test('al reimportar se revisa quién entra, a quién le cambió el nombre y quién ya no viene', async () => {
+  api.post
+    .mockResolvedValueOnce({
+      data: {
+        nuevos: [{ nombre: 'BETO CRUZ', numeroControl: '22560002' }],
+        vinculados: [],
+        sinCambios: 1,
+        cambios: [{ alumnoId: 1, numeroControl: '22560001', nombreActual: 'Ana Pérez', nombreLista: 'ANA PÉREZ' }],
+        ausentes: [{ id: 3, nombre: 'Caro Díaz', numeroControl: '22560003' }],
+        errores: [],
+      },
+    })
+    .mockResolvedValueOnce({
+      data: { creados: 1, vinculados: 0, yaEnGrupo: 1, nombresActualizados: 0, quitados: 1, errores: [] },
+    })
+  const user = userEvent.setup()
+  render(<AgregarAlumnosGrupoModal grupo={grupo} pestanaInicial="importar" onClose={() => {}} onListo={() => {}} />)
+
+  await user.upload(screen.getByLabelText(/Archivo de alumnos/), new File(['x'], 'lista.xlsx'))
+  await user.click(await screen.findByRole('button', { name: 'Importar 2' }))
+
+  expect(api.post).toHaveBeenCalledWith('/grupos/mis-grupos/9/alumnos/importar/comparar', {
+    alumnos: [
+      { nombre: 'ANA PÉREZ', numeroControl: '22560001' },
+      { nombre: 'BETO CRUZ', numeroControl: '22560002' },
+    ],
+  })
+  expect(await screen.findByText('Revisa los cambios antes de importar')).toBeTruthy()
+  expect(screen.getByText('Caro Díaz')).toBeTruthy()
+  const quitar = screen.getByLabelText(/Quitar del grupo a quien ya no viene/)
+  const corregir = screen.getByLabelText(/Corregir el nombre con el de la lista/)
+  // Nada se quita ni se corrige sin que el docente lo marque.
+  expect(quitar.checked).toBe(false)
+  expect(corregir.checked).toBe(false)
+  await user.click(quitar)
+  await user.click(screen.getByRole('button', { name: 'Importar' }))
+
+  await waitFor(() =>
+    expect(api.post).toHaveBeenLastCalledWith('/grupos/mis-grupos/9/alumnos/importar', {
+      alumnos: [
+        { nombre: 'ANA PÉREZ', numeroControl: '22560001' },
+        { nombre: 'BETO CRUZ', numeroControl: '22560002' },
+      ],
+      quitarAusentes: true,
+    }),
+  )
+  expect(await screen.findByText('Salieron del grupo por no venir en la lista: 1')).toBeTruthy()
+})
+
 test('lee la lista del SIE con apellido paterno, materno y nombre en columnas separadas', () => {
   const filas = filasDesdeHoja([
     ['INSTITUTO TECNOLÓGICO SUPERIOR'],
@@ -266,4 +332,12 @@ test('sin encabezado no confunde la columna de carrera con la de nombres', () =>
     ['22560002', 'CRUZ SOTO ALBERTO'],
     ['22560003', 'DÍAZ RUIZ CAROLINA'],
   ])
+})
+
+test('un CSV con acentos se lee bien venga en UTF-8 o guardado por Excel en Windows', () => {
+  const utf8 = new TextEncoder().encode('\uFEFFNombre\nANA MARÍA PÉREZ\n')
+  expect(textoDeCsv(utf8.buffer)).toBe('Nombre\nANA MARÍA PÉREZ\n')
+  // "MARÍA" en Windows-1252: la Í es el byte 0xCD.
+  const ansi = new Uint8Array([0x4d, 0x41, 0x52, 0xcd, 0x41])
+  expect(textoDeCsv(ansi.buffer)).toBe('MARÍA')
 })

@@ -1,9 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
+  IsOptional,
   ValidateNested,
 } from 'class-validator';
 import { AlumnoImportadoDto } from '../../inscripciones/dto/importar-alumnos.dto';
@@ -20,4 +22,16 @@ export class ImportarAlumnosGrupoDto {
   @ValidateNested({ each: true })
   @Type(() => AlumnoImportadoDto)
   alumnos: AlumnoImportadoDto[];
+
+  /** Saca del grupo a quien ya no viene en la lista (su cuenta se conserva). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  quitarAusentes?: boolean;
+
+  /** Corrige el nombre de quien ya está en el grupo con el de la lista. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  actualizarNombres?: boolean;
 }

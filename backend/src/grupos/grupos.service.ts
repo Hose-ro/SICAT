@@ -37,6 +37,35 @@ import { CompletarAlumnoGrupoDto } from './dto/completar-alumno-grupo.dto';
 import { CorreoCodigosService } from '../common/correo-codigos.service';
 import type { EntregaCodigos } from './dto/generar-codigos-activacion.dto';
 
+/** Una fila de la lista, ya comparada con el grupo y con las cuentas. */
+interface FilaAnalizada {
+  nombre: string;
+  numeroControl?: string;
+  email?: string;
+  telefono?: string;
+  estado: 'NUEVO' | 'VINCULAR' | 'EN_GRUPO' | 'ERROR';
+  alumnoId?: number;
+  nombreActual?: string;
+  nombreCambio?: boolean;
+  motivo?: string;
+}
+
+/**
+ * El mismo nombre aunque cambie el orden, los acentos o las mayúsculas:
+ * "PÉREZ LÓPEZ ANA" y "Ana Perez Lopez" son la misma persona.
+ */
+export function claveDeNombre(nombre: string) {
+  return nombre
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-zñ\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .sort()
+    .join(' ');
+}
+
 /** Código que alguien entrega en persona; `motivo` dice por qué no se envió. */
 export interface CodigoParaEntregar {
   id: number;
@@ -973,6 +1002,204 @@ export class GruposService {
     return { entrega: 'CORREO', vigenciaDias, enviados, alumnos: enPersona };
   }
 
+  /**
+   * Compara la lista con el grupo antes de importarla: quién es nuevo, quién
+   * ya está (y si su nombre cambió), quién ya no viene y qué filas no se
+   * pueden importar. No modifica nada.
+   */
+  private async analizarImportacion(
+    grupo: { id: number; carreraId: number },
+    filas: ImportarAlumnosGrupoDto['alumnos'],
+  ) {
+    const miembros = await this.prisma.usuario.findMany({
+      where: { grupoId: grupo.id, rol: Rol.ALUMNO, activo: true },
+      select: { id: true, nombre: true, numeroControl: true },
+      orderBy: { nombre: 'asc' },
+    });
+    // Sin número de control ni correo, la fila sólo se puede reconocer por
+    // el nombre, y sólo dentro del grupo (si no, se duplicaría la cuenta).
+    const miembroPorNombre = new Map<string, (typeof miembros)[number]>();
+    for (const miembro of miembros) {
+      const clave = claveDeNombre(miembro.nombre);
+      if (miembroPorNombre.has(clave)) miembroPorNombre.delete(clave);
+      else miembroPorNombre.set(clave, miembro);
+    }
+
+    const analisis: FilaAnalizada[] = [];
+    const reconocidos = new Set<number>();
+    const vistos = new Set<string>();
+
+    for (const fila of filas) {
+      const nombre = normalizeName(fila.nombre ?? '');
+      const numeroControl = fila.numeroControl
+        ? normalizeControlNumber(fila.numeroControl)
+        : undefined;
+      const email = fila.email ? normalizeEmail(fila.email) : undefined;
+      const telefono = fila.telefono
+        ? normalizePhone(fila.telefono)
+        : undefined;
+      const base = { nombre, numeroControl, email, telefono };
+
+      if (!nombre) {
+        analisis.push({
+          ...base,
+          nombre: fila.nombre ?? '',
+          estado: 'ERROR',
+          motivo: 'Nombre vacío',
+        });
+        continue;
+      }
+      const claveFila = numeroControl
+        ? `nc:${numeroControl.toUpperCase()}`
+        : email
+          ? `em:${email}`
+          : `no:${claveDeNombre(nombre)}`;
+      if (vistos.has(claveFila)) {
+        analisis.push({
+          ...base,
+          estado: 'ERROR',
+          motivo: 'Repetido en la lista',
+        });
+        continue;
+      }
+      vistos.add(claveFila);
+
+      const existente =
+        numeroControl || email
+          ? await this.prisma.usuario.findFirst({
+              where: {
+                OR: [
+                  numeroControl
+                    ? {
+                        numeroControl: {
+                          equals: numeroControl,
+                          mode: 'insensitive' as const,
+                        },
+                      }
+                    : undefined,
+                  email
+                    ? { email: { equals: email, mode: 'insensitive' as const } }
+                    : undefined,
+                ].filter((clausula): clausula is NonNullable<typeof clausula> =>
+                  Boolean(clausula),
+                ),
+              },
+              select: {
+                id: true,
+                nombre: true,
+                rol: true,
+                grupoId: true,
+                carreraId: true,
+                grupo: { select: { nombre: true } },
+              },
+            })
+          : (miembroPorNombre.get(claveDeNombre(nombre)) ?? null);
+
+      if (!existente) {
+        analisis.push({ ...base, estado: 'NUEVO' });
+        continue;
+      }
+      if ('rol' in existente && existente.rol !== Rol.ALUMNO) {
+        analisis.push({
+          ...base,
+          estado: 'ERROR',
+          motivo:
+            'Ese número de control o correo ya pertenece a un usuario que no es alumno',
+        });
+        continue;
+      }
+      const enEsteGrupo =
+        !('grupoId' in existente) || existente.grupoId === grupo.id;
+      if (enEsteGrupo) {
+        reconocidos.add(existente.id);
+        analisis.push({
+          ...base,
+          estado: 'EN_GRUPO',
+          alumnoId: existente.id,
+          nombreActual: existente.nombre,
+          nombreCambio:
+            claveDeNombre(existente.nombre) !== claveDeNombre(nombre),
+        });
+        continue;
+      }
+      if (existente.grupoId) {
+        analisis.push({
+          ...base,
+          estado: 'ERROR',
+          motivo: `Ya está en el grupo ${existente.grupo?.nombre ?? existente.grupoId}`,
+        });
+        continue;
+      }
+      if (existente.carreraId !== grupo.carreraId) {
+        analisis.push({
+          ...base,
+          estado: 'ERROR',
+          motivo: 'Pertenece a otra carrera',
+        });
+        continue;
+      }
+      analisis.push({ ...base, estado: 'VINCULAR', alumnoId: existente.id });
+    }
+
+    const ausentes = miembros.filter((miembro) => !reconocidos.has(miembro.id));
+    return { analisis, ausentes };
+  }
+
+  /** Lo que pasaría al importar la lista, para revisarlo antes. */
+  async compararImportacion(
+    grupo: { id: number; carreraId: number },
+    dto: ImportarAlumnosGrupoDto,
+  ) {
+    const { analisis, ausentes } = await this.analizarImportacion(
+      grupo,
+      dto.alumnos,
+    );
+    const resumen = (fila: FilaAnalizada) => ({
+      nombre: fila.nombre,
+      numeroControl: fila.numeroControl ?? null,
+    });
+    return {
+      nuevos: analisis.filter((f) => f.estado === 'NUEVO').map(resumen),
+      vinculados: analisis.filter((f) => f.estado === 'VINCULAR').map(resumen),
+      sinCambios: analisis.filter(
+        (f) => f.estado === 'EN_GRUPO' && !f.nombreCambio,
+      ).length,
+      cambios: analisis
+        .filter((f) => f.estado === 'EN_GRUPO' && f.nombreCambio)
+        .map((f) => ({
+          alumnoId: f.alumnoId,
+          numeroControl: f.numeroControl ?? null,
+          nombreActual: f.nombreActual,
+          nombreLista: f.nombre,
+        })),
+      ausentes,
+      errores: analisis
+        .filter((f) => f.estado === 'ERROR')
+        .map((f) => ({ nombre: f.nombre, motivo: f.motivo })),
+    };
+  }
+
+  async compararImportacionMiGrupo(
+    grupoId: number,
+    docenteId: number,
+    dto: ImportarAlumnosGrupoDto,
+  ) {
+    const grupo = await this.asegurarGrupoDelDocente(grupoId, docenteId);
+    return this.compararImportacion(grupo, dto);
+  }
+
+  async compararImportacionGrupo(
+    grupoId: number,
+    dto: ImportarAlumnosGrupoDto,
+  ) {
+    const grupo = await this.prisma.grupo.findUnique({
+      where: { id: grupoId },
+      select: { id: true, carreraId: true },
+    });
+    if (!grupo) throw new NotFoundException('Grupo no encontrado');
+    return this.compararImportacion(grupo, dto);
+  }
+
   private async importarAlumnosEnGrupo(
     grupo: { id: number; nombre: string; carreraId: number; semestre: number },
     dto: ImportarAlumnosGrupoDto,
@@ -982,100 +1209,46 @@ export class GruposService {
       creados: 0,
       vinculados: 0,
       yaEnGrupo: 0,
+      nombresActualizados: 0,
+      quitados: 0,
       errores: [] as { nombre: string; motivo: string }[],
     };
     const agregados: number[] = [];
+    const { analisis, ausentes } = await this.analizarImportacion(
+      grupo,
+      dto.alumnos,
+    );
 
-    for (const fila of dto.alumnos) {
-      const nombre = normalizeName(fila.nombre ?? '');
-      if (!nombre) {
-        resultado.errores.push({ nombre: fila.nombre, motivo: 'Nombre vacío' });
+    for (const fila of analisis) {
+      const { nombre, numeroControl, email, telefono } = fila;
+      if (fila.estado === 'ERROR') {
+        resultado.errores.push({ nombre, motivo: fila.motivo ?? 'No válido' });
         continue;
       }
-      const numeroControl = fila.numeroControl
-        ? normalizeControlNumber(fila.numeroControl)
-        : undefined;
-      const email = fila.email ? normalizeEmail(fila.email) : undefined;
-      const telefono = fila.telefono
-        ? normalizePhone(fila.telefono)
-        : undefined;
-
       try {
-        const existente =
-          numeroControl || email
-            ? await this.prisma.usuario.findFirst({
-                where: {
-                  OR: [
-                    numeroControl
-                      ? {
-                          numeroControl: {
-                            equals: numeroControl,
-                            mode: 'insensitive' as const,
-                          },
-                        }
-                      : undefined,
-                    email
-                      ? {
-                          email: {
-                            equals: email,
-                            mode: 'insensitive' as const,
-                          },
-                        }
-                      : undefined,
-                  ].filter(
-                    (clausula): clausula is NonNullable<typeof clausula> =>
-                      Boolean(clausula),
-                  ),
-                },
-                select: {
-                  id: true,
-                  rol: true,
-                  grupoId: true,
-                  carreraId: true,
-                  grupo: { select: { nombre: true } },
-                },
-              })
-            : null;
-
-        if (existente) {
-          if (existente.rol !== Rol.ALUMNO) {
-            resultado.errores.push({
-              nombre,
-              motivo:
-                'Ese número de control o correo ya pertenece a un usuario que no es alumno',
+        if (fila.estado === 'EN_GRUPO') {
+          resultado.yaEnGrupo += 1;
+          if (dto.actualizarNombres && fila.nombreCambio && fila.alumnoId) {
+            await this.prisma.usuario.update({
+              where: { id: fila.alumnoId },
+              data: { nombre },
             });
-            continue;
+            resultado.nombresActualizados += 1;
           }
-          if (existente.grupoId === grupoId) {
-            resultado.yaEnGrupo += 1;
-            continue;
-          }
-          if (existente.grupoId) {
-            resultado.errores.push({
-              nombre,
-              motivo: `Ya está en el grupo ${existente.grupo?.nombre ?? existente.grupoId}`,
-            });
-            continue;
-          }
-          if (existente.carreraId !== grupo.carreraId) {
-            resultado.errores.push({
-              nombre,
-              motivo: 'Pertenece a otra carrera',
-            });
-            continue;
-          }
-
+          continue;
+        }
+        if (fila.estado === 'VINCULAR' && fila.alumnoId) {
           await this.prisma.usuario.update({
-            where: { id: existente.id },
+            where: { id: fila.alumnoId },
             data: { grupoId },
           });
-          agregados.push(existente.id);
+          agregados.push(fila.alumnoId);
           resultado.vinculados += 1;
           continue;
         }
 
         // Sin cuenta previa: se crea con una contraseña aleatoria, igual que
-        // en la importación por materia, y el alumno la restablece después.
+        // en la importación por materia, y el alumno la activa con su código.
         const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 12);
         const creado = await this.prisma.usuario.create({
           data: {
@@ -1104,6 +1277,18 @@ export class GruposService {
     await inscribirAlumnosDelGrupo(this.prisma, grupoId, {
       alumnoIds: agregados,
     });
+
+    // Quien ya no viene en la lista sale del grupo sólo si se pidió; su
+    // cuenta y su historial se conservan.
+    if (dto.quitarAusentes && ausentes.length > 0) {
+      const ids = ausentes.map((alumno) => alumno.id);
+      await this.prisma.usuario.updateMany({
+        where: { id: { in: ids }, grupoId },
+        data: { grupoId: null },
+      });
+      await quitarInscripcionesDelGrupo(this.prisma, grupoId, ids);
+      resultado.quitados = ids.length;
+    }
 
     return resultado;
   }

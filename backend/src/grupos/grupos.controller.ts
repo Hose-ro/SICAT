@@ -170,6 +170,20 @@ export class GruposController {
     return this.grupos.crearAlumnoEnMiGrupo(id, req.user.id, dto);
   }
 
+  @Post('mis-grupos/:id/alumnos/importar/comparar')
+  @Roles('DOCENTE')
+  @ApiOperation({
+    summary:
+      'Comparar la lista con el grupo antes de importarla (no modifica nada)',
+  })
+  compararImportacionMiGrupo(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ImportarAlumnosGrupoDto,
+    @Request() req: any,
+  ) {
+    return this.grupos.compararImportacionMiGrupo(id, req.user.id, dto);
+  }
+
   @Post('mis-grupos/:id/alumnos/importar')
   @Roles('DOCENTE')
   @ApiOperation({ summary: 'Importar la lista de alumnos del grupo' })
@@ -293,6 +307,18 @@ export class GruposController {
     @Param('alumnoId', ParseIntPipe) alumnoId: number,
   ) {
     return this.grupos.quitarAlumno(grupoId, alumnoId);
+  }
+
+  @Post(':id/alumnos/importar/comparar')
+  @ApiOperation({
+    summary:
+      'Comparar la lista con el grupo antes de importarla (no modifica nada)',
+  })
+  compararImportacion(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ImportarAlumnosGrupoDto,
+  ) {
+    return this.grupos.compararImportacionGrupo(id, dto);
   }
 
   @Post(':id/alumnos/importar')

@@ -343,10 +343,23 @@ export function filasDesdeHoja(filasCrudas) {
   })
 }
 
+/** Un CSV no dice su codificación: se intenta UTF-8 y, si no lo es, la de
+ * Excel en Windows, para que "MARÍA" no llegue como "MARÃA". */
+export function textoDeCsv(buffer) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer).replace(/^\uFEFF/, '')
+  } catch {
+    return new TextDecoder('windows-1252').decode(buffer)
+  }
+}
+
 export async function leerListaDeArchivo(file) {
   const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
-  const libro = XLSX.read(buffer, { type: 'array' })
+  const esCsv = /\.csv$/i.test(file.name ?? '') || file.type === 'text/csv'
+  const libro = esCsv
+    ? XLSX.read(textoDeCsv(buffer), { type: 'string' })
+    : XLSX.read(buffer, { type: 'array' })
   const hoja = libro.Sheets[libro.SheetNames[0]]
   const filasCrudas = XLSX.utils.sheet_to_json(hoja, { header: 1, defval: '', blankrows: false })
   return filasDesdeHoja(filasCrudas)

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import Modal from '../../../components/Modal'
 import SexoBadge from '../../../components/SexoBadge'
 import api from '../../../api/axios'
-import { FileText } from 'lucide-react'
+import { ChevronDown, FileText } from 'lucide-react'
 import { generarCodigosActivacionPdf } from '@/lib/codigosActivacionPdf'
 import {
   FILA_ALUMNO_VACIA,
@@ -60,6 +60,12 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
   const [archivoNombre, setArchivoNombre] = useState('')
   const [filasImportar, setFilasImportar] = useState([])
   const [resumenImportacion, setResumenImportacion] = useState(null)
+  // Al volver a importar la lista de un grupo con alumnos: qué cambia antes
+  // de aplicarlo, y qué decidió el docente sobre ausentes y nombres.
+  const [comparacion, setComparacion] = useState(null)
+  const [quitarAusentes, setQuitarAusentes] = useState(false)
+  const [actualizarNombres, setActualizarNombres] = useState(false)
+  const rutaImportar = admin ? `/grupos/${grupo.id}/alumnos/importar` : `/grupos/mis-grupos/${grupo.id}/alumnos/importar`
 
   useEffect(() => {
     if (pestana !== 'existente') return undefined
@@ -190,6 +196,14 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
     setFilasImportar((actual) => [...actual, { ...FILA_ALUMNO_VACIA }])
   }
 
+  const importar = async (alumnosPayload, opciones = {}) => {
+    const { data } = await api.post(rutaImportar, { alumnos: alumnosPayload, ...opciones })
+    setResumenImportacion(data)
+    setComparacion(null)
+    setFilasImportar([])
+    setArchivoNombre('')
+  }
+
   const confirmarImportacion = async () => {
     const validas = filasImportar
       .map((fila) => ({
@@ -215,23 +229,40 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
       return
     }
 
+    const alumnosPayload = validas.map(({ nombre, numeroControl, email, telefono }) => ({
+      nombre,
+      ...(numeroControl ? { numeroControl: numeroControl.toUpperCase() } : {}),
+      ...(email ? { email } : {}),
+      ...(telefono ? { telefono } : {}),
+    }))
+
     setGuardando(true)
     setError('')
     try {
-      const { data } = await api.post(
-        admin ? `/grupos/${grupo.id}/alumnos/importar` : `/grupos/mis-grupos/${grupo.id}/alumnos/importar`,
-        {
-          alumnos: validas.map(({ nombre, numeroControl, email, telefono }) => ({
-            nombre,
-            ...(numeroControl ? { numeroControl: numeroControl.toUpperCase() } : {}),
-            ...(email ? { email } : {}),
-            ...(telefono ? { telefono } : {}),
-          })),
-        },
-      )
-      setResumenImportacion(data)
-      setFilasImportar([])
-      setArchivoNombre('')
+      const { data } = await api.post(`${rutaImportar}/comparar`, { alumnos: alumnosPayload })
+      // La primera carga no tiene nada que decidir: se importa directo.
+      if (data.cambios.length > 0 || data.ausentes.length > 0) {
+        setQuitarAusentes(false)
+        setActualizarNombres(false)
+        setComparacion({ ...data, alumnos: alumnosPayload })
+        return
+      }
+      await importar(alumnosPayload)
+    } catch (err) {
+      setError(mensajeError(err, 'No se pudo importar la lista'))
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  const aplicarComparacion = async () => {
+    setGuardando(true)
+    setError('')
+    try {
+      await importar(comparacion.alumnos, {
+        ...(quitarAusentes ? { quitarAusentes: true } : {}),
+        ...(actualizarNombres ? { actualizarNombres: true } : {}),
+      })
     } catch (err) {
       setError(mensajeError(err, 'No se pudo importar la lista'))
     } finally {
@@ -445,6 +476,12 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
                     {resumenImportacion.vinculados}
                   </li>
                   <li>Ya estaban en el grupo: {resumenImportacion.yaEnGrupo}</li>
+                  {resumenImportacion.nombresActualizados > 0 && (
+                    <li>Nombres corregidos: {resumenImportacion.nombresActualizados}</li>
+                  )}
+                  {resumenImportacion.quitados > 0 && (
+                    <li>Salieron del grupo por no venir en la lista: {resumenImportacion.quitados}</li>
+                  )}
                 </ul>
                 {resumenImportacion.creados > 0 && (
                   <p>
@@ -496,6 +533,21 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGe
                   </Button>
                 )}
               </div>
+            ) : comparacion ? (
+              <RevisionReimportacion
+                comparacion={comparacion}
+                quitarAusentes={quitarAusentes}
+                onQuitarAusentes={setQuitarAusentes}
+                actualizarNombres={actualizarNombres}
+                onActualizarNombres={setActualizarNombres}
+                guardando={guardando}
+                error={error}
+                onVolver={() => {
+                  setComparacion(null)
+                  setError('')
+                }}
+                onImportar={aplicarComparacion}
+              />
             ) : (
               <>
                 <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4">
@@ -677,6 +729,151 @@ function AlumnoCreado({ grupo, creado, onListo }) {
           </Button>
         )}
         <Button type="button" onClick={onListo}>Listo</Button>
+      </div>
+    </div>
+  )
+}
+
+function plural(n, uno, varios) {
+  return `${n} ${n === 1 ? uno : varios}`
+}
+
+/** Lista de nombres plegable: en un grupo de 40 no se impone la lista entera. */
+function ListaPlegable({ titulo, children, abierta = false }) {
+  return (
+    <details open={abierta} className="group rounded-xl border border-border">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-foreground [&::-webkit-details-marker]:hidden">
+        {titulo}
+        <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <ul className="max-h-48 divide-y divide-border overflow-y-auto border-t border-border text-sm">{children}</ul>
+    </details>
+  )
+}
+
+/**
+ * Antes de volver a importar la lista de un grupo que ya tiene alumnos: qué
+ * entra, a quién le cambió el nombre y quién ya no viene. Nada se quita ni se
+ * corrige si el docente no lo marca.
+ */
+function RevisionReimportacion({
+  comparacion,
+  quitarAusentes,
+  onQuitarAusentes,
+  actualizarNombres,
+  onActualizarNombres,
+  guardando,
+  error,
+  onVolver,
+  onImportar,
+}) {
+  const { nuevos, vinculados, sinCambios, cambios, ausentes, errores } = comparacion
+  const entran = nuevos.length + vinculados.length
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-medium text-foreground">Revisa los cambios antes de importar</p>
+      <ul className="space-y-1 text-sm text-foreground">
+        <li>{plural(entran, 'alumno entra', 'alumnos entran')} al grupo</li>
+        <li className="text-muted-foreground">{plural(sinCambios, 'alumno sigue', 'alumnos siguen')} igual</li>
+        {errores.length > 0 && (
+          <li className="text-destructive-foreground">{plural(errores.length, 'fila no se puede', 'filas no se pueden')} importar</li>
+        )}
+      </ul>
+
+      {entran > 0 && (
+        <ListaPlegable titulo={`Entran al grupo (${entran})`}>
+          {[...nuevos, ...vinculados].map((alumno, i) => (
+            <li key={`${alumno.numeroControl ?? alumno.nombre}-${i}`} className="px-3 py-1.5">
+              {alumno.nombre}
+              <span className="ml-2 font-mono text-xs text-muted-foreground">{alumno.numeroControl ?? 'sin control'}</span>
+            </li>
+          ))}
+        </ListaPlegable>
+      )}
+
+      {cambios.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-warning/45 bg-warning/10 p-3">
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={actualizarNombres}
+              onChange={(event) => onActualizarNombres(event.target.checked)}
+            />
+            <span>
+              <span className="font-medium">
+                Corregir {cambios.length === 1 ? 'el nombre' : `los ${cambios.length} nombres`} con {cambios.length === 1 ? 'el' : 'los'} de la lista
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Mismo número de control, distinto nombre. Si no lo marcas, se queda el nombre actual.
+              </span>
+            </span>
+          </label>
+          <ul className="max-h-40 space-y-1 overflow-y-auto text-sm">
+            {cambios.map((cambio) => (
+              <li key={cambio.alumnoId} className="text-foreground">
+                <span className="text-muted-foreground line-through">{cambio.nombreActual}</span>
+                <span aria-hidden="true"> → </span>
+                <span className="sr-only"> cambia a </span>
+                {cambio.nombreLista}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {ausentes.length > 0 && (
+        <div className="space-y-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3">
+          <label className="flex items-start gap-2 text-sm text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={quitarAusentes}
+              onChange={(event) => onQuitarAusentes(event.target.checked)}
+            />
+            <span>
+              <span className="font-medium">
+                Quitar del grupo a {ausentes.length === 1 ? 'quien ya no viene' : `los ${ausentes.length} que ya no vienen`} en la lista
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Sus cuentas y su historial se conservan; sólo dejan de pertenecer al grupo.
+              </span>
+            </span>
+          </label>
+          <ul className="max-h-40 space-y-1 overflow-y-auto text-sm text-foreground">
+            {ausentes.map((alumno) => (
+              <li key={alumno.id}>
+                {alumno.nombre}
+                <span className="ml-2 font-mono text-xs text-muted-foreground">{alumno.numeroControl ?? 'sin control'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {errores.length > 0 && (
+        <ListaPlegable titulo={`No se pueden importar (${errores.length})`}>
+          {errores.map((err, i) => (
+            <li key={`${err.nombre}-${i}`} className="px-3 py-1.5">
+              {err.nombre}: <span className="text-muted-foreground">{err.motivo}</span>
+            </li>
+          ))}
+        </ListaPlegable>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-destructive-foreground">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row-reverse">
+        <Button variant="default" type="button" onClick={onImportar} disabled={guardando} className="flex-1 py-2.5 text-sm font-medium">
+          {guardando ? 'Importando...' : 'Importar'}
+        </Button>
+        <Button variant="outline" type="button" onClick={onVolver} disabled={guardando} className="flex-1 py-2.5 text-sm font-medium">
+          Volver a la lista
+        </Button>
       </div>
     </div>
   )

@@ -31,6 +31,7 @@ describe('GruposService', () => {
   const usuarioUpdate = jest.fn();
   const usuarioCreate = jest.fn();
   const usuarioFindMany = jest.fn();
+  const usuarioUpdateMany = jest.fn();
   const tokenUpdateMany = jest.fn();
   const tokenCreateMany = jest.fn();
   const transaction = jest.fn();
@@ -51,6 +52,7 @@ describe('GruposService', () => {
       update: usuarioUpdate,
       create: usuarioCreate,
       findMany: usuarioFindMany,
+      updateMany: usuarioUpdateMany,
     },
     authToken: { updateMany: tokenUpdateMany, createMany: tokenCreateMany },
     horarioMateria: { findMany: horarioFindMany },
@@ -69,6 +71,7 @@ describe('GruposService', () => {
     jest.clearAllMocks();
     grupoFindUnique.mockResolvedValue({ id: 4, nombre: 'ISC-1A' });
     grupoFindFirst.mockResolvedValue(null);
+    usuarioFindMany.mockResolvedValue([]);
   });
 
   const grupoExistente = {
@@ -226,6 +229,8 @@ describe('GruposService', () => {
       creados: 1,
       vinculados: 1,
       yaEnGrupo: 0,
+      nombresActualizados: 0,
+      quitados: 0,
       errores: [{ nombre: 'Beto Ruiz', motivo: 'Ya está en el grupo 806A' }],
     });
     expect(usuarioUpdate).toHaveBeenCalledWith({
@@ -442,6 +447,116 @@ describe('GruposService', () => {
           where: { grupoId: 4, rol: 'ALUMNO', activo: true },
         }),
       );
+    });
+  });
+
+  describe('comparar la lista al reimportar', () => {
+    const miembros = [
+      { id: 11, nombre: 'Ana María Pérez López', numeroControl: '22560001' },
+      { id: 12, nombre: 'Beto Cruz', numeroControl: '22560002' },
+      { id: 13, nombre: 'Caro Díaz', numeroControl: null },
+      { id: 14, nombre: 'Dani Paz', numeroControl: '22560004' },
+    ];
+    const lista = [
+      // Mismo alumno con otro orden y sin acentos: no es un cambio.
+      { nombre: 'PEREZ LOPEZ ANA MARIA', numeroControl: '22560001' },
+      // Mismo número de control con otro nombre: sí cambió.
+      { nombre: 'Alberto Cruz Soto', numeroControl: '22560002' },
+      // Sin número de control: se reconoce por el nombre dentro del grupo.
+      { nombre: 'DÍAZ CARO' },
+      { nombre: 'Eva Ríos', numeroControl: '22560005' },
+      { nombre: 'Eva Ríos', numeroControl: '22560005' },
+    ];
+
+    beforeEach(() => {
+      grupoFindFirst.mockResolvedValue({
+        id: 4,
+        nombre: 'ISC-1A',
+        carreraId: 1,
+        semestre: 3,
+      });
+      usuarioFindMany.mockResolvedValue(miembros);
+      usuarioFindFirst.mockImplementation(
+        ({
+          where,
+        }: {
+          where: { OR: { numeroControl?: { equals: string } }[] };
+        }) => {
+          const control = where.OR[0]?.numeroControl?.equals;
+          const miembro = miembros.find((m) => m.numeroControl === control);
+          return Promise.resolve(
+            miembro
+              ? { ...miembro, rol: 'ALUMNO', grupoId: 4, carreraId: 1 }
+              : null,
+          );
+        },
+      );
+    });
+
+    it('dice quién es nuevo, a quién le cambió el nombre y quién ya no viene, sin modificar nada', async () => {
+      const comparacion = await service.compararImportacionMiGrupo(4, 7, {
+        alumnos: lista,
+      });
+
+      expect(comparacion.nuevos).toEqual([
+        { nombre: 'Eva Ríos', numeroControl: '22560005' },
+      ]);
+      expect(comparacion.sinCambios).toBe(2);
+      expect(comparacion.cambios).toEqual([
+        {
+          alumnoId: 12,
+          numeroControl: '22560002',
+          nombreActual: 'Beto Cruz',
+          nombreLista: 'Alberto Cruz Soto',
+        },
+      ]);
+      expect(comparacion.ausentes.map((a) => a.id)).toEqual([14]);
+      expect(comparacion.errores).toEqual([
+        { nombre: 'Eva Ríos', motivo: 'Repetido en la lista' },
+      ]);
+      expect(usuarioCreate).not.toHaveBeenCalled();
+      expect(usuarioUpdate).not.toHaveBeenCalled();
+      expect(usuarioUpdateMany).not.toHaveBeenCalled();
+    });
+
+    it('al importar sólo quita a los ausentes y corrige nombres si se pide', async () => {
+      usuarioCreate.mockResolvedValue({ id: 30 });
+
+      const sinOpciones = await service.importarAlumnosAMiGrupo(4, 7, {
+        alumnos: lista,
+      });
+      expect(sinOpciones).toEqual(
+        expect.objectContaining({ creados: 1, yaEnGrupo: 3, quitados: 0 }),
+      );
+      expect(usuarioUpdateMany).not.toHaveBeenCalled();
+      expect(usuarioUpdate).not.toHaveBeenCalled();
+
+      jest.clearAllMocks();
+      usuarioFindMany.mockResolvedValue(miembros);
+      usuarioCreate.mockResolvedValue({ id: 30 });
+      grupoFindFirst.mockResolvedValue({
+        id: 4,
+        nombre: 'ISC-1A',
+        carreraId: 1,
+        semestre: 3,
+      });
+      const conOpciones = await service.importarAlumnosAMiGrupo(4, 7, {
+        alumnos: lista,
+        quitarAusentes: true,
+        actualizarNombres: true,
+      });
+      expect(conOpciones).toEqual(
+        expect.objectContaining({ quitados: 1, nombresActualizados: 1 }),
+      );
+      expect(usuarioUpdate).toHaveBeenCalledWith({
+        where: { id: 12 },
+        data: { nombre: 'Alberto Cruz Soto' },
+      });
+      expect(usuarioUpdateMany).toHaveBeenCalledWith({
+        where: { id: { in: [14] }, grupoId: 4 },
+        data: { grupoId: null },
+      });
+      expect(quitarInscripcionesDelGrupo).toHaveBeenCalledWith(prisma, 4, [14]);
     });
   });
 
