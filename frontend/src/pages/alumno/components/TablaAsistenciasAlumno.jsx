@@ -5,20 +5,20 @@ import { useEffect, useState } from 'react'
 import { useAsistenciaStore } from '../../../store/asistenciaStore'
 import { estaEnRiesgo } from '../../../lib/estadosAlumno'
 import MargenRiesgo from './MargenRiesgo'
+import { Segmentado } from '@/pages/docente/components/tareas/Controles'
 
 const ESTADO_CONFIG = {
-  ASISTENCIA: { label: 'Asistencia', bg: 'bg-success/18', text: 'text-success-foreground', dot: 'bg-success' },
-  FALTA: { label: 'Falta', bg: 'bg-destructive/18', text: 'text-destructive-foreground', dot: 'bg-destructive' },
-  RETARDO: { label: 'Retardo', bg: 'bg-warning/22', text: 'text-warning-foreground', dot: 'bg-warning' },
-  JUSTIFICADA: { label: 'Justificada', bg: 'bg-primary/10', text: 'text-primary-ink', dot: 'bg-primary' },
+  ASISTENCIA: { label: 'Asistencia', bg: 'bg-success/18', text: 'text-success-foreground' },
+  FALTA: { label: 'Falta', bg: 'bg-destructive/18', text: 'text-destructive-foreground' },
+  RETARDO: { label: 'Retardo', bg: 'bg-warning/22', text: 'text-warning-foreground' },
+  JUSTIFICADA: { label: 'Justificada', bg: 'bg-primary/10', text: 'text-primary-ink' },
 }
 
 function EstadoBadge({ estado }) {
   const cfg = ESTADO_CONFIG[estado]
   if (!cfg) return <span className="text-xs text-muted-foreground">Sin registro</span>
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${cfg.bg} ${cfg.text}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${cfg.bg} ${cfg.text}`}>
       {cfg.label}
     </span>
   )
@@ -31,7 +31,7 @@ const COMPROBANTE_MAX = 5 * 1024 * 1024
 function AccionFalta({ falta, onJustificar }) {
   const estado = falta.justificante?.estado
   if (estado === 'PENDIENTE') {
-    return <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">En revisión</span>
+    return <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">En revisión</span>
   }
   return (
     <Button variant="outline" size="sm" onClick={() => onJustificar(falta)}>
@@ -141,14 +141,8 @@ export default function TablaAsistenciasAlumno({ materiaId }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Mostrar" className="inline-flex rounded-[12px] border border-border bg-muted/50 p-0.5">
-          {[[false, 'Todas'], [true, `Faltas y retardos (${ausencias})`]].map(([valor, etiqueta]) => (
-            <button key={etiqueta} type="button" aria-pressed={soloAusencias === valor} onClick={() => setSoloAusencias(valor)}
-              className={`min-h-9 rounded-[10px] px-3 text-sm font-medium transition-colors ${soloAusencias === valor ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-              {etiqueta}
-            </button>
-          ))}
-        </div>
+        <Segmentado label="Mostrar" value={soloAusencias} onChange={setSoloAusencias}
+          options={[{ value: false, label: 'Todas' }, { value: true, label: 'Faltas y retardos', count: ausencias }]} />
         {unidades.length > 1 && (
           <select aria-label="Unidad"
             value={unidad}

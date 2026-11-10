@@ -83,7 +83,7 @@ test('el detalle de materia dice cuál es, cabe en el teléfono y sus pestañas 
   // Una sola lista: las faltas no se repiten en otro recuadro.
   const historial = page.getByRole('list', { name: 'Historial de asistencia' })
   await expect(historial.getByRole('button', { name: 'Justificar' })).toHaveCount(2)
-  await page.getByRole('button', { name: /Faltas y retardos/ }).click()
+  await page.getByRole('radio', { name: /Faltas y retardos/ }).click()
   await expect(historial.getByRole('listitem')).toHaveCount(4)
   const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(desborde).toBeLessThanOrEqual(0)
@@ -113,13 +113,13 @@ test('Mis materias: una ficha por materia con asistencia, pendientes y próxima 
   if (OUT) await page.screenshot({ path: `${OUT}/mis-materias-${page.viewportSize().width}.png`, fullPage: true })
 })
 
-test('Mis tareas: tres pestañas en lugar de cuatro filtros, y sin «Sin calificar» en lo no entregado', async ({ page }) => {
+test('Mis tareas: tres vistas en lugar de cuatro filtros, y sin «Sin calificar» en lo no entregado', async ({ page }) => {
   await prepararAlumno(page)
   await page.goto('/tareas')
-  await expect(page.getByRole('tab', { name: /Por hacer 4/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('radio', { name: /Por hacer 4/ })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByLabel('Ordenar por')).toHaveCount(0)
   await expect(page.getByLabel('Buscar tarea')).toHaveCount(0)
-  const filas = page.getByRole('tabpanel').getByRole('link')
+  const filas = page.getByRole('list', { name: 'Por hacer' }).getByRole('link')
   // Lo urgente primero: atrasada y por corregir antes que lo que vence después.
   await expect(filas.first()).toContainText('Ejercicios de relaciones y funciones')
   await expect(filas.nth(1)).toContainText('Integrales por partes')
@@ -127,9 +127,10 @@ test('Mis tareas: tres pestañas en lugar de cuatro filtros, y sin «Sin calific
   await expect(page.getByText('Sin calificar')).toHaveCount(0)
   if (OUT) await page.screenshot({ path: `${OUT}/tareas-por-hacer-${page.viewportSize().width}.png`, fullPage: true })
 
-  await page.getByRole('tab', { name: /Terminadas/ }).click()
+  await page.getByRole('radio', { name: /Terminadas/ }).click()
   await expect(page).toHaveURL(/vista=terminadas/)
-  await expect(page.getByRole('tabpanel').getByRole('link', { name: /Sumas de Riemann/ })).toContainText('64')
+  const terminadas = page.getByRole('list', { name: 'Terminadas' })
+  await expect(terminadas.getByRole('link', { name: /Sumas de Riemann/ })).toContainText('64')
   await page.getByLabel('Materia').selectOption({ label: 'Cálculo Integral' })
-  await expect(page.getByRole('tabpanel').getByRole('link')).toHaveCount(1)
+  await expect(terminadas.getByRole('link')).toHaveCount(1)
 })

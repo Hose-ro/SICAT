@@ -86,10 +86,10 @@ test('notificaciones: campana accesible, navegación y sondeo único',async({pag
 test('notificaciones: historial con filtro, marcar y eliminar sin controles anidados',async({page})=>{
  const requests=await mockApi(page);await page.goto('/notificaciones');const lista=page.getByRole('list',{name:'Notificaciones'})
  await expect(lista.getByRole('listitem')).toHaveCount(3);await axe(page)
- const noLeidas=page.getByRole('button',{name:/No leídas/});await expect(noLeidas).toHaveAttribute('aria-pressed','false');await noLeidas.click();await expect(noLeidas).toHaveAttribute('aria-pressed','true')
+ const noLeidas=page.getByRole('radio',{name:/No leídas/});await expect(noLeidas).toHaveAttribute('aria-checked','false');await noLeidas.click();await expect(noLeidas).toHaveAttribute('aria-checked','true')
  await expect(lista.getByRole('listitem')).toHaveCount(1);await lista.getByRole('button',{name:'Marcar leída: Tu horario fue aprobado'}).click()
  await expect.poll(()=>requests.filter(r=>r.method==='PATCH'&&r.path==='/notificaciones/1/leer').length).toBe(1)
- await page.getByRole('button',{name:'Todas',exact:true}).click();await lista.getByRole('button',{name:'Eliminar: Solicitud de inscripción rechazada'}).click()
+ await page.getByRole('radio',{name:'Todas',exact:true}).click();await lista.getByRole('button',{name:'Eliminar: Solicitud de inscripción rechazada'}).click()
  await expect.poll(()=>requests.filter(r=>r.method==='DELETE'&&r.path==='/notificaciones/3').length).toBe(1);await expect(page.getByRole('navigation',{name:/Paginación/})).toHaveCount(0)
 })
 test('pasar lista conserva el contrato y las faltas implícitas',async({page})=>{

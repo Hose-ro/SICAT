@@ -7,6 +7,7 @@ import TaskNotice from '../../components/TaskNotice'
 import { plazoTarea, searchTasks, taskError, tipoActividad } from '../../lib/tareas'
 import { TONO, estadoTareaAlumno, tonoCalificacion } from '../../lib/estadosAlumno'
 import EstadoTareaChip from './components/EstadoTareaChip'
+import { Segmentado } from '@/pages/docente/components/tareas/Controles'
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 const CAMPO = 'h-10 w-full rounded-[10px] border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 sm:text-sm'
@@ -109,14 +110,8 @@ export default function MisTareasAlumno() {
       <TaskNotice error={catalogError} />
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Mis tareas" className="inline-flex rounded-[12px] border border-border bg-muted/50 p-0.5">
-          {VISTAS.map((v) => (
-            <button key={v.clave} type="button" role="tab" id={`tab-${v.clave}`} aria-controls="panel-tareas" aria-selected={vista.clave === v.clave} onClick={() => cambiarVista(v.clave)}
-              className={`min-h-9 rounded-[10px] px-3 text-sm font-medium transition-colors ${vista.clave === v.clave ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
-              {v.etiqueta} <span className="ml-0.5 text-xs tabular-nums text-muted-foreground">{cuenta[v.clave]}</span>
-            </button>
-          ))}
-        </div>
+        <Segmentado label="Mostrar tareas" value={vista.clave} onChange={cambiarVista}
+          options={VISTAS.map((v) => ({ value: v.clave, label: v.etiqueta, count: cuenta[v.clave] }))} />
         {materias.length > 1 && (
           <select aria-label="Materia" value={materiaId} onChange={(e) => setMateriaId(e.target.value)} className={`${CAMPO} sm:w-60`}>
             <option value="">Todas las materias</option>
@@ -129,7 +124,7 @@ export default function MisTareasAlumno() {
         )}
       </div>
 
-      <div role="tabpanel" id="panel-tareas" aria-labelledby={`tab-${vista.clave}`}>
+      <div>
       {loading && !studentTasks.length ? (
         <p role="status" className="text-sm text-muted-foreground">Cargando tareas…</p>
       ) : error ? <TaskNotice error={error} onRetry={() => obtenerMisTareas().catch(() => {})} />

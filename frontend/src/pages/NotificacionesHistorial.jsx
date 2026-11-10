@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import PageHeader from '@/components/PageHeader'
+import { Segmentado } from '@/pages/docente/components/tareas/Controles'
 import NotificacionItem, { NotificacionItemSkeleton } from '@/components/shared/NotificacionItem'
 import { notify } from '@/lib/feedback'
 import { useAuthStore } from '../store/authStore'
@@ -80,22 +81,16 @@ export default function NotificacionesHistorial() {
     <div className="space-y-5">
       <PageHeader
         title="Notificaciones"
-        subtitle="Avisos recientes: ábrelos para ir al recurso relacionado."
-        action={
-          <Button variant="outline" onClick={marcarTodas} disabled={!noLeidas}>
+        subtitle={noLeidas > 0 && `${noLeidas} sin leer`}
+        action={noLeidas > 0 && (
+          <Button variant="outline" onClick={marcarTodas}>
             Marcar todas leídas
           </Button>
-        }
+        )}
       />
 
-      <div role="group" aria-label="Filtrar notificaciones" className="flex flex-wrap gap-2">
-        <Button variant={soloNoLeidas ? 'outline' : 'default'} aria-pressed={!soloNoLeidas} onClick={() => cambiarFiltro(false)}>
-          Todas
-        </Button>
-        <Button variant={soloNoLeidas ? 'default' : 'outline'} aria-pressed={soloNoLeidas} onClick={() => cambiarFiltro(true)}>
-          No leídas ({noLeidas})
-        </Button>
-      </div>
+      <Segmentado label="Filtrar notificaciones" value={soloNoLeidas} onChange={cambiarFiltro}
+        options={[{ value: false, label: 'Todas' }, { value: true, label: 'No leídas', count: noLeidas }]} />
 
       <ul aria-label="Notificaciones" aria-busy={loading || undefined}
         className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
