@@ -3,6 +3,7 @@ import { Prisma, Rol, TipoEventoAuth, TipoTokenAuth } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma.service';
 import { UsuariosService } from './usuarios.service';
+import { CorreoCodigosService } from '../common/correo-codigos.service';
 import { inscribirAlumnosDelGrupo } from '../common/inscripciones-grupo';
 import { hashCodigoActivacion } from '../common/activacion.util';
 
@@ -717,6 +718,7 @@ describe('UsuariosService', () => {
 
       expect(resultado).toEqual({
         alumno: expect.objectContaining({ id: 31, numeroControl: '225Q0104' }),
+        entrega: 'PERSONA',
         vigenciaDias: 180,
       });
       expect(resultado.alumno.codigo).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
@@ -744,7 +746,7 @@ describe('UsuariosService', () => {
           expect.objectContaining({
             usuarioId: 31,
             tipo: TipoTokenAuth.ACTIVACION_CUENTA,
-            tokenHash: hashCodigoActivacion(31, resultado.alumno.codigo),
+            tokenHash: hashCodigoActivacion(31, resultado.alumno.codigo ?? ''),
           }),
         ],
       });
@@ -758,6 +760,70 @@ describe('UsuariosService', () => {
             estabaActivada: true,
           }),
         }),
+      });
+    });
+
+    describe('por correo', () => {
+      const correo = {
+        disponible: jest.fn(() => true),
+        destinoValido: jest.fn((email?: string | null) =>
+          email?.endsWith('@itsco.edu.mx') ? email : null,
+        ),
+        enviarCodigo: jest.fn(() => Promise.resolve(true)),
+      };
+      const conCorreo = new UsuariosService(
+        prisma,
+        config,
+        correo as unknown as CorreoCodigosService,
+      );
+      const alumno = {
+        id: 31,
+        nombre: 'Luis Pérez',
+        numeroControl: '225Q0104',
+        rol: Rol.ALUMNO,
+        activo: true,
+        activadoAt: null,
+      };
+
+      it('envía el código a su correo institucional y ya no lo devuelve', async () => {
+        txAlumno({ ...alumno, email: 'luis@itsco.edu.mx' });
+
+        const resultado = await conCorreo.generarCodigoAcceso(31, 1, 'CORREO');
+
+        expect(correo.enviarCodigo).toHaveBeenCalledWith(
+          expect.objectContaining({
+            email: 'luis@itsco.edu.mx',
+            codigo: expect.stringMatching(
+              /^[A-Z0-9]{4}-[A-Z0-9]{4}$/,
+            ) as unknown,
+          }),
+        );
+        expect(resultado).toEqual({
+          alumno: { id: 31, nombre: 'Luis Pérez', numeroControl: '225Q0104' },
+          entrega: 'CORREO',
+          enviadoA: 'luis@itsco.edu.mx',
+          vigenciaDias: 180,
+        });
+      });
+
+      it('si el envío falla devuelve el código para entregarlo en persona', async () => {
+        txAlumno({ ...alumno, email: 'luis@itsco.edu.mx' });
+        correo.enviarCodigo.mockResolvedValueOnce(false);
+
+        const resultado = await conCorreo.generarCodigoAcceso(31, 1, 'CORREO');
+
+        expect(resultado.motivo).toBe('ENVIO_FALLIDO');
+        expect(resultado.alumno.codigo).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+      });
+
+      it('sin correo institucional no toca la cuenta', async () => {
+        const tx = txAlumno({ ...alumno, email: 'luis@gmail.com' });
+
+        await expect(
+          conCorreo.generarCodigoAcceso(31, 1, 'CORREO'),
+        ).rejects.toThrow(/no tiene correo institucional/);
+        expect(tx.usuario.update).not.toHaveBeenCalled();
+        expect(correo.enviarCodigo).not.toHaveBeenCalled();
       });
     });
 

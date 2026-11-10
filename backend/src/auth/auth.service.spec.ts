@@ -590,6 +590,13 @@ describe('AuthService', () => {
       expect(await bcrypt.compare('mi-clave-nueva', data.password)).toBe(true);
       expect(data.activadoAt).toBeInstanceOf(Date);
       expect(data.tokenVersion).toEqual({ increment: 1 });
+      // La aceptación también queda en la cuenta, para no volver a pedirla.
+      expect(data).toEqual(
+        expect.objectContaining({
+          avisoPrivacidadVersion: '2026-11-05',
+          avisoPrivacidadAceptadoAt: expect.any(Date) as unknown,
+        }),
+      );
       expect(authAuditCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -603,6 +610,44 @@ describe('AuthService', () => {
           }) as unknown,
         }),
       );
+    });
+
+    it('quien activó antes del aviso lo acepta al entrar y queda en la cuenta y en la bitácora', async () => {
+      usuarioFindUnique.mockResolvedValueOnce({
+        avisoPrivacidadVersion: null,
+        avisoPrivacidadAceptadoAt: null,
+      });
+      await expect(service.estadoAvisoPrivacidad(31)).resolves.toEqual({
+        version: null,
+        aceptadoEn: null,
+      });
+
+      usuarioUpdate.mockResolvedValue({
+        numeroControl: '225Q0104',
+        username: null,
+      });
+      const resultado = await service.aceptarAvisoPrivacidad(31, '2026-11-05', {
+        ip: '10.0.0.1',
+      });
+
+      expect(resultado.version).toBe('2026-11-05');
+      expect(usuarioUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 31 },
+          data: {
+            avisoPrivacidadVersion: '2026-11-05',
+            avisoPrivacidadAceptadoAt: expect.any(Date) as unknown,
+          },
+        }),
+      );
+      expect(authAuditCreate).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          usuarioId: 31,
+          tipo: TipoEventoAuth.AVISO_PRIVACIDAD_ACEPTADO,
+          identifier: '225Q0104',
+          ip: '10.0.0.1',
+        }) as unknown,
+      });
     });
 
     it('rechaza un código usado, vencido o de otro alumno sin decir cuál falló', async () => {

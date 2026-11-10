@@ -16,6 +16,8 @@ const Login = lazy(() => import("./pages/Login"));
 const Registro = lazy(() => import("./pages/Registro"));
 const ActivarCuenta = lazy(() => import("./pages/ActivarCuenta"));
 const AvisoPrivacidad = lazy(() => import("./pages/AvisoPrivacidad"));
+import AvisoPrivacidadPendiente from "@/components/auth/AvisoPrivacidadPendiente";
+import useAvisoPrivacidadPendiente from "@/hooks/useAvisoPrivacidadPendiente";
 const VerificarCorreo = lazy(() => import("./pages/VerificarCorreo"));
 const ReenviarVerificacion = lazy(() => import("./pages/ReenviarVerificacion"));
 const RecuperarPassword = lazy(() => import("./pages/RecuperarPassword"));
@@ -70,9 +72,16 @@ import { EMAIL_AUTH_ENABLED, REGISTRO_PUBLICO_ENABLED } from "./lib/authFeatures
 function LayoutWrapper() {
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
+  const [avisoPendiente, marcarAvisoAceptado] = useAvisoPrivacidadPendiente(user);
 
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+
+  // El alumno que no ha aceptado la versión vigente del aviso lo acepta antes
+  // de seguir (una sola vez).
+  if (avisoPendiente) {
+    return <AvisoPrivacidadPendiente onAceptado={marcarAvisoAceptado} />;
   }
 
   return (

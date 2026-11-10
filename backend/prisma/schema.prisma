@@ -44,6 +44,7 @@ enum TipoEventoAuth {
   CUENTA_APROBADA
   CUENTA_DESACTIVADA
   CUENTA_ACTIVADA
+  AVISO_PRIVACIDAD_ACEPTADO
   ROL_CAMBIADO
   CUENTA_ELIMINADA
   SESION_EXPULSADA
@@ -258,6 +259,10 @@ model Usuario {
   /// Cuándo el usuario eligió su propia contraseña. Los alumnos que carga la
   /// escuela nacen sin ella y la activan con su código.
   activadoAt          DateTime?
+  /// Versión del aviso de privacidad que aceptó y cuándo (sólo alumnos). Si
+  /// el aviso cambia de versión, se le vuelve a pedir.
+  avisoPrivacidadVersion String? @db.VarChar(20)
+  avisoPrivacidadAceptadoAt DateTime?
   tokenVersion        Int       @default(0)
   failedLoginAttempts Int       @default(0)
   lockedUntil         DateTime?

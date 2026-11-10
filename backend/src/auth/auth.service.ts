@@ -659,6 +659,10 @@ export class AuthService {
         data: {
           password: hash,
           activadoAt: actual?.activadoAt ?? ahora,
+          ...(dto.avisoPrivacidadVersion && {
+            avisoPrivacidadVersion: dto.avisoPrivacidadVersion,
+            avisoPrivacidadAceptadoAt: ahora,
+          }),
           registroAprobado: true,
           tokenVersion: { increment: 1 },
           failedLoginAttempts: 0,
@@ -689,6 +693,51 @@ export class AuthService {
       });
     });
     return { activada: true, numeroControl: usuario.numeroControl };
+  }
+
+  /** Qué versión del aviso de privacidad aceptó el usuario (o ninguna). */
+  async estadoAvisoPrivacidad(usuarioId: number) {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { avisoPrivacidadVersion: true, avisoPrivacidadAceptadoAt: true },
+    });
+    return {
+      version: usuario?.avisoPrivacidadVersion ?? null,
+      aceptadoEn: usuario?.avisoPrivacidadAceptadoAt ?? null,
+    };
+  }
+
+  /**
+   * Quien activó su cuenta antes de que existiera el aviso (o antes de que
+   * cambiara) lo acepta al entrar. Queda en la cuenta y en la bitácora.
+   */
+  async aceptarAvisoPrivacidad(
+    usuarioId: number,
+    version: string,
+    context: AuthRequestContext = {},
+  ) {
+    const ahora = new Date();
+    const usuario = await this.prisma.usuario.update({
+      where: { id: usuarioId },
+      data: {
+        avisoPrivacidadVersion: version,
+        avisoPrivacidadAceptadoAt: ahora,
+      },
+      select: { numeroControl: true, username: true },
+    });
+    await this.prisma.authAudit.create({
+      data: {
+        usuarioId,
+        tipo: TipoEventoAuth.AVISO_PRIVACIDAD_ACEPTADO,
+        identifier: usuario.numeroControl ?? usuario.username,
+        ip: context.ip,
+        userAgent: context.userAgent,
+        metadata: {
+          avisoPrivacidad: { version, aceptadoEn: ahora.toISOString() },
+        },
+      },
+    });
+    return { version, aceptadoEn: ahora };
   }
 
   private findUsersByIdentifier(identifier: string) {

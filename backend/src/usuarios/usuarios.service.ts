@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, Rol, TipoEventoAuth, TipoNotificacion } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
@@ -18,6 +19,7 @@ import { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
 import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
 import { inscribirAlumnosDelGrupo } from '../common/inscripciones-grupo';
 import { procesarFotoPerfil } from './foto-perfil';
+import { CorreoCodigosService } from '../common/correo-codigos.service';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import {
   normalizeControlNumber,
@@ -52,6 +54,7 @@ export class UsuariosService {
   constructor(
     private prisma: PrismaService,
     private config: ConfigService,
+    @Optional() private correo?: CorreoCodigosService,
   ) {}
 
   async create(dto: RegisterDto, options: CreateUserOptions = {}) {
@@ -737,9 +740,18 @@ export class UsuariosService {
    * contraseña deja de servir y se cierran sus sesiones, así que sólo vuelve a
    * entrar quien tenga el código que le entrega la escuela.
    */
-  async generarCodigoAcceso(id: number, adminUserId: number) {
+  async generarCodigoAcceso(
+    id: number,
+    adminUserId: number,
+    entrega: 'PERSONA' | 'CORREO' = 'PERSONA',
+  ) {
+    if (entrega === 'CORREO' && !this.correo?.disponible()) {
+      throw new BadRequestException(
+        'El envío de códigos por correo no está configurado; entrégalo en persona',
+      );
+    }
     const hash = await bcrypt.hash(randomBytes(24).toString('hex'), 12);
-    return this.prisma.$transaction(async (tx) => {
+    const generado = await this.prisma.$transaction(async (tx) => {
       const alumno = await tx.usuario.findUnique({
         where: { id },
         select: {
@@ -749,6 +761,7 @@ export class UsuariosService {
           rol: true,
           activo: true,
           activadoAt: true,
+          email: true,
         },
       });
       if (!alumno) throw new NotFoundException('Usuario no encontrado');
@@ -760,6 +773,15 @@ export class UsuariosService {
       if (!alumno.activo) {
         throw new BadRequestException(
           'La cuenta está desactivada; actívala antes de generar un código',
+        );
+      }
+      // Se revisa antes de tocar la cuenta: sin correo válido no se le
+      // cambia nada y el administrador elige entregarlo en persona.
+      const destino =
+        entrega === 'CORREO' ? this.correo?.destinoValido(alumno.email) : null;
+      if (entrega === 'CORREO' && !destino) {
+        throw new BadRequestException(
+          'El alumno no tiene correo institucional registrado; entrégale el código en persona',
         );
       }
 
@@ -792,16 +814,50 @@ export class UsuariosService {
         },
       });
 
-      return {
-        alumno: {
-          id: alumno.id,
-          nombre: alumno.nombre,
-          numeroControl: alumno.numeroControl,
-          codigo,
-        },
-        vigenciaDias: Math.round(VIGENCIA_CODIGO_MS / 86_400_000),
-      };
+      return { alumno, codigo, destino, ahora };
     });
+
+    const { alumno, codigo, destino, ahora } = generado;
+    const vigenciaDias = Math.round(VIGENCIA_CODIGO_MS / 86_400_000);
+    const datos: {
+      id: number;
+      nombre: string;
+      numeroControl: string | null;
+      codigo?: string;
+    } = {
+      id: alumno.id,
+      nombre: alumno.nombre,
+      numeroControl: alumno.numeroControl,
+    };
+    if (destino && this.correo) {
+      const enviado = await this.correo.enviarCodigo({
+        email: destino,
+        nombre: alumno.nombre,
+        numeroControl: alumno.numeroControl,
+        codigo,
+        vence: new Date(ahora.getTime() + VIGENCIA_CODIGO_MS),
+      });
+      // Enviado, el código ya no se muestra; si falló, hay que entregarlo.
+      if (enviado) {
+        return {
+          alumno: datos,
+          entrega: 'CORREO' as const,
+          enviadoA: destino,
+          vigenciaDias,
+        };
+      }
+      return {
+        alumno: { ...datos, codigo },
+        entrega: 'CORREO' as const,
+        motivo: 'ENVIO_FALLIDO' as const,
+        vigenciaDias,
+      };
+    }
+    return {
+      alumno: { ...datos, codigo },
+      entrega: 'PERSONA' as const,
+      vigenciaDias,
+    };
   }
 
   async approveRegistration(id: number, adminUserId: number) {

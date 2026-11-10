@@ -23,6 +23,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { PublicStudentRegisterDto } from './dto/public-student-register.dto';
 import { ActivarCuentaDto } from './dto/activar-cuenta.dto';
+import { AceptarAvisoPrivacidadDto } from './dto/aceptar-aviso-privacidad.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { RequestEmailVerificationDto } from './dto/request-email-verification.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
@@ -80,6 +81,31 @@ export class AuthController {
       getAuthCookieOptions(this.config),
     );
     return { user: result.user };
+  }
+
+  @Get('aviso-privacidad')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Versión del aviso de privacidad que aceptó el usuario',
+  })
+  estadoAvisoPrivacidad(@Req() req: AuthenticatedRequest) {
+    return this.auth.estadoAvisoPrivacidad(req.user.id);
+  }
+
+  @Post('aviso-privacidad')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Aceptar el aviso de privacidad vigente' })
+  aceptarAvisoPrivacidad(
+    @Body() dto: AceptarAvisoPrivacidadDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.auth.aceptarAvisoPrivacidad(
+      req.user.id,
+      dto.version,
+      this.getRequestContext(req),
+    );
   }
 
   @Get('me')

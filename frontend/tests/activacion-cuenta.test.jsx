@@ -23,6 +23,7 @@ import { useAuthStore } from '../src/store/authStore'
 beforeEach(() => {
  vi.clearAllMocks()
  useAuthStore.setState({ user: null })
+ api.get.mockResolvedValue({ data: { correo: false, dominio: null } })
 })
 
 function renderActivar() {
@@ -177,7 +178,7 @@ test('el admin genera el código de un solo alumno y le avisa que su contraseña
  await user.click(screen.getByRole('button', { name: 'Generar código' }))
 
  expect(await screen.findByText('R4TW-8HNA')).toBeTruthy()
- expect(api.post).toHaveBeenCalledWith('/usuarios/31/codigo-acceso')
+ expect(api.post).toHaveBeenCalledWith('/usuarios/31/codigo-acceso', { entrega: 'PERSONA' })
  expect(onGenerado).toHaveBeenCalledTimes(1)
  expect(screen.getByRole('status').textContent).toContain('ya no se puede volver a ver')
 
@@ -187,6 +188,38 @@ test('el admin genera el código de un solo alumno y le avisa que su contraseña
   alumnos: [expect.objectContaining({ codigo: 'R4TW-8HNA' })],
   nombreArchivo: 'codigo-acceso-225q0104',
  }))
+})
+
+test('con correo configurado el admin puede mandar el código individual a su correo institucional', async () => {
+ const user = userEvent.setup()
+ api.get.mockResolvedValue({ data: { correo: true, dominio: 'itsco.edu.mx' } })
+ api.post.mockResolvedValueOnce({ data: {
+  vigenciaDias: 180,
+  entrega: 'CORREO',
+  enviadoA: 'luis@itsco.edu.mx',
+  alumno: { id: 31, nombre: 'Luis Pérez', numeroControl: '225Q0104' },
+ } })
+ render(
+  <ModalCodigoAcceso
+   alumno={{ id: 31, nombre: 'Luis Pérez', email: 'Luis@itsco.edu.mx', activadoAt: null }}
+   onClose={() => {}}
+  />,
+ )
+
+ await user.click(await screen.findByLabelText(/A su correo luis@itsco\.edu\.mx/))
+ await user.click(screen.getByRole('button', { name: 'Generar y enviar' }))
+
+ expect(api.post).toHaveBeenCalledWith('/usuarios/31/codigo-acceso', { entrega: 'CORREO' })
+ expect((await screen.findByRole('status')).textContent).toContain('Se envió el código a luis@itsco.edu.mx')
+ expect(screen.queryByRole('button', { name: 'Descargar PDF' })).toBeNull()
+})
+
+test('sin correo institucional registrado no se puede elegir el envío', async () => {
+ api.get.mockResolvedValue({ data: { correo: true, dominio: 'itsco.edu.mx' } })
+ render(<ModalCodigoAcceso alumno={{ id: 31, nombre: 'Luis Pérez', email: 'luis@gmail.com', activadoAt: null }} onClose={() => {}} />)
+
+ const correo = await screen.findByLabelText(/no tiene uno @itsco\.edu\.mx registrado/)
+ expect(correo.disabled).toBe(true)
 })
 
 test('si el backend rechaza el código individual muestra el motivo', async () => {

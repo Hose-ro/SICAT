@@ -103,7 +103,7 @@ describe('AuthController sessions', () => {
   });
 
   it('el registro público está cerrado salvo que se habilite a propósito', () => {
-    expect(() => controller.register({} as never, request, undefined)).toThrow(
+    expect(() => controller.register({} as never, request)).toThrow(
       /El registro está cerrado/,
     );
   });

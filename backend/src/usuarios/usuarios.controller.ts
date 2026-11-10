@@ -26,6 +26,7 @@ import {
   ApiOperation,
 } from '@nestjs/swagger';
 import { UsuariosService } from './usuarios.service';
+import { EntregarCodigosMiGrupoDto } from '../grupos/dto/generar-codigos-activacion.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -180,9 +181,10 @@ export class UsuariosController {
   })
   generarCodigoAcceso(
     @Param('id', ParseIntPipe) id: number,
+    @Body() dto: EntregarCodigosMiGrupoDto,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.usuarios.generarCodigoAcceso(id, req.user.id);
+    return this.usuarios.generarCodigoAcceso(id, req.user.id, dto.entrega);
   }
 
   @Delete('lote')

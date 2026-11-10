@@ -2,7 +2,8 @@
  * Texto del aviso de privacidad de SICAT. Es un BORRADOR redactado a partir de
  * lo que el sistema guarda de verdad: el Instituto (Unidad de Transparencia /
  * área jurídica) debe revisarlo. Al aprobarlo, cambiar `revisado` a true y
- * subir `version`; el alumno guarda la versión que aceptó al activar su cuenta.
+ * subir `version`: el alumno guarda la versión que aceptó (al activar su
+ * cuenta o al entrar) y, si no coincide con ésta, se le vuelve a pedir.
  */
 export const AVISO_PRIVACIDAD = {
   version: '2026-11-05',
