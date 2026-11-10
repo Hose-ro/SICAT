@@ -4,7 +4,7 @@ import { confirmAction, notify } from '@/lib/feedback'
 import { MenuAcciones } from '@/pages/docente/components/tareas/Controles'
 import { useEffect, useRef, useState } from 'react'
 import Modal from '../../components/Modal'
-import { Pencil, UserMinus } from 'lucide-react'
+import { Pencil, Plus, Search, UserMinus } from 'lucide-react'
 import SexoBadge from '../../components/SexoBadge'
 import api from '../../api/axios'
 import {
@@ -41,10 +41,11 @@ function mensajeError(error, fallback) {
  * alta uno nuevo o importa una lista desde Excel/CSV; la inscripción es sólo
  * de esta materia y no mueve al alumno de grupo.
  */
-export default function AlumnosMateriaCard({ materia, puedeEditar, onActualizado }) {
+export default function AlumnosMateriaCard({ materia, puedeEditar, onActualizado, mostrarBuscador = false }) {
   const inscripciones = materia.inscripciones ?? []
   const grupos = materia.grupos ?? []
 
+  const [filtro, setFiltro] = useState('')
   const [modal, setModal] = useState(false)
   const [pestana, setPestana] = useState('existente')
   const [grupoId, setGrupoId] = useState(grupos.length === 1 ? String(grupos[0].id) : '')
@@ -297,22 +298,31 @@ export default function AlumnosMateriaCard({ materia, puedeEditar, onActualizado
     }
   }
 
+  const consulta = filtro.trim().toLocaleLowerCase('es-MX')
+  const visibles = consulta ? inscripciones.filter(({ alumno }) =>
+    [alumno.nombre, alumno.numeroControl].some((dato) => String(dato ?? '').toLocaleLowerCase('es-MX').includes(consulta)),
+  ) : inscripciones
+
   return (
     <article className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Alumnos inscritos</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Busca a un alumno que ya tenga cuenta, da de alta a uno nuevo o importa la lista completa del grupo desde un Excel.
-          </p>
+          {mostrarBuscador ? (
+            <p className="mt-1 text-xs text-muted-foreground">{inscripciones.length} {inscripciones.length === 1 ? 'alumno' : 'alumnos'}</p>
+          ) : (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Busca a un alumno que ya tenga cuenta, da de alta a uno nuevo o importa la lista completa del grupo desde un Excel.
+            </p>
+          )}
         </div>
         {puedeEditar && (
-          <Button variant="outline"
+          <Button variant={mostrarBuscador ? 'default' : 'outline'}
             type="button"
             onClick={abrir}
             className="px-3 py-2 text-sm font-medium"
           >
-            Agregar alumnos
+            {mostrarBuscador && <Plus aria-hidden="true" />} Agregar alumnos
           </Button>
         )}
       </div>
@@ -323,13 +333,20 @@ export default function AlumnosMateriaCard({ materia, puedeEditar, onActualizado
         </p>
       )}
 
-      {/* Lista en vez de tabla: la tarjeta va a media columna y una tabla de
-          cinco columnas se cortaba. Las acciones por alumno van en su menú. */}
+      {mostrarBuscador && inscripciones.length > 0 && (
+        <label className="mt-4 flex w-full max-w-sm items-center gap-2 rounded-[10px] border border-border bg-background px-3 focus-within:border-ring">
+          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input aria-label="Buscar en alumnos inscritos" placeholder="Nombre o número de control" value={filtro}
+            onChange={(event) => setFiltro(event.target.value)} className="min-h-10 min-w-0 flex-1 text-base outline-none sm:text-sm" />
+        </label>
+      )}
       {inscripciones.length === 0 ? (
         <p className="mt-4 py-6 text-center text-sm text-muted-foreground">No hay alumnos aceptados en esta materia.</p>
+      ) : visibles.length === 0 ? (
+        <p role="status" className="mt-4 py-6 text-sm text-muted-foreground">No hay alumnos que coincidan con la búsqueda.</p>
       ) : (
         <ul className="mt-4 divide-y divide-border border-y border-border" aria-label="Alumnos inscritos">
-          {inscripciones.map((inscripcion) => {
+          {visibles.map((inscripcion) => {
             const alumno = inscripcion.alumno
             const datosIncompletos = !alumno.numeroControl
             const contacto = [alumno.numeroControl, alumno.email, alumno.telefono].filter(Boolean)

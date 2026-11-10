@@ -115,7 +115,7 @@ export function BitacoraDialog({ sesionId, open, modo = 'editar', onClose, onLis
           {sinTemario ? (
             <p className="rounded-[var(--radius-item)] border border-dashed border-border px-4 py-3 text-sm text-muted-foreground">
               Esta materia todavía no tiene temario.{' '}
-              <Link to={`/materias/${datos.materia.id}`} className="font-medium text-primary-ink underline-offset-4 hover:underline">Cárgalo en la materia</Link>{' '}
+              <Link to={`/materias/${datos.materia.id}?tab=temario`} className="font-medium text-primary-ink underline-offset-4 hover:underline">Cárgalo en la materia</Link>{' '}
               para llevar el avance. Por ahora puedes dejar una nota.
             </p>
           ) : (

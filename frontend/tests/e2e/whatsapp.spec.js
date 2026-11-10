@@ -44,7 +44,8 @@ test('el docente guarda el grupo de WhatsApp y le manda un aviso', async ({ page
   }] }))
 
   await page.goto('/materias/1')
-  await page.getByRole('button', { name: 'Compartir Traigan calculadora por WhatsApp' }).click()
+  await page.getByRole('button', { name: 'Acciones para Traigan calculadora' }).click()
+  await page.getByRole('menuitem', { name: 'Compartir por WhatsApp' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Compartir aviso por WhatsApp' })
   await expect(dialogo.getByRole('textbox', { name: 'Mensaje' })).toHaveValue(/\*Traigan calculadora\*\nPara el examen del jueves/)
 

@@ -23,12 +23,14 @@ test('el docente publica un aviso para el grupo', async ({ page }) => {
 
   await page.goto('/materias/1')
   await expect(page.getByText('desde el calendario')).toBeVisible()
+  await page.getByRole('button', { name: 'Nuevo aviso' }).click()
   await page.getByLabel('Título del aviso').fill('Traigan calculadora')
   await page.getByLabel('Mensaje del aviso').fill('Para el examen del jueves')
   await page.getByRole('button', { name: 'Publicar en 101A' }).click()
 
   await expect(page.getByText('Se avisó a 24 alumnos de 101A.')).toBeVisible()
   expect(enviado).toEqual({ materiaId: 1, grupoId: 1, titulo: 'Traigan calculadora', cuerpo: 'Para el examen del jueves', fijado: false })
+  await page.getByRole('link', { name: 'Ver todos los avisos' }).click()
   await expect(page.getByText('Traigan calculadora', { exact: true })).toBeVisible()
 })
 

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useId, useState } from 'react'
-import { FileDown, FileSpreadsheet, Plus, X } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Download, FileDown, FileSpreadsheet, Plus, X } from 'lucide-react'
 import api from '@/api/axios'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { descargarArchivo, mensajeDeBlob } from '@/lib/descargas'
 import { confirmAction, notify } from '@/lib/feedback'
 import { cn } from '@/lib/utils'
+import { MenuAcciones } from '@/pages/docente/components/tareas/Controles'
+import UnidadesCard from './UnidadesCard'
 
 const CAMPO = 'h-9 w-full rounded-[10px] border border-input bg-background px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 aria-invalid:border-destructive sm:text-sm'
 
@@ -60,14 +62,14 @@ function EditorTemas({ unidad, onCancelar, onGuardado }) {
     }))) return
     setGuardando(true)
     try {
-      const { data } = await api.put(`/temario/unidad/${unidad.id}`, {
+      await api.put(`/temario/unidad/${unidad.id}`, {
         temas: filas.map((fila) => ({
           ...(fila.id ? { id: fila.id } : {}),
           nombre: fila.nombre.trim(),
           semana: fila.semana === '' ? null : Number(fila.semana),
         })),
       })
-      onGuardado(data)
+      onGuardado()
       notify(`Guardaste el temario de ${unidad.nombre}.`, 'success')
     } catch (err) {
       const mensaje = err.response?.data?.message
@@ -133,31 +135,14 @@ function EditorTemas({ unidad, onCancelar, onGuardado }) {
  * Temario de la materia por unidad y, con un grupo elegido, su avance: qué se
  * vio en sus clases y qué va atrasado contra la semana planeada.
  */
-export default function TemarioCard({ materia, grupo, puedeEditar }) {
-  const [datos, setDatos] = useState(null)
-  const [error, setError] = useState('')
+export default function TemarioCard({ materia, grupo, datos, error, puedeEditar, onActualizado, onTemarioActualizado }) {
   const [editando, setEditando] = useState(null)
   const [descargando, setDescargando] = useState(null)
   const grupoId = grupo?.id ?? null
 
-  const cargar = useCallback(() => api.get('/temario', { params: { materiaId: materia.id, ...(grupoId ? { grupoId } : {}) } }), [materia.id, grupoId])
-  useEffect(() => {
-    let vigente = true
-    cargar()
-      .then(({ data }) => {
-        if (!vigente) return
-        setDatos(data)
-        setError('')
-      })
-      .catch((err) => { if (vigente) setError(err.response?.data?.message ?? 'No se pudo cargar el temario.') })
-    return () => { vigente = false }
-  }, [cargar])
-
-  // Guardar devuelve el temario sin grupo: se vuelve a pedir para el avance.
-  const recargar = async () => {
+  const recargar = () => {
+    onTemarioActualizado()
     setEditando(null)
-    const { data } = await cargar()
-    setDatos(data)
   }
 
   const descargar = async (formato) => {
@@ -174,93 +159,70 @@ export default function TemarioCard({ materia, grupo, puedeEditar }) {
 
   const avance = datos?.avance
   return (
-    <section aria-labelledby="temario-titulo" className="rounded-[var(--radius-card)] border border-border bg-card p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 id="temario-titulo" className="text-lg font-semibold text-foreground">Temario y avance</h2>
-          {avance && datos.periodo ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {grupo.nombre}: <span className="font-medium text-foreground">{avance.vistos} de {avance.total} temas vistos ({avance.porcentaje} %)</span>
-              {' · '}semana {datos.periodo.semanaActual} de {datos.periodo.semanas}
-              {avance.planeadosALaFecha > 0 && ` · a esta semana se planeaban ${avance.planeadosALaFecha}`}
-              {avance.atrasados > 0 && <span className="text-warning-foreground"> · {avance.atrasados} {avance.atrasados === 1 ? 'atrasado' : 'atrasados'}</span>}
-            </p>
-          ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Los temas de cada unidad. {grupo ? '' : 'Elige un grupo arriba para ver su avance.'} Se marcan como vistos al finalizar cada clase.
-            </p>
-          )}
-        </div>
-        {avance && avance.total > 0 && (
-          <div className="flex shrink-0 gap-2">
-            <Button variant="outline" type="button" className="gap-1.5" disabled={descargando !== null} onClick={() => descargar('excel')}>
-              <FileSpreadsheet aria-hidden="true" />{descargando === 'excel' ? 'Generando…' : 'Excel'}
-            </Button>
-            <Button variant="outline" type="button" className="gap-1.5" disabled={descargando !== null} onClick={() => descargar('pdf')}>
-              <FileDown aria-hidden="true" />{descargando === 'pdf' ? 'Generando…' : 'PDF'}
-            </Button>
+    <UnidadesCard materia={materia} puedeEditar={puedeEditar} onActualizado={onActualizado}
+      datosTemario={datos} renderTemas={(unidad) => {
+        if (editando === unidad.id) {
+          return <EditorTemas unidad={unidad} onCancelar={() => setEditando(null)} onGuardado={recargar} />
+        }
+        const progreso = unidad.avance
+        return (
+          <div className="border-t border-border pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-semibold text-foreground">Temas</h4>
+              {puedeEditar && (
+                <Button variant="ghost" type="button" onClick={() => setEditando(unidad.id)}>
+                  {unidad.temas.length ? 'Editar temas' : 'Agregar temas'}
+                </Button>
+              )}
+            </div>
+            {progreso?.total > 0 && (
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={progreso.total}
+                aria-valuenow={progreso.vistos} aria-label={`Avance de ${unidad.nombre}: ${progreso.vistos} de ${progreso.total} temas`}>
+                <div className="h-full rounded-full bg-success" style={{ width: `${progreso.porcentaje}%` }} />
+              </div>
+            )}
+            {unidad.temas.length > 0 ? (
+              <ol className="mt-2 space-y-1">
+                {unidad.temas.map((tema) => (
+                  <li key={tema.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1 text-sm">
+                    <span className={cn('min-w-0 wrap-anywhere', tema.estado === 'VISTO' && grupo ? 'text-muted-foreground' : 'text-foreground')}>
+                      <span className="tabular-nums text-muted-foreground">{tema.orden}.</span> {tema.nombre}
+                    </span>
+                    <EstadoTema tema={tema} conGrupo={Boolean(grupo)} />
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="mt-1 text-sm text-muted-foreground">Sin temas.</p>}
           </div>
+        )
+      }}>
+      <div className="min-w-0 flex-1 basis-52">
+        <h2 id="temario-titulo" className="text-lg font-semibold text-foreground">Unidades y temario</h2>
+        {avance && datos.periodo ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {grupo.nombre}: <span className="font-medium text-foreground">{avance.vistos} de {avance.total} temas vistos ({avance.porcentaje} %)</span>
+            {' · '}semana {datos.periodo.semanaActual} de {datos.periodo.semanas}
+            {avance.planeadosALaFecha > 0 && ` · a esta semana se planeaban ${avance.planeadosALaFecha}`}
+            {avance.atrasados > 0 && <span className="text-warning-foreground"> · {avance.atrasados} {avance.atrasados === 1 ? 'atrasado' : 'atrasados'}</span>}
+          </p>
+        ) : (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Los temas de cada unidad. {grupo ? '' : 'Elige un grupo arriba para ver su avance.'} Se marcan como vistos al finalizar cada clase.
+          </p>
+        )}
+        {error && <p role="alert" className="mt-2 text-sm text-destructive-foreground">{error}</p>}
+        {!datos && !error && (
+          <div role="status" aria-label="Cargando el temario" className="mt-2"><Skeleton className="h-4 w-48" /></div>
         )}
       </div>
-
-      {error ? (
-        <p role="alert" className="mt-4 text-sm text-destructive-foreground">{error}</p>
-      ) : !datos ? (
-        <div role="status" aria-label="Cargando el temario" className="mt-4 space-y-2">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-16 w-full rounded-[var(--radius-item)]" />
-        </div>
-      ) : datos.unidades.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">La materia no tiene unidades todavía.</p>
-      ) : (
-        <div className="mt-4 divide-y divide-border border-y border-border">
-          {datos.unidades.map((unidad) => {
-            const enEdicion = editando === unidad.id
-            const progreso = unidad.avance
-            return (
-              <div key={unidad.id} className="py-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    {unidad.nombre}
-                    <span className="font-normal text-muted-foreground">
-                      {' · '}{unidad.temas.length === 0 ? 'sin temas' : progreso ? `${progreso.vistos} de ${progreso.total} vistos` : `${unidad.temas.length} ${unidad.temas.length === 1 ? 'tema' : 'temas'}`}
-                    </span>
-                  </h3>
-                  {puedeEditar && !enEdicion && (
-                    <Button variant="ghost" type="button" className="h-8 px-2 text-sm" onClick={() => setEditando(unidad.id)}>
-                      {unidad.temas.length ? 'Editar temas' : 'Agregar temas'}
-                    </Button>
-                  )}
-                </div>
-                {progreso && progreso.total > 0 && !enEdicion && (
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={progreso.total}
-                    aria-valuenow={progreso.vistos} aria-label={`Avance de ${unidad.nombre}: ${progreso.vistos} de ${progreso.total} temas`}>
-                    <div className="h-full rounded-full bg-success" style={{ width: `${progreso.porcentaje}%` }} />
-                  </div>
-                )}
-                {enEdicion ? (
-                  <EditorTemas unidad={unidad} onCancelar={() => setEditando(null)} onGuardado={recargar} />
-                ) : unidad.temas.length > 0 ? (
-                  <ol className="mt-2 space-y-1">
-                    {unidad.temas.map((tema) => (
-                      <li key={tema.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1 text-sm">
-                        <span className={cn('min-w-0', tema.estado === 'VISTO' && grupo ? 'text-muted-foreground' : 'text-foreground')}>
-                          <span className="tabular-nums text-muted-foreground">{tema.orden}.</span> {tema.nombre}
-                        </span>
-                        <EstadoTema tema={tema} conGrupo={Boolean(grupo)} />
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {puedeEditar ? 'Agrega los temas de esta unidad; puedes pegarlos del programa de la materia.' : 'Sin temas.'}
-                  </p>
-                )}
-              </div>
-            )
-          })}
-        </div>
+      {avance?.total > 0 && (
+        <MenuAcciones label="Exportar avance" className="w-auto gap-2 border border-border px-3 text-sm font-medium"
+          trigger={<><Download className="size-4" aria-hidden="true" /> {descargando ? 'Generando…' : 'Exportar'}</>}
+          items={[
+            { label: 'Excel', icon: FileSpreadsheet, disabled: descargando !== null, onSelect: () => descargar('excel') },
+            { label: 'PDF', icon: FileDown, disabled: descargando !== null, onSelect: () => descargar('pdf') },
+          ]} />
       )}
-    </section>
+    </UnidadesCard>
   )
 }

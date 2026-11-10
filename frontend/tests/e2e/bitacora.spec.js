@@ -69,7 +69,7 @@ test('sin temario se puede finalizar con una nota y se ofrece cargarlo', async (
   await page.getByRole('button', { name: 'Guardar asistencia' }).click()
   await page.getByRole('region', { name: /^Lista de / }).getByRole('button', { name: 'Finalizar clase' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Finalizar clase' })
-  await expect(dialogo.getByRole('link', { name: 'Cárgalo en la materia' })).toHaveAttribute('href', '/materias/1')
+  await expect(dialogo.getByRole('link', { name: 'Cárgalo en la materia' })).toHaveAttribute('href', '/materias/1?tab=temario')
   await dialogo.getByRole('button', { name: 'Finalizar clase' }).click()
   await expect.poll(() => requests.filter((r) => r.path === '/clases/10/finalizar').length).toBe(1)
   expect(bitacora).toEqual([{ temaIds: [], nota: '' }])
@@ -115,7 +115,10 @@ async function materiaConTemario(page) {
   await mockApi(page, 'DOCENTE')
   const guardados = []
   await page.route('**/api/materias/1', (route) => route.fulfill({ json: {
-    ...materia, grupos: [{ id: 1, nombre: '101A' }], docente: { id: 2, nombre: 'Docente' }, inscripciones: [], unidades: [],
+    ...materia, grupos: [{ id: 1, nombre: '101A' }], docente: { id: 2, nombre: 'Docente' }, inscripciones: [], unidades: [
+      { id: 1, orden: 1, nombre: 'Unidad 1', status: 'ACTIVA' },
+      { id: 2, orden: 2, nombre: 'Unidad 2', status: 'PENDIENTE' },
+    ],
   } }))
   await page.route('**/api/tareas/materia/1', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/avisos**', (route) => route.fulfill({ json: [] }))
@@ -129,14 +132,16 @@ async function materiaConTemario(page) {
 
 test('la materia muestra el avance del grupo y deja editar el temario pegando del programa', async ({ page }) => {
   const guardados = await materiaConTemario(page)
-  await page.goto('/materias/1?grupo=1')
-  const card = page.getByRole('region', { name: 'Temario y avance' })
+  await page.goto('/materias/1?grupo=1&tab=temario')
+  const card = page.getByRole('region', { name: 'Unidades y temario' })
   await expect(card).toContainText('101A: 1 de 3 temas vistos (33 %)')
   await expect(card).toContainText('semana 7 de 16')
   await expect(card).toContainText('1 atrasado')
+  await card.locator('summary').filter({ hasText: 'Unidad 1' }).click()
   await expect(card.getByText('Atrasado · semana 2')).toBeVisible()
   await expect(card.getByRole('meter', { name: 'Avance de Unidad 1: 1 de 3 temas' })).toBeVisible()
 
+  await card.locator('summary').filter({ hasText: 'Unidad 2' }).click()
   await card.getByRole('button', { name: 'Agregar temas' }).click()
   await card.getByRole('button', { name: 'Pegar lista' }).click()
   await card.getByLabel('Pega los temas, uno por renglón').fill('Enrutamiento estático\t6\nEnrutamiento dinámico')
@@ -153,8 +158,9 @@ test('la materia muestra el avance del grupo y deja editar el temario pegando de
 
 test('quitar un tema ya visto pide confirmación', async ({ page }) => {
   const guardados = await materiaConTemario(page)
-  await page.goto('/materias/1?grupo=1')
-  const card = page.getByRole('region', { name: 'Temario y avance' })
+  await page.goto('/materias/1?grupo=1&tab=temario')
+  const card = page.getByRole('region', { name: 'Unidades y temario' })
+  await card.locator('summary').filter({ hasText: 'Unidad 1' }).click()
   await card.getByRole('button', { name: 'Editar temas' }).click()
   await card.getByRole('button', { name: 'Quitar el tema 1' }).click()
   await card.getByRole('button', { name: 'Guardar temario' }).click()
@@ -168,8 +174,8 @@ for (const width of [390, 1280]) {
   test(`el temario cabe en ${width} px y es accesible`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await materiaConTemario(page)
-    await page.goto('/materias/1?grupo=1')
-    const card = page.getByRole('region', { name: 'Temario y avance' })
+    await page.goto('/materias/1?grupo=1&tab=temario')
+    const card = page.getByRole('region', { name: 'Unidades y temario' })
     await expect(card).toContainText('1 de 3 temas vistos')
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
     await card.screenshot({ path: `audit/docente/temario-${width}.png` })
