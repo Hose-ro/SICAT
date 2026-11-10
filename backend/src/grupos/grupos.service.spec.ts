@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma.service';
 import { HorariosService } from '../horarios/horarios.service';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { GruposService, seccionDelNombre } from './grupos.service';
+import { CorreoCodigosService } from '../common/correo-codigos.service';
 import {
   inscribirAlumnosDelGrupo,
   quitarInscripcionesDelGrupo,
@@ -443,6 +444,132 @@ describe('GruposService', () => {
     });
   });
 
+  describe('entrega de códigos', () => {
+    const correo = {
+      disponible: jest.fn(),
+      destinoValido: jest.fn(),
+      enviarCodigo: jest.fn(),
+      dominio: 'itsco.edu.mx',
+    };
+    const conCorreo = new GruposService(
+      prisma,
+      horarios,
+      usuarios,
+      correo as unknown as CorreoCodigosService,
+    );
+
+    beforeEach(() => {
+      transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
+        fn(prisma),
+      );
+      correo.disponible.mockReturnValue(true);
+      correo.destinoValido.mockImplementation((email?: string | null) =>
+        email?.endsWith('@itsco.edu.mx') ? email : null,
+      );
+      correo.enviarCodigo.mockResolvedValue(true);
+    });
+
+    it('el docente sólo genera códigos de su grupo y sólo a quienes no han activado', async () => {
+      grupoFindFirst.mockResolvedValue({
+        id: 4,
+        nombre: 'ISC-1A',
+        carreraId: 1,
+        semestre: 1,
+      });
+      usuarioFindMany.mockResolvedValue([
+        { id: 11, nombre: 'Ana', numeroControl: '225Q0103', email: null },
+      ]);
+
+      const resultado = await conCorreo.generarCodigosDeMiGrupo(4, 7);
+
+      expect(grupoFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: 4 }) as unknown,
+        }),
+      );
+      expect(usuarioFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { grupoId: 4, rol: 'ALUMNO', activo: true, activadoAt: null },
+        }),
+      );
+      expect(resultado.entrega).toBe('PERSONA');
+      expect(resultado.alumnos[0].codigo).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+      expect(correo.enviarCodigo).not.toHaveBeenCalled();
+    });
+
+    it('rechaza el grupo que no es del docente', async () => {
+      grupoFindFirst.mockResolvedValue(null);
+      await expect(conCorreo.generarCodigosDeMiGrupo(4, 7)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(tokenCreateMany).not.toHaveBeenCalled();
+    });
+
+    it('por correo envía a quien tiene correo institucional y devuelve sólo los que van en persona', async () => {
+      usuarioFindMany.mockResolvedValue([
+        {
+          id: 11,
+          nombre: 'Ana',
+          numeroControl: 'A1',
+          email: 'ana@itsco.edu.mx',
+        },
+        {
+          id: 12,
+          nombre: 'Beto',
+          numeroControl: 'B2',
+          email: 'beto@gmail.com',
+        },
+        {
+          id: 13,
+          nombre: 'Caro',
+          numeroControl: 'C3',
+          email: 'caro@itsco.edu.mx',
+        },
+      ]);
+      correo.enviarCodigo.mockImplementation(({ email }: { email: string }) =>
+        Promise.resolve(email !== 'caro@itsco.edu.mx'),
+      );
+
+      const resultado = await conCorreo.generarCodigosActivacion(
+        4,
+        false,
+        'CORREO',
+      );
+
+      expect(correo.enviarCodigo).toHaveBeenCalledTimes(2);
+      expect(correo.enviarCodigo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'ana@itsco.edu.mx',
+          numeroControl: 'A1',
+          codigo: expect.stringMatching(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/) as unknown,
+        }),
+      );
+      expect(resultado.entrega).toBe('CORREO');
+      expect(resultado.enviados).toBe(1);
+      expect(resultado.alumnos.map((a) => [a.id, a.motivo])).toEqual([
+        [12, 'SIN_CORREO'],
+        [13, 'ENVIO_FALLIDO'],
+      ]);
+      expect(resultado.alumnos.every((a) => a.codigo)).toBe(true);
+    });
+
+    it('sin correo configurado no genera nada y pide entregarlos en persona', async () => {
+      correo.disponible.mockReturnValue(false);
+      await expect(
+        conCorreo.generarCodigosActivacion(4, false, 'CORREO'),
+      ).rejects.toThrow(BadRequestException);
+      expect(tokenCreateMany).not.toHaveBeenCalled();
+      expect(conCorreo.opcionesEntregaCodigos()).toEqual({
+        correo: false,
+        dominio: 'itsco.edu.mx',
+      });
+      expect(service.opcionesEntregaCodigos()).toEqual({
+        correo: false,
+        dominio: null,
+      });
+    });
+  });
+
   it('dice cuántos alumnos de cada grupo faltan por activar su cuenta', async () => {
     grupoFindMany.mockResolvedValue([
       { id: 4, nombre: '806A', _count: { alumnos: 3, materias: 5 } },
@@ -459,7 +586,7 @@ describe('GruposService', () => {
           grupoId: { in: [4, 5] },
           activadoAt: null,
           activo: true,
-        }),
+        }) as unknown,
       }),
     );
     expect(grupos.map((grupo) => grupo.alumnosSinActivar)).toEqual([2, 0]);

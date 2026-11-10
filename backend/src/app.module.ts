@@ -69,6 +69,16 @@ import { TemarioModule } from './temario/temario.module';
             'MAIL_HOST y MAIL_FROM son obligatorios cuando AUTH_EMAIL_ENABLED=true',
           );
         }
+        if (
+          config.NODE_ENV === 'production' &&
+          config.CODIGOS_POR_CORREO_ENABLED === 'true' &&
+          (typeof config.MAIL_HOST !== 'string' ||
+            typeof config.MAIL_FROM !== 'string')
+        ) {
+          throw new Error(
+            'MAIL_HOST y MAIL_FROM son obligatorios cuando CODIGOS_POR_CORREO_ENABLED=true',
+          );
+        }
         return config;
       },
     }),

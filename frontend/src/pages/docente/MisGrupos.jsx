@@ -1,11 +1,12 @@
 import useAsyncAction from '@/hooks/useAsyncAction'
 import { Button } from '@/components/ui/button'
 import { confirmAction } from '@/lib/feedback'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   BookOpen,
   CalendarClock,
+  KeyRound,
   Pencil,
   Plus,
   Search,
@@ -19,6 +20,7 @@ import SexoSelector from '../../components/SexoSelector'
 import { resumirDatosAlumnos } from '../../lib/datosAlumno'
 import AgregarAlumnosGrupoModal from './components/AgregarAlumnosGrupoModal'
 import EditarListaAlumnos from './components/EditarListaAlumnos'
+import ModalCodigosActivacion from '@/components/auth/ModalCodigosActivacion'
 
 function textoDeGrupo(grupo) {
   return [
@@ -83,6 +85,14 @@ export default function MisGrupos() {
     setGrupoAlumnos(null)
     setAviso(mensaje)
     await cargar()
+  }
+
+  // Tras importar la lista: se abre el grupo directo en sus códigos.
+  const generarCodigosTrasImportar = (grupo) => {
+    setGrupoAlumnos(null)
+    setAviso('')
+    setGrupoDetalle({ ...grupo, abrirCodigos: true })
+    cargar()
   }
 
   const quitar = async (grupo) => {
@@ -193,6 +203,7 @@ export default function MisGrupos() {
       {grupoDetalle && (
         <ModalDetalleGrupo
           grupo={grupoDetalle}
+          abrirCodigos={grupoDetalle.abrirCodigos}
           onClose={() => setGrupoDetalle(null)}
         />
       )}
@@ -210,6 +221,7 @@ export default function MisGrupos() {
           pestanaInicial={pestanaAlumnos}
           onClose={() => setGrupoAlumnos(null)}
           onListo={alumnosAgregados}
+          onGenerarCodigos={() => generarCodigosTrasImportar(grupoAlumnos)}
         />
       )}
     </div>
@@ -251,6 +263,11 @@ function TarjetaGrupo({
         <span className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
           {grupo._count?.alumnos ?? 0} alumnos
         </span>
+        {grupo.alumnosSinActivar > 0 && (
+          <span className="rounded-full bg-warning/22 px-2.5 py-1 font-medium text-warning-foreground">
+            {grupo.alumnosSinActivar} sin activar
+          </span>
+        )}
         <span
           className={`rounded-full px-2.5 py-1 ${
             grupo.agregado
@@ -573,8 +590,10 @@ function mensajeError(error, fallback) {
   return message || fallback
 }
 
-function ModalDetalleGrupo({ grupo, onClose }) {
+function ModalDetalleGrupo({ grupo, onClose, abrirCodigos = false }) {
   const [detalle, setDetalle] = useState(null)
+  const [verCodigos, setVerCodigos] = useState(false)
+  const abrirCodigosRef = useRef(abrirCodigos)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
@@ -593,6 +612,12 @@ function ModalDetalleGrupo({ grupo, onClose }) {
     try {
       const { data } = await api.get(`/grupos/mis-grupos/${grupo.id}`)
       setDetalle(data)
+      // Al venir de importar la lista, los códigos se abren en cuanto llega
+      // el detalle (una sola vez).
+      if (abrirCodigosRef.current) {
+        abrirCodigosRef.current = false
+        if (data.alumnos?.some((alumno) => !alumno.externo && !alumno.activadoAt)) setVerCodigos(true)
+      }
     } catch (err) {
       setError(mensajeError(err, 'No se pudo cargar el grupo'))
     } finally {
@@ -606,6 +631,10 @@ function ModalDetalleGrupo({ grupo, onClose }) {
 
   const alumnos = useMemo(() => detalle?.alumnos ?? [], [detalle])
   const resumen = useMemo(() => resumirDatosAlumnos(alumnos), [alumnos])
+  // Los externos activan su cuenta desde su propio grupo.
+  const delGrupo = alumnos.filter((alumno) => !alumno.externo)
+  const sinActivar = delGrupo.filter((alumno) => !alumno.activadoAt).length
+
 
   const actualizarAlumno = useCallback((alumnoId, cambios) => {
     setDetalle((actual) =>
@@ -752,6 +781,13 @@ function ModalDetalleGrupo({ grupo, onClose }) {
                     <p className="text-xs tabular-nums text-muted-foreground">
                       {resumen.hombres} H · {resumen.mujeres} M
                       {resumen.sinSexo > 0 && ` · ${resumen.sinSexo} sin registrar`}
+                      {delGrupo.length > 0 && (
+                        <span>
+                          {sinActivar === 0
+                            ? ' · todos activaron su cuenta'
+                            : ` · ${delGrupo.length - sinActivar} de ${delGrupo.length} activaron su cuenta`}
+                        </span>
+                      )}
                     </p>
                   )}
                 </div>
@@ -775,6 +811,16 @@ function ModalDetalleGrupo({ grupo, onClose }) {
                     </Button>
                   ) : (
                     <>
+                      {!modoSeleccion && sinActivar > 0 && (
+                        <Button variant="outline"
+                          type="button"
+                          onClick={() => setVerCodigos(true)}
+                          className="border px-2.5 py-1.5 text-xs font-medium"
+                        >
+                          <KeyRound className="size-3.5" />
+                          Códigos de activación
+                        </Button>
+                      )}
                       {!modoSeleccion && (
                         <Button variant="outline"
                           type="button"
@@ -864,6 +910,14 @@ function ModalDetalleGrupo({ grupo, onClose }) {
                                 Datos incompletos
                               </span>
                             )}
+                            {!alumno.externo && !alumno.activadoAt && (
+                              <span
+                                title="Todavía no activa su cuenta con su código"
+                                className="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                              >
+                                Sin activar
+                              </span>
+                            )}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
                             {alumno.numeroControl ?? 'Sin número de control'}
@@ -910,6 +964,14 @@ function ModalDetalleGrupo({ grupo, onClose }) {
             </div>
           )}
         </div>
+      )}
+
+      {verCodigos && detalle && (
+        <ModalCodigosActivacion
+          grupo={detalle}
+          docente
+          onClose={() => setVerCodigos(false)}
+        />
       )}
 
       {alumnoEditar && (

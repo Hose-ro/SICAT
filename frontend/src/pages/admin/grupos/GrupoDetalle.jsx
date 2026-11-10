@@ -9,7 +9,7 @@ import TabHorario from './components/TabHorario'
 import ModalAsignarAlumnos from './components/ModalAsignarAlumnos'
 import ModalAgregarMaterias from './components/ModalAgregarMaterias'
 import FormEditarGrupo from './components/FormEditarGrupo'
-import ModalCodigosActivacion from './components/ModalCodigosActivacion'
+import ModalCodigosActivacion from '@/components/auth/ModalCodigosActivacion'
 import AgregarAlumnosGrupoModal from '../../docente/components/AgregarAlumnosGrupoModal'
 
 export default function GrupoDetalle() {

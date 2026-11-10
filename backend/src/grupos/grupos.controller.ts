@@ -29,7 +29,10 @@ import { AsignarAulaGrupoDto } from './dto/asignar-aula-grupo.dto';
 import { AgregarGrupoDocenteDto } from './dto/agregar-grupo-docente.dto';
 import { CrearAlumnoGrupoDto } from './dto/crear-alumno-grupo.dto';
 import { ImportarAlumnosGrupoDto } from './dto/importar-alumnos-grupo.dto';
-import { GenerarCodigosActivacionDto } from './dto/generar-codigos-activacion.dto';
+import {
+  EntregarCodigosMiGrupoDto,
+  GenerarCodigosActivacionDto,
+} from './dto/generar-codigos-activacion.dto';
 import { CompletarAlumnoGrupoDto } from './dto/completar-alumno-grupo.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -178,6 +181,29 @@ export class GruposController {
     return this.grupos.importarAlumnosAMiGrupo(id, req.user.id, dto);
   }
 
+  @Post('mis-grupos/:id/codigos-activacion')
+  @Roles('DOCENTE')
+  @ApiOperation({
+    summary:
+      'Códigos de activación de los alumnos de mi grupo que no han activado, en persona o por correo',
+  })
+  generarCodigosDeMiGrupo(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: EntregarCodigosMiGrupoDto,
+    @Request() req: any,
+  ) {
+    return this.grupos.generarCodigosDeMiGrupo(id, req.user.id, dto.entrega);
+  }
+
+  @Get('codigos-activacion/opciones')
+  @Roles('ADMIN', 'DOCENTE')
+  @ApiOperation({
+    summary: 'Si los códigos de activación se pueden enviar por correo',
+  })
+  opcionesEntregaCodigos() {
+    return this.grupos.opcionesEntregaCodigos();
+  }
+
   @Delete('mis-grupos/:id/alumnos/:alumnoId')
   @Roles('DOCENTE')
   @ApiOperation({ summary: 'Quitar un alumno de mi grupo' })
@@ -290,7 +316,11 @@ export class GruposController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: GenerarCodigosActivacionDto,
   ) {
-    return this.grupos.generarCodigosActivacion(id, dto.todos === true);
+    return this.grupos.generarCodigosActivacion(
+      id,
+      dto.todos === true,
+      dto.entrega,
+    );
   }
 
   @Get(':id/alumnos')

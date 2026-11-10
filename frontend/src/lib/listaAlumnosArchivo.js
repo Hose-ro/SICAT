@@ -35,7 +35,7 @@ const CLAVES_ENCABEZADO = {
   numeroControl: [/control/, /matricula/, /expediente/, /^nc$/, /^ctrl$/, /^clave$/],
   email: [/correo/, /email/, /^mail$/],
   telefono: [/telefono/, /celular/, /whats/, /^tel$/, /^cel$/, /^movil$/],
-  nombre: [/nombre/, /apellido/, /alumno/, /estudiante/],
+  nombre: [/nombre/, /apellido/, /paterno/, /materno/, /alumno/, /estudiante/],
 }
 
 /** Filas iniciales donde se busca el encabezado (arriba puede haber título,
@@ -170,25 +170,57 @@ function mejorColumna(filas, totalColumnas, tomadas, cumple) {
   return mejor
 }
 
+function distintos(filas, columna) {
+  const valores = filas.map((fila) => normalizarTexto(fila[columna])).filter(Boolean)
+  return valores.length === 0 ? 0 : new Set(valores).size / valores.length
+}
+
 /** De las columnas de texto se queda con la que más parece lista de nombres:
- * la que trae nombre y apellidos en la misma celda. */
+ * la que trae nombre y apellidos en la misma celda y no se repite (una
+ * columna de carrera o de grupo también trae varias palabras, pero igual en
+ * todas las filas). */
 function columnaDeNombre(filas, totalColumnas, tomadas) {
   const candidatas = []
   for (let columna = 0; columna < totalColumnas; columna += 1) {
     if (tomadas.has(columna)) continue
     const texto = proporcion(filas, columna, pareceTexto)
     if (texto < UMBRAL_CONTENIDO) continue
-    candidatas.push({ columna, texto, completo: proporcion(filas, columna, pareceNombreCompleto) })
+    candidatas.push({
+      columna,
+      texto,
+      completo: proporcion(filas, columna, pareceNombreCompleto),
+      unico: distintos(filas, columna),
+    })
   }
-  candidatas.sort((a, b) => b.completo - a.completo || b.texto - a.texto || a.columna - b.columna)
-  return candidatas.length > 0 ? candidatas[0].columna : -1
+  // Una columna que casi no varía no es la de nombres.
+  const conVariedad = candidatas.filter((candidata) => candidata.unico >= 0.5)
+  const lista = conVariedad.length > 0 ? conVariedad : candidatas
+  lista.sort((a, b) => b.completo - a.completo || b.unico - a.unico || b.texto - a.texto || a.columna - b.columna)
+  return lista.length > 0 ? lista[0].columna : -1
 }
 
-/** "Apellido paterno | Apellido materno | Nombre(s)" se arma como
- * "Nombre(s) Apellido paterno Apellido materno". */
+/** "Apellido paterno | Apellido materno | Nombre(s)" (o "Paterno | Materno |
+ * Nombre", como en la lista del SIE) se arma como "Nombre(s) Paterno Materno",
+ * venga en el orden que venga. */
 function ordenarColumnasNombre(indices, filaEncabezado) {
-  const esApellido = (indice) => /apellido/.test(normalizarTexto(filaEncabezado[indice] ?? ''))
-  return [...indices].sort((a, b) => Number(esApellido(a)) - Number(esApellido(b)) || a - b)
+  const rango = (indice) => {
+    const texto = normalizarTexto(filaEncabezado[indice] ?? '')
+    if (/materno|segundoapellido/.test(texto)) return 2
+    if (/paterno|apellido/.test(texto)) return 1
+    return 0
+  }
+  return [...indices].sort((a, b) => rango(a) - rango(b) || a - b)
+}
+
+/** "PÉREZ LÓPEZ, ANA MARÍA" (apellidos, coma, nombre) se voltea a "ANA MARÍA
+ * PÉREZ LÓPEZ". Sin coma no se toca: no hay forma segura de saber dónde
+ * terminan los apellidos. */
+function nombreDesdeApellidosConComa(nombre) {
+  const partes = nombre.split(',')
+  if (partes.length !== 2) return nombre
+  const [apellidos, nombres] = partes.map((parte) => parte.trim())
+  if (!/\p{L}/u.test(apellidos) || !/\p{L}/u.test(nombres)) return nombre
+  return `${nombres} ${apellidos}`
 }
 
 function ubicarColumnas(datos, encabezado) {
@@ -297,6 +329,8 @@ export function filasDesdeHoja(filasCrudas) {
       nombre = separado.nombre
       numeroControl = separado.numeroControl
     }
+
+    nombre = nombreDesdeApellidosConComa(nombre)
 
     const email = columnas.email >= 0 ? String(fila[columnas.email] ?? '').trim() : ''
 

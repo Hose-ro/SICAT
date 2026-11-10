@@ -16,7 +16,7 @@ import { crearCodigosActivacionPdf, generarCodigosActivacionPdf } from '../src/l
 import ActivarCuenta from '../src/pages/ActivarCuenta'
 import AvisoPrivacidad from '../src/pages/AvisoPrivacidad'
 import { AVISO_PRIVACIDAD } from '../src/lib/avisoPrivacidad'
-import ModalCodigosActivacion from '../src/pages/admin/grupos/components/ModalCodigosActivacion'
+import ModalCodigosActivacion from '../src/components/auth/ModalCodigosActivacion'
 import ModalCodigoAcceso from '../src/components/auth/ModalCodigoAcceso'
 import { useAuthStore } from '../src/store/authStore'
 
@@ -112,12 +112,13 @@ test('el admin genera los códigos de quienes no han activado y los ve una sola 
   vigenciaDias: 180,
   alumnos: [{ id: 11, nombre: 'Ana López', numeroControl: '225Q0103', codigo: 'K7P2-M9QX' }],
  } })
+ api.get.mockResolvedValue({ data: { correo: false, dominio: null } })
  render(<ModalCodigosActivacion grupo={grupo} onClose={() => {}} />)
 
  expect(screen.getByLabelText(/Sólo quienes no han activado \(1\)/).checked).toBe(true)
  await user.click(screen.getByRole('button', { name: 'Generar códigos' }))
 
- await waitFor(() => expect(api.post).toHaveBeenCalledWith('/grupos/4/codigos-activacion', { todos: false }))
+ await waitFor(() => expect(api.post).toHaveBeenCalledWith('/grupos/4/codigos-activacion', { todos: false, entrega: 'PERSONA' }))
  const tabla = within(await screen.findByRole('region', { name: 'Códigos generados' }))
  expect(tabla.getByText('K7P2-M9QX')).toBeTruthy()
  expect(screen.getByRole('status').textContent).toContain('ya no se pueden volver a ver')

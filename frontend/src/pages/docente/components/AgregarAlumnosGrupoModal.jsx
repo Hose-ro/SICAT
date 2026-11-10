@@ -35,7 +35,7 @@ function mensajeError(error, fallback) {
  * grupo; el alumno que viene de fuera (sin grupo o de otro) entra sólo a la
  * materia del docente, para que no aparezca en las clases de los demás.
  */
-export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, admin = false, pestanaInicial = 'existente' }) {
+export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, onGenerarCodigos, admin = false, pestanaInicial = 'existente' }) {
   // El admin sólo carga el padrón por lista; dar de alta uno a uno o buscar
   // existentes ya lo hace desde "Agregar alumnos" y Usuarios.
   const pestanas = admin ? PESTANAS.filter((opcion) => opcion.clave === 'importar') : PESTANAS
@@ -400,9 +400,9 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, admi
                   <p>
                     Los alumnos nuevos todavía no pueden entrar: necesitan su{' '}
                     <strong>código de activación</strong>
-                    {admin
+                    {admin || !onGenerarCodigos
                       ? '. Genéralos con el botón "Códigos de activación" del grupo.'
-                      : ', que les entrega la administración escolar.'}
+                      : '. Genéralos ahora para entregarlos en persona o enviarlos a su correo institucional.'}
                   </p>
                 )}
                 {resumenImportacion.errores.length > 0 && (
@@ -419,23 +419,44 @@ export default function AgregarAlumnosGrupoModal({ grupo, onClose, onListo, admi
                     </ul>
                   </div>
                 )}
-                <Button variant="default"
-                  type="button"
-                  onClick={() => onListo('Lista importada.')}
-                  className="w-full py-2.5 text-sm font-medium"
-                >
-                  Listo
-                </Button>
+                {!admin && onGenerarCodigos && resumenImportacion.creados > 0 ? (
+                  <div className="flex flex-col gap-2 sm:flex-row-reverse">
+                    <Button variant="default"
+                      type="button"
+                      onClick={onGenerarCodigos}
+                      className="flex-1 py-2.5 text-sm font-medium"
+                    >
+                      Generar códigos de activación
+                    </Button>
+                    <Button variant="outline"
+                      type="button"
+                      onClick={() => onListo('Lista importada.')}
+                      className="flex-1 py-2.5 text-sm font-medium"
+                    >
+                      Después
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="default"
+                    type="button"
+                    onClick={() => onListo('Lista importada.')}
+                    className="w-full py-2.5 text-sm font-medium"
+                  >
+                    Listo
+                  </Button>
+                )}
               </div>
             ) : (
               <>
                 <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4">
                   <p className="text-sm text-muted-foreground">
-                    Sube el documento con la lista del grupo (Excel .xlsx/.xls o
-                    CSV). No importa el orden de las columnas ni que traiga
-                    encabezado: el número de control, el correo y el teléfono se
-                    reconocen solos. Sólo el nombre es obligatorio; si el archivo
-                    no trae lo demás, el alumno queda dado de alta sin esos datos.
+                    Sube la lista del grupo, por ejemplo la del SIE (Excel
+                    .xlsx/.xls o CSV). No importa el orden de las columnas ni que
+                    traiga encabezado: el número de control, el correo y el
+                    teléfono se reconocen solos, y el nombre puede venir en una
+                    columna o separado en apellido paterno, materno y nombre(s).
+                    Sólo el nombre es obligatorio; si el archivo no trae lo
+                    demás, el alumno queda dado de alta sin esos datos.
                   </p>
                   <input aria-label="Archivo de alumnos (Excel o CSV)"
                     ref={fileInputRef}

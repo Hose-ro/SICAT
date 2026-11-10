@@ -4,6 +4,7 @@ import {
 } from '../common/activacion.util';
 import {
   Injectable,
+  Optional,
   NotFoundException,
   ConflictException,
   BadRequestException,
@@ -33,6 +34,17 @@ import {
 import { CrearAlumnoGrupoDto } from './dto/crear-alumno-grupo.dto';
 import { ImportarAlumnosGrupoDto } from './dto/importar-alumnos-grupo.dto';
 import { CompletarAlumnoGrupoDto } from './dto/completar-alumno-grupo.dto';
+import { CorreoCodigosService } from '../common/correo-codigos.service';
+import type { EntregaCodigos } from './dto/generar-codigos-activacion.dto';
+
+/** Código que alguien entrega en persona; `motivo` dice por qué no se envió. */
+export interface CodigoParaEntregar {
+  id: number;
+  nombre: string;
+  numeroControl: string | null;
+  codigo: string | undefined;
+  motivo?: 'SIN_CORREO' | 'ENVIO_FALLIDO';
+}
 
 const SECCIONES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -126,6 +138,7 @@ export class GruposService {
     private prisma: PrismaService,
     private horarios: HorariosService,
     private usuarios: UsuariosService,
+    @Optional() private correo?: CorreoCodigosService,
   ) {}
 
   // ─── Crear grupo ────────────────────────────────────────────────────────────
@@ -299,27 +312,34 @@ export class GruposService {
       orderBy: [{ semestre: 'asc' }, { nombre: 'asc' }],
     });
 
-    // Cuántos alumnos de cada grupo no han activado su cuenta: así se ve qué
-    // grupos van atrasados sin abrirlos uno por uno.
-    const sinActivar = grupos.length
-      ? await this.prisma.usuario.groupBy({
-          by: ['grupoId'],
-          where: {
-            grupoId: { in: grupos.map((grupo) => grupo.id) },
-            rol: Rol.ALUMNO,
-            activo: true,
-            activadoAt: null,
-          },
-          _count: { _all: true },
-        })
-      : [];
-    const sinActivarPorGrupo = new Map(
-      sinActivar.map((fila) => [fila.grupoId, fila._count._all]),
+    const sinActivar = await this.contarSinActivar(
+      grupos.map((grupo) => grupo.id),
     );
     return grupos.map((grupo) => ({
       ...grupo,
-      alumnosSinActivar: sinActivarPorGrupo.get(grupo.id) ?? 0,
+      alumnosSinActivar: sinActivar.get(grupo.id) ?? 0,
     }));
+  }
+
+  /**
+   * Cuántos alumnos de cada grupo no han activado su cuenta: así se ve qué
+   * grupos van atrasados sin abrirlos uno por uno.
+   */
+  private async contarSinActivar(grupoIds: number[]) {
+    if (grupoIds.length === 0) return new Map<number, number>();
+    const filas = await this.prisma.usuario.groupBy({
+      by: ['grupoId'],
+      where: {
+        grupoId: { in: grupoIds },
+        rol: Rol.ALUMNO,
+        activo: true,
+        activadoAt: null,
+      },
+      _count: { _all: true },
+    });
+    return new Map(
+      filas.map((fila) => [fila.grupoId as number, fila._count._all]),
+    );
   }
 
   /**
@@ -445,7 +465,13 @@ export class GruposService {
       include: this.incluirParaDocente(docenteId),
       orderBy: [{ semestre: 'asc' }, { nombre: 'asc' }],
     });
-    return grupos.map((grupo) => this.formatearParaDocente(grupo));
+    const sinActivar = await this.contarSinActivar(
+      grupos.map((grupo) => grupo.id),
+    );
+    return grupos.map((grupo) => ({
+      ...this.formatearParaDocente(grupo),
+      alumnosSinActivar: sinActivar.get(grupo.id) ?? 0,
+    }));
   }
 
   async obtenerGrupoDocente(id: number, docenteId: number) {
@@ -462,6 +488,7 @@ export class GruposService {
             email: true,
             telefono: true,
             sexo: true,
+            activadoAt: true,
           },
           orderBy: { nombre: 'asc' },
         },
@@ -769,38 +796,143 @@ export class GruposService {
    * que no han activado; con `todos` también reemplaza los de quienes ya
    * entraron (sirve para recuperar cuentas sin correo).
    */
-  async generarCodigosActivacion(grupoId: number, todos = false) {
+  async generarCodigosActivacion(
+    grupoId: number,
+    todos = false,
+    entrega: EntregaCodigos = 'PERSONA',
+  ) {
     const grupo = await this.prisma.grupo.findUnique({
       where: { id: grupoId },
       select: { id: true, nombre: true },
     });
     if (!grupo) throw new NotFoundException('Grupo no encontrado');
+    return this.emitirCodigos(grupo, todos, entrega);
+  }
+
+  /**
+   * El docente reparte los códigos de su grupo, en persona o por correo. Sólo
+   * a quienes no han activado: reemplazar el código de una cuenta en uso
+   * equivale a cambiarle la contraseña, y eso lo hace la administración.
+   */
+  async generarCodigosDeMiGrupo(
+    grupoId: number,
+    docenteId: number,
+    entrega: EntregaCodigos = 'PERSONA',
+  ) {
+    const grupo = await this.asegurarGrupoDelDocente(grupoId, docenteId);
+    return this.emitirCodigos(
+      { id: grupo.id, nombre: grupo.nombre },
+      false,
+      entrega,
+    );
+  }
+
+  /** Si se pueden mandar códigos por correo y a qué dominio. */
+  opcionesEntregaCodigos() {
+    return {
+      correo: this.correo?.disponible() ?? false,
+      dominio: this.correo?.dominio ?? null,
+    };
+  }
+
+  /**
+   * Genera los códigos y, si se pidió por correo, manda cada uno al alumno.
+   * El código enviado ya no se devuelve: sólo vuelven los que hay que
+   * entregar en persona (sin correo válido o con envío fallido).
+   */
+  private async emitirCodigos(
+    grupo: { id: number; nombre: string },
+    todos: boolean,
+    entrega: EntregaCodigos,
+  ): Promise<{
+    grupo: { id: number; nombre: string };
+    entrega: EntregaCodigos;
+    vigenciaDias: number;
+    enviados: number;
+    alumnos: CodigoParaEntregar[];
+  }> {
+    const porCorreo = entrega === 'CORREO';
+    if (porCorreo && !this.correo?.disponible()) {
+      throw new BadRequestException(
+        'El envío de códigos por correo no está configurado; entrégalos en persona',
+      );
+    }
     const alumnos = await this.prisma.usuario.findMany({
       where: {
-        grupoId,
+        grupoId: grupo.id,
         rol: Rol.ALUMNO,
         activo: true,
         ...(todos ? {} : { activadoAt: null }),
       },
-      select: { id: true, nombre: true, numeroControl: true },
+      select: {
+        id: true,
+        nombre: true,
+        numeroControl: true,
+        email: true,
+      },
       orderBy: { nombre: 'asc' },
     });
+    const ahora = new Date();
     const codigos = await this.prisma.$transaction((tx) =>
       crearCodigosActivacion(
         tx,
         alumnos.map((alumno) => alumno.id),
+        ahora,
       ),
     );
     const codigoPorAlumno = new Map(
       codigos.map((item) => [item.usuarioId, item.codigo]),
     );
+    const vigenciaDias = Math.round(VIGENCIA_CODIGO_MS / 86_400_000);
+
+    if (!porCorreo || !this.correo) {
+      return {
+        grupo,
+        entrega: 'PERSONA',
+        vigenciaDias,
+        enviados: 0,
+        alumnos: alumnos.map(({ id, nombre, numeroControl }) => ({
+          id,
+          nombre,
+          numeroControl,
+          codigo: codigoPorAlumno.get(id),
+        })),
+      };
+    }
+
+    const vence = new Date(ahora.getTime() + VIGENCIA_CODIGO_MS);
+    const enPersona: CodigoParaEntregar[] = [];
+    let enviados = 0;
+    // Uno por uno: un grupo son pocas decenas y así el SMTP no rechaza ráfagas.
+    for (const alumno of alumnos) {
+      const codigo = codigoPorAlumno.get(alumno.id);
+      const destino = this.correo.destinoValido(alumno.email);
+      const base = {
+        id: alumno.id,
+        nombre: alumno.nombre,
+        numeroControl: alumno.numeroControl,
+        codigo,
+      };
+      if (!destino || !codigo) {
+        enPersona.push({ ...base, motivo: 'SIN_CORREO' });
+        continue;
+      }
+      const ok = await this.correo.enviarCodigo({
+        email: destino,
+        nombre: alumno.nombre,
+        numeroControl: alumno.numeroControl,
+        codigo,
+        vence,
+      });
+      if (ok) enviados += 1;
+      else enPersona.push({ ...base, motivo: 'ENVIO_FALLIDO' });
+    }
     return {
       grupo,
-      vigenciaDias: Math.round(VIGENCIA_CODIGO_MS / 86_400_000),
-      alumnos: alumnos.map((alumno) => ({
-        ...alumno,
-        codigo: codigoPorAlumno.get(alumno.id),
-      })),
+      entrega: 'CORREO',
+      vigenciaDias,
+      enviados,
+      alumnos: enPersona,
     };
   }
 
