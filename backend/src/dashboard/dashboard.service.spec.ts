@@ -198,3 +198,83 @@ describe('DashboardService riesgo del docente', () => {
     });
   });
 });
+
+describe('DashboardService administración escolar', () => {
+  it('devuelve sólo pendientes de acceso, horarios por grupo y fechas del periodo', async () => {
+    const count = jest.fn().mockResolvedValueOnce(2).mockResolvedValueOnce(4);
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 3,
+        nombre: '8A',
+        carrera: { nombre: 'Sistemas' },
+        materias: [
+          { id: 12, nombre: 'Redes' },
+          { id: 13, nombre: 'Datos' },
+          {
+            id: 14,
+            nombre: 'Web',
+            docente: { activo: true },
+            _count: { horarios: 0 },
+          },
+        ],
+        horarios: [{ materiaId: 12 }],
+      },
+      {
+        id: 4,
+        nombre: '8B',
+        carrera: { nombre: 'Sistemas' },
+        materias: [
+          {
+            id: 12,
+            nombre: 'Redes',
+            docente: { activo: true },
+            _count: { horarios: 1 },
+          },
+        ],
+        horarios: [],
+      },
+      {
+        id: 5,
+        nombre: '8C',
+        carrera: { nombre: 'Sistemas' },
+        materias: [{ id: 12, nombre: 'Redes' }],
+        horarios: [{ materiaId: 12 }],
+      },
+    ]);
+    const prisma = {
+      usuario: { count },
+      grupo: { findMany },
+      periodoAcademico: {
+        findMany: jest.fn().mockResolvedValue([{ modalidad: 'ESCOLARIZADO' }]),
+      },
+    } as unknown as PrismaService;
+    const service = new DashboardService(
+      prisma,
+      {} as ClasesService,
+      {} as CalificacionesService,
+    );
+
+    const panel = await service.obtenerPanelAdmin();
+
+    expect(panel).toMatchObject({
+      registrosPorAprobar: 2,
+      cuentasPorActivar: 4,
+      calendariosPendientes: ['MIXTO'],
+      gruposPorConfigurar: [
+        { id: 3, sinHorario: false, materiasSinDocente: [{ id: 13 }] },
+        { id: 4, sinHorario: true, materiasSinDocente: [{ id: 12 }] },
+      ],
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { activo: true, periodo: panel.periodo },
+        select: expect.objectContaining({
+          horarios: {
+            where: { activo: true, docente: { activo: true } },
+            select: { materiaId: true },
+          },
+        }),
+      }),
+    );
+  });
+});

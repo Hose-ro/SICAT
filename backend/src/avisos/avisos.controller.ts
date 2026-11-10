@@ -30,7 +30,7 @@ export class AvisosController {
   constructor(private readonly avisos: AvisosService) {}
 
   @Get()
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   listar(
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
@@ -61,7 +61,7 @@ export class AvisosController {
   }
 
   @Get('whatsapp')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   whatsapp(
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
@@ -78,7 +78,7 @@ export class AvisosController {
   }
 
   @Put('whatsapp')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   guardarWhatsapp(
     @Req() req: AuthenticatedRequest,
     @Body() dto: GuardarWhatsappDto,
@@ -87,13 +87,13 @@ export class AvisosController {
   }
 
   @Post()
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   crear(@Req() req: AuthenticatedRequest, @Body() dto: CrearAvisoDto) {
     return this.avisos.crear(req.user, dto);
   }
 
   @Patch(':id')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   editar(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseIntPipe) id: number,
@@ -103,7 +103,7 @@ export class AvisosController {
   }
 
   @Delete(':id')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   eliminar(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseIntPipe) id: number,

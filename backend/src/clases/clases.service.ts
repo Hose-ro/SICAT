@@ -168,16 +168,6 @@ export class ClasesService {
       });
     }
 
-    if (!dentroDeHorario) {
-      await this.notificaciones.crearParaAdmins({
-        tipo: TipoNotificacion.ALERTA_ADMIN,
-        titulo: 'Clase iniciada fuera de horario',
-        mensaje: `Se inició ${horario.materia.nombre} fuera del horario programado.`,
-        referenciaId: horario.materiaId,
-        referenciaTipo: 'Asistencias',
-      });
-    }
-
     return {
       ...sesion,
       advertencia: dentroDeHorario
@@ -914,14 +904,6 @@ export class ClasesService {
       unidad,
     );
 
-    await this.notificaciones.crearParaAdmins({
-      tipo: TipoNotificacion.ALERTA_ADMIN,
-      titulo: 'Asistencia atrasada',
-      mensaje: `Se registró una clase atrasada de ${horario.materia.nombre} del ${formatearFechaClave(fecha)}.`,
-      referenciaId: sesion.id,
-      referenciaTipo: 'Asistencias',
-    });
-
     return sesion;
   }
 
@@ -1015,16 +997,6 @@ export class ClasesService {
               : 'No se pudo procesar esta clase',
         });
       }
-    }
-
-    // Un solo aviso por lote, no uno por clase.
-    if (procesadas.length) {
-      await this.notificaciones.crearParaAdmins({
-        tipo: TipoNotificacion.ALERTA_ADMIN,
-        titulo: 'Asistencias atrasadas capturadas en lote',
-        mensaje: `Se marcó ${estado.toLowerCase()} a ${alumnosMarcados} alumnos en ${procesadas.length} clases atrasadas.`,
-        referenciaTipo: 'Asistencias',
-      });
     }
 
     return {

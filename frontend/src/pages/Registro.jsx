@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   BookOpen,
-  CheckCircle2,
   ChevronDown,
   Eye,
   EyeOff,
@@ -40,67 +39,12 @@ export default function Registro() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [horarioDisponible, setHorarioDisponible] = useState({
-    loading: false,
-    checked: false,
-    disponible: false,
-    grupo: null,
-  });
-  const [usarHorarioExistente, setUsarHorarioExistente] = useState(true);
   const dark = useThemeStore((s) => s.isDark);
   const toggleDark = useThemeStore((s) => s.toggle);
 
   useEffect(() => {
     api.get("/carreras").then((r) => setCarreras(r.data));
   }, []);
-
-  useEffect(() => {
-    if (!form.carreraId || !form.semestre) {
-      setHorarioDisponible({
-        loading: false,
-        checked: false,
-        disponible: false,
-        grupo: null,
-      });
-      return;
-    }
-    let cancelled = false;
-    setHorarioDisponible((current) => ({
-      ...current,
-      loading: true,
-      checked: false,
-    }));
-    api
-      .get("/horario-importaciones/public/disponible", {
-        params: {
-          carreraId: form.carreraId,
-          semestre: form.semestre,
-        },
-      })
-      .then((response) => {
-        if (cancelled) return;
-        setHorarioDisponible({
-          loading: false,
-          checked: true,
-          disponible: response.data.disponible,
-          grupo: response.data.grupo ?? null,
-        });
-        setUsarHorarioExistente(response.data.disponible);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setHorarioDisponible({
-          loading: false,
-          checked: true,
-          disponible: false,
-          grupo: null,
-        });
-        setUsarHorarioExistente(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [form.carreraId, form.semestre]);
 
   const updateField = (field) => (e) => {
     setForm((current) => ({ ...current, [field]: e.target.value }));
@@ -118,28 +62,22 @@ export default function Registro() {
       setError("La contraseña debe tener al menos 8 caracteres");
       return;
     }
-    const reutilizaraHorario =
-      horarioDisponible.disponible && usarHorarioExistente;
-
     setLoading(true);
     try {
-      const data = new FormData();
-      data.append("nombre", form.nombre);
-      data.append("numeroControl", form.numeroControl);
-      data.append("carreraId", form.carreraId);
-      data.append("semestre", form.semestre);
-      data.append("password", form.password);
-      if (EMAIL_AUTH_ENABLED && form.email) data.append("email", form.email);
-      if (form.telefono) data.append("telefono", form.telefono);
-      data.append("usarHorarioExistente", String(reutilizaraHorario));
-
-      const response = await api.post("/auth/register", data);
+      const { data } = await api.post("/auth/register", {
+        nombre: form.nombre,
+        numeroControl: form.numeroControl,
+        carreraId: Number(form.carreraId),
+        semestre: Number(form.semestre),
+        password: form.password,
+        ...(EMAIL_AUTH_ENABLED && form.email ? { email: form.email } : {}),
+        ...(form.telefono ? { telefono: form.telefono } : {}),
+      });
       navigate("/login", {
         state: {
           registered: true,
           pendingApproval: true,
-          emailSent: response.data.emailSent,
-          horarioRegistro: response.data.horario,
+          emailSent: data.emailSent,
         },
       });
     } catch (err) {
@@ -432,73 +370,6 @@ export default function Registro() {
                       </div>
                     </div>
                   </div>
-
-                  <fieldset className="space-y-4 border-t border-border pt-6">
-                    <legend className="px-2 text-base font-semibold text-foreground">
-                      Horario académico
-                    </legend>
-
-                    {horarioDisponible.loading && (
-                      <div
-                        className="h-20 animate-pulse rounded-2xl bg-muted"
-                        aria-label="Buscando horario del grupo"
-                      />
-                    )}
-
-                    {!horarioDisponible.loading &&
-                      horarioDisponible.disponible &&
-                      usarHorarioExistente && (
-                        <div className="flex flex-col gap-4 rounded-2xl border border-success/40 bg-success/18 p-4 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="flex items-start gap-3">
-                            <CheckCircle2
-                              className="mt-0.5 h-5 w-5 shrink-0 text-success-foreground"
-                              aria-hidden="true"
-                            />
-                            <div>
-                              <p className="font-medium text-foreground">
-                                Horario encontrado para{" "}
-                                {horarioDisponible.grupo?.nombre}
-                              </p>
-                              <p className="mt-1 text-sm text-muted-foreground">
-                                {horarioDisponible.grupo?.materias?.length ?? 0}{" "}
-                                materias, periodo{" "}
-                                {horarioDisponible.grupo?.periodo}. Se asignará
-                                al confirmar tu registro.
-                              </p>
-                            </div>
-                          </div>
-                          <Button variant="outline"
-                            type="button"
-                            onClick={() => setUsarHorarioExistente(false)}
-                            className="shrink-0 border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                          >
-                            No es mi horario
-                          </Button>
-                        </div>
-                      )}
-
-                    {!horarioDisponible.loading &&
-                      (!horarioDisponible.disponible ||
-                        !usarHorarioExistente) && (
-                        <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
-                          <p className="text-sm text-muted-foreground">
-                            {horarioDisponible.disponible
-                              ? "Tu cuenta se creará sin horario. Un administrador te asignará el grupo que te corresponde."
-                              : "Todavía no hay un horario publicado para tu carrera y semestre. Un administrador te asignará tu grupo después de aprobar tu registro."}
-                          </p>
-                          {horarioDisponible.disponible &&
-                            !usarHorarioExistente && (
-                              <Button variant="ghost"
-                                type="button"
-                                onClick={() => setUsarHorarioExistente(true)}
-                                className="text-sm font-medium text-primary-ink hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                              >
-                                Usar el horario encontrado
-                              </Button>
-                            )}
-                        </div>
-                      )}
-                  </fieldset>
 
                   <div className="rounded-2xl border border-primary/20 bg-primary/10 p-4">
                     <div className="flex items-start gap-3">

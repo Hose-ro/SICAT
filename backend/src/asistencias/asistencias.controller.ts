@@ -21,10 +21,8 @@ import {
   comprobanteUploadOptions,
   JustificantesService,
 } from './justificantes.service';
-import { TipoNotificacion } from '@prisma/client';
 import { AsistenciasService } from './asistencias.service';
 import { ReportesService } from '../reportes/reportes.service';
-import { NotificacionesService } from '../notificaciones/notificaciones.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
@@ -37,18 +35,17 @@ export class AsistenciasController {
   constructor(
     private readonly asistenciasService: AsistenciasService,
     private readonly reportesService: ReportesService,
-    private readonly notificacionesService: NotificacionesService,
     private readonly justificantesService: JustificantesService,
   ) {}
 
   @Post('pasar-lista')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   pasarLista(@Req() req, @Body() dto: PasarListaDto) {
     return this.asistenciasService.pasarLista(req.user, dto);
   }
 
   @Patch('sesion/:claseSesionId/participacion')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   participacion(
     @Param('claseSesionId', ParseIntPipe) id: number,
     @Req() req: AuthenticatedRequest,
@@ -58,13 +55,13 @@ export class AsistenciasController {
   }
 
   @Get('sesion/:claseSesionId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   listaSesion(@Param('claseSesionId', ParseIntPipe) id: number, @Req() req) {
     return this.asistenciasService.obtenerListaSesion(id, req.user);
   }
 
   @Get('materia/:materiaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   resumenMateria(
     @Req() req,
     @Param('materiaId', ParseIntPipe) materiaId: number,
@@ -78,7 +75,7 @@ export class AsistenciasController {
   }
 
   @Get('alumno/:alumnoId/materia/:materiaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   asistenciasAlumno(
     @Req() req,
     @Param('alumnoId', ParseIntPipe) alumnoId: number,
@@ -129,7 +126,7 @@ export class AsistenciasController {
   }
 
   @Get('reporte/:materiaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   datosReporte(
     @Req() req,
     @Param('materiaId', ParseIntPipe) materiaId: number,
@@ -153,7 +150,7 @@ export class AsistenciasController {
   }
 
   @Get('historial')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   historial(
     @Req() req,
     @Query('materiaId') materiaId?: string,
@@ -176,7 +173,7 @@ export class AsistenciasController {
   }
 
   @Get('filtros-disponibles')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   filtrosDisponibles(
     @Req() req,
     @Query('materiaId') materiaId?: string,
@@ -195,7 +192,7 @@ export class AsistenciasController {
   }
 
   @Patch(':id')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   actualizar(
     @Param('id', ParseIntPipe) id: number,
     @Req() req,
@@ -205,7 +202,7 @@ export class AsistenciasController {
   }
 
   @Get('exportar/:materiaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   async exportar(
     @Req() req,
     @Param('materiaId', ParseIntPipe) materiaId: number,
@@ -235,13 +232,6 @@ export class AsistenciasController {
     );
     if (formato === 'pdf') {
       const buffer = await this.reportesService.generarPdfAsistencias(datos);
-      await this.notificacionesService.crearParaAdmins({
-        tipo: TipoNotificacion.REPORTE_DISPONIBLE,
-        titulo: 'Reporte disponible',
-        mensaje: 'Se generó un reporte de asistencias en PDF.',
-        referenciaId: materiaId,
-        referenciaTipo: 'ReporteAsistencias',
-      });
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
@@ -250,13 +240,6 @@ export class AsistenciasController {
       return res.send(buffer);
     }
     const buffer = await this.reportesService.generarExcelAsistencias(datos);
-    await this.notificacionesService.crearParaAdmins({
-      tipo: TipoNotificacion.REPORTE_DISPONIBLE,
-      titulo: 'Reporte disponible',
-      mensaje: 'Se generó un reporte de asistencias en Excel.',
-      referenciaId: materiaId,
-      referenciaTipo: 'ReporteAsistencias',
-    });
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

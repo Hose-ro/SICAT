@@ -32,7 +32,7 @@ function id(valor: string | undefined, campo: string) {
 
 @ApiTags('Temario')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('DOCENTE', 'ADMIN')
+@Roles('DOCENTE')
 @Controller('temario')
 export class TemarioController {
   constructor(private readonly temario: TemarioService) {}

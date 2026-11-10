@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { useId, useCallback, useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Eye, GraduationCap, KeyRound, Pencil, Power, Ticket, Trash2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
@@ -50,6 +51,9 @@ const getAccountStatus = (user) => {
     return puedeAprobar(user)
       ? { label: 'Pendiente de aprobación', className: "bg-accent text-primary-ink" }
       : { label: 'Pendiente de correo', className: "bg-warning/18 text-warning-foreground" }
+  }
+  if (user.rol === 'ALUMNO' && user.activadoAt === null) {
+    return { label: 'Pendiente de activación', className: "bg-warning/18 text-warning-foreground" }
   }
   return { label: 'Activo', className: "bg-success/18 text-success-foreground" }
 }
@@ -283,6 +287,9 @@ function UsuarioFormFields({ form, setForm, carreras, academias, mode }) {
 
 export default function Usuarios() {
   const fieldId = useId()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const pendiente = searchParams.get('pendiente')
+  const filtrarPendientes = pendiente === 'aprobacion' || pendiente === 'activacion'
   const [usuarios, setUsuarios] = useState([])
   const [filtroRol, setFiltroRol] = useState('')
   const [filtroNombre, setFiltroNombre] = useState('')
@@ -321,7 +328,11 @@ export default function Usuarios() {
   const [seleccionados, setSeleccionados] = useState([])
   const [loteState, setLoteState] = useState({ open: false, loading: false, error: '' })
 
+  const rolConsultado = filtrarPendientes ? 'ALUMNO' : filtroRol
   const usuariosFiltrados = usuarios.filter((u) => {
+    if (filtrarPendientes && (u.rol !== 'ALUMNO' || !u.activo)) return false
+    if (pendiente === 'aprobacion' && u.registroAprobado) return false
+    if (pendiente === 'activacion' && (!u.registroAprobado || u.activadoAt !== null)) return false
     const matchNombre = u.nombre.toLowerCase().includes(filtroNombre.toLowerCase())
     const matchCarrera = filtroCarrera === ''
       || u.carrera?.id === parseInt(filtroCarrera)
@@ -330,9 +341,9 @@ export default function Usuarios() {
   })
 
   const fetchUsuarios = useCallback(() => {
-    const q = filtroRol ? `?rol=${filtroRol}` : ''
+    const q = rolConsultado ? `?rol=${rolConsultado}` : ''
     api.get(`/usuarios${q}`).then((r) => setUsuarios(r.data))
-  }, [filtroRol])
+  }, [rolConsultado])
 
   useEffect(() => {
     fetchUsuarios()
@@ -579,12 +590,19 @@ export default function Usuarios() {
         </div>
       )}
 
+      {filtrarPendientes && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium">{pendiente === 'aprobacion' ? 'Registros por aprobar' : 'Cuentas por activar'}</p>
+          <Button variant="ghost" onClick={() => setSearchParams({})}>Ver todos los usuarios</Button>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2 mb-3">
         {['', 'ADMIN', 'JEFE_CARRERA', 'DOCENTE', 'ALUMNO'].map((r) => (
           <Button variant="ghost"
             key={r}
-            onClick={() => setFiltroRol(r)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${filtroRol === r ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border hover:border-border"}`}
+            onClick={() => { setFiltroRol(r); if (filtrarPendientes) setSearchParams({}) }}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${rolConsultado === r ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border hover:border-border"}`}
           >
             {r === 'JEFE_CARRERA' ? 'Jefes de carrera' : (r || 'Todos')}
           </Button>

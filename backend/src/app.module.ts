@@ -28,7 +28,6 @@ import { ReticulaModule } from './reticula/reticula.module';
 import { ReportesModule } from './reportes/reportes.module';
 import { JefesCarreraModule } from './jefes-carrera/jefes-carrera.module';
 import { CalificacionesModule } from './calificaciones/calificaciones.module';
-import { HorarioImportacionesModule } from './horario-importaciones/horario-importaciones.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { PeriodosModule } from './periodos/periodos.module';
 import { TemarioModule } from './temario/temario.module';
@@ -115,7 +114,6 @@ import { TemarioModule } from './temario/temario.module';
     ReportesModule,
     JefesCarreraModule,
     CalificacionesModule,
-    HorarioImportacionesModule,
     DashboardModule,
     PeriodosModule,
     TemarioModule,

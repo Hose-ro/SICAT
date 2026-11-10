@@ -4,7 +4,6 @@ import * as bcrypt from 'bcrypt';
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma.service';
 import { UsuariosService } from '../usuarios/usuarios.service';
-import { HorarioImportacionesService } from '../horario-importaciones/horario-importaciones.service';
 import { AuthMailService } from './auth-mail.service';
 import { AuthService } from './auth.service';
 import { hashCodigoActivacion } from '../common/activacion.util';
@@ -55,20 +54,7 @@ describe('AuthService', () => {
     isEmailEnabled,
     sendVerification,
   } as unknown as AuthMailService;
-  const registrarDesdeRegistro = jest
-    .fn()
-    .mockResolvedValue({ estado: 'NO_SOLICITADO' });
-  const horarioImportaciones = {
-    registrarDesdeRegistro,
-  } as unknown as HorarioImportacionesService;
-
-  const service = new AuthService(
-    prisma,
-    jwt,
-    usuarios,
-    mail,
-    horarioImportaciones,
-  );
+  const service = new AuthService(prisma, jwt, usuarios, mail);
 
   beforeEach(() => {
     jest.clearAllMocks();

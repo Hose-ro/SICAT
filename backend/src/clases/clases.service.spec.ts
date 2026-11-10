@@ -526,8 +526,7 @@ describe('ClasesService marcado masivo de clases atrasadas', () => {
         editadaPorId: 9,
       },
     ]);
-    // Un solo aviso por lote, no uno por clase.
-    expect(crearParaAdmins).toHaveBeenCalledTimes(1);
+    expect(crearParaAdmins).not.toHaveBeenCalled();
   });
 
   it('reutiliza la sesión que ya existe en vez de duplicarla', async () => {

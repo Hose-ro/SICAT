@@ -27,7 +27,8 @@ export default function MateriaDetalle() {
   const { user } = useAuthStore()
   // El backend ya limita al docente a las materias que imparte: si abrió la
   // página, la materia es suya.
-  const puedeGestionar = user?.rol === 'ADMIN' || user?.rol === 'DOCENTE'
+  const esDocente = user?.rol === 'DOCENTE'
+  const esAdmin = user?.rol === 'ADMIN'
   const [materia, setMateria] = useState(null)
   const [historial, setHistorial] = useState([])
   const [tareas, setTareas] = useState([])
@@ -45,13 +46,13 @@ export default function MateriaDetalle() {
       try {
         const [materiaRes, tareasRes] = await Promise.all([
           api.get(`/materias/${id}`),
-          api.get(`/tareas/materia/${id}`),
+          esDocente ? api.get(`/tareas/materia/${id}`) : null,
         ])
 
         if (!active) return
 
         setMateria(materiaRes.data)
-        setTareas(tareasRes.data ?? [])
+        setTareas(tareasRes?.data ?? [])
       } catch (err) {
         if (!active) return
         setError(err.response?.data?.message ?? 'No se pudo cargar la materia')
@@ -64,7 +65,7 @@ export default function MateriaDetalle() {
     return () => {
       active = false
     }
-  }, [id])
+  }, [id, esDocente])
 
   const grupos = useMemo(
     () => [...(materia?.grupos ?? [])].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
@@ -77,7 +78,7 @@ export default function MateriaDetalle() {
   // Las sesiones se piden aparte para que cambiar de grupo no recargue la página.
   const materiaCargada = Boolean(materia)
   useEffect(() => {
-    if (!materiaCargada) return undefined
+    if (!esDocente || !materiaCargada) return undefined
     let active = true
     api
       .get('/asistencias/historial', {
@@ -96,7 +97,7 @@ export default function MateriaDetalle() {
     return () => {
       active = false
     }
-  }, [id, grupoId, materiaCargada])
+  }, [id, grupoId, materiaCargada, esDocente])
 
   /** Tras cambiar unidades o el padrón basta con releer la materia. */
   const recargarMateria = useCallback(async () => {
@@ -135,11 +136,10 @@ export default function MateriaDetalle() {
     return <div className="py-16 text-center text-sm text-destructive-foreground">{error || 'Materia no encontrada'}</div>
   }
 
-  const esDocente = user?.rol === 'DOCENTE'
   // Los enlaces llevan la materia y el grupo: la otra pantalla abre ya filtrada.
   const contexto = `materia=${materia.id}${grupo ? `&grupo=${grupo.id}` : ''}`
   const alumnosActivos = materiaDelGrupo?.inscripciones?.length ?? 0
-  const resumen = [
+  const resumen = esAdmin ? plural(alumnosActivos, 'alumno', 'alumnos') : [
     plural(alumnosActivos, 'alumno', 'alumnos'),
     plural(materiaDelGrupo?.unidades?.length ?? 0, 'unidad', 'unidades'),
     plural(historial.length, 'clase registrada', 'clases registradas'),
@@ -160,10 +160,16 @@ export default function MateriaDetalle() {
           <p className="mt-0.5 text-sm text-muted-foreground">{resumen}</p>
         </div>
         <nav aria-label="Ir con esta materia" className="flex flex-wrap gap-2">
-          <Link to={`/asistencias?${contexto}`} className={enlace}>Asistencias</Link>
-          <Link to={`/tareas?${contexto}`} className={enlace}>Tareas</Link>
-          <Link to={`/calificaciones?${contexto}`} className={enlace}>Calificaciones</Link>
-          <Link to={`/calificaciones/cierre?${contexto}`} className={enlace}>Cierre de curso</Link>
+          {esAdmin ? (
+            <Link to={grupo ? `/admin/horarios?grupo=${grupo.id}` : '/admin/horarios'} className={enlace}>Gestionar horarios</Link>
+          ) : (
+            <>
+              <Link to={`/asistencias?${contexto}`} className={enlace}>Asistencias</Link>
+              <Link to={`/tareas?${contexto}`} className={enlace}>Tareas</Link>
+              <Link to={`/calificaciones?${contexto}`} className={enlace}>Calificaciones</Link>
+              <Link to={`/calificaciones/cierre?${contexto}`} className={enlace}>Cierre de curso</Link>
+            </>
+          )}
         </nav>
       </header>
 
@@ -190,96 +196,107 @@ export default function MateriaDetalle() {
         </nav>
       )}
 
-      {puedeGestionar && <AvisosMateriaCard key={grupo?.id ?? 'todos'} materia={materiaDelGrupo} />}
-
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <UnidadesCard
-          materia={materiaDelGrupo}
-          puedeEditar={puedeGestionar}
-          onActualizado={recargarMateria}
-        />
+      {esAdmin ? (
         <AlumnosMateriaCard
           key={grupo?.id ?? 'todos'}
           materia={materiaDelGrupo}
-          puedeEditar={puedeGestionar}
+          puedeEditar
           onActualizado={recargarMateria}
         />
-      </section>
+      ) : (
+        <>
+          <AvisosMateriaCard key={grupo?.id ?? 'todos'} materia={materiaDelGrupo} />
 
-      <TemarioCard key={`temario-${grupo?.id ?? 'todos'}`} materia={materia} grupo={grupo} puedeEditar={puedeGestionar} />
+          <section className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <UnidadesCard
+              materia={materiaDelGrupo}
+              puedeEditar
+              onActualizado={recargarMateria}
+            />
+            <AlumnosMateriaCard
+              key={grupo?.id ?? 'todos'}
+              materia={materiaDelGrupo}
+              puedeEditar
+              onActualizado={recargarMateria}
+            />
+          </section>
 
-      <section className="grid gap-6 xl:grid-cols-2">
-        <article className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className="text-lg font-semibold text-foreground">Clases recientes</h2>
-            {estadisticas && historial.length > 0 && (
-              <p className="text-xs tabular-nums text-muted-foreground">
-                {estadisticas.asistencias ?? 0} asistencias · {estadisticas.retardos ?? 0} retardos · {estadisticas.faltas ?? 0} faltas · {estadisticas.justificados ?? 0} justificados
-              </p>
-            )}
-          </div>
-          {historial.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">Todavía no hay clases registradas.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border">
-              {historial.slice(0, 8).map((sesion) => (
-                <li key={sesion.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">{formatDate(sesion.fecha)} · {sesion.unidad?.nombre ?? 'Sin unidad'}</p>
-                    <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                      {grupo ? '' : `${sesion.grupo?.nombre ?? 'Sin grupo'} · `}
-                      {sesion.resumen?.asistencias ?? 0} A · {sesion.resumen?.retardos ?? 0} R · {sesion.resumen?.faltas ?? 0} F
-                    </p>
-                  </div>
-                  {esDocente && (
-                    <Link to={`/docente/pasar-lista/${sesion.id}`} className="text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
-                      Editar lista de asistencia
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {historial.length > 8 && (
-            <Link to={`/asistencias?${contexto}`} className="mt-2 inline-block text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
-              Ver las {historial.length} en Asistencias
-            </Link>
-          )}
-        </article>
+          <TemarioCard key={`temario-${grupo?.id ?? 'todos'}`} materia={materia} grupo={grupo} puedeEditar />
 
-        <article className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="text-lg font-semibold text-foreground">Tareas recientes</h2>
-            {esDocente && (
-              <Link to={`/docente/tareas/crear?materiaId=${materia.id}${grupo ? `&grupoId=${grupo.id}` : ''}`}
-                className="text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
-                Nueva tarea
-              </Link>
-            )}
-          </div>
-          {tareasDelGrupo.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">Todavía no hay tareas para {grupo ? 'este grupo' : 'esta materia'}.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border">
-              {tareasDelGrupo.slice(0, 8).map((item) => (
-                <li key={item.id}>
-                  <Link to={`/docente/tareas/${item.id}`} className="-mx-2 flex flex-col rounded-[10px] px-2 py-3 transition-colors hover:bg-muted/60">
-                    <span className="text-sm font-medium text-foreground">{item.titulo}</span>
-                    <span className="mt-0.5 text-xs text-muted-foreground">
-                      {item.unidadRef?.nombre ?? 'Sin unidad'} · {item.tieneFechaLimite ? `Límite ${formatDate(item.fechaLimite)}` : 'Sin límite'}
-                    </span>
+          <section className="grid gap-6 xl:grid-cols-2">
+            <article className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h2 className="text-lg font-semibold text-foreground">Clases recientes</h2>
+                {estadisticas && historial.length > 0 && (
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    {estadisticas.asistencias ?? 0} asistencias · {estadisticas.retardos ?? 0} retardos · {estadisticas.faltas ?? 0} faltas · {estadisticas.justificados ?? 0} justificados
+                  </p>
+                )}
+              </div>
+              {historial.length === 0 ? (
+                <p className="mt-4 text-sm text-muted-foreground">Todavía no hay clases registradas.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-border">
+                  {historial.slice(0, 8).map((sesion) => (
+                    <li key={sesion.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-foreground">{formatDate(sesion.fecha)} · {sesion.unidad?.nombre ?? 'Sin unidad'}</p>
+                        <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                          {grupo ? '' : `${sesion.grupo?.nombre ?? 'Sin grupo'} · `}
+                          {sesion.resumen?.asistencias ?? 0} A · {sesion.resumen?.retardos ?? 0} R · {sesion.resumen?.faltas ?? 0} F
+                        </p>
+                      </div>
+                      {esDocente && (
+                        <Link to={`/docente/pasar-lista/${sesion.id}`} className="text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
+                          Editar lista de asistencia
+                        </Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {historial.length > 8 && (
+                <Link to={`/asistencias?${contexto}`} className="mt-2 inline-block text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
+                  Ver las {historial.length} en Asistencias
+                </Link>
+              )}
+            </article>
+
+            <article className="min-w-0 rounded-[var(--radius-card)] border border-border bg-card p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <h2 className="text-lg font-semibold text-foreground">Tareas recientes</h2>
+                {esDocente && (
+                  <Link to={`/docente/tareas/crear?materiaId=${materia.id}${grupo ? `&grupoId=${grupo.id}` : ''}`}
+                    className="text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
+                    Nueva tarea
                   </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {tareasDelGrupo.length > 8 && (
-            <Link to={`/tareas?${contexto}`} className="mt-2 inline-block text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
-              Ver las {tareasDelGrupo.length} en Tareas
-            </Link>
-          )}
-        </article>
-      </section>
+                )}
+              </div>
+              {tareasDelGrupo.length === 0 ? (
+                <p className="mt-4 text-sm text-muted-foreground">Todavía no hay tareas para {grupo ? 'este grupo' : 'esta materia'}.</p>
+              ) : (
+                <ul className="mt-3 divide-y divide-border">
+                  {tareasDelGrupo.slice(0, 8).map((item) => (
+                    <li key={item.id}>
+                      <Link to={`/docente/tareas/${item.id}`} className="-mx-2 flex flex-col rounded-[10px] px-2 py-3 transition-colors hover:bg-muted/60">
+                        <span className="text-sm font-medium text-foreground">{item.titulo}</span>
+                        <span className="mt-0.5 text-xs text-muted-foreground">
+                          {item.unidadRef?.nombre ?? 'Sin unidad'} · {item.tieneFechaLimite ? `Límite ${formatDate(item.fechaLimite)}` : 'Sin límite'}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {tareasDelGrupo.length > 8 && (
+                    <Link to={`/tareas?${contexto}`} className="mt-2 inline-block text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
+                  Ver las {tareasDelGrupo.length} en Tareas
+                </Link>
+              )}
+            </article>
+          </section>
+        </>
+      )}
     </div>
   )
 }

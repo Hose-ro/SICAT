@@ -1,11 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
   EstadoAsistencia,
-  EstadoImportacionHorario,
   EstadoRevision,
-  EstadoTarea,
   EstadoUnidad,
-  Prisma,
   Rol,
 } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
@@ -19,6 +16,7 @@ import {
 } from '../common/desempeno.util';
 import { materiasActivasDelDocenteWhere } from '../common/materia-ownership';
 import { gruposDelDocenteWhere } from '../common/grupo-ownership';
+import { MODALIDADES } from '../common/modalidad.util';
 import { horarioVigente, usuarioActivo } from '../common/usuarios-activos';
 import {
   getAcademicPeriodStart,
@@ -533,118 +531,85 @@ export class DashboardService {
     return { desde, criterio, clasesSinDatos, alumnos };
   }
 
-  /**
-   * Panel del admin. Mismo criterio que el del docente: una sola respuesta con
-   * lo accionable arriba. Lo que el admin resuelve son colas (registros por
-   * aprobar, horarios por revisar) y huecos de configuración (materias sin
-   * docente o sin horario), no promedios.
-   */
   async obtenerPanelAdmin() {
     const periodo = getCurrentAcademicPeriod();
-    // Un docente desactivado cuenta como eliminado: su materia queda sin
-    // docente y sus horarios dejan de contar.
-    const materiaIncompleta: Prisma.MateriaWhereInput[] = [
-      { docenteId: null },
-      { docente: { activo: false } },
-      { horarios: { none: horarioVigente } },
-    ];
-    const inicioDeHoy = new Date();
-    inicioDeHoy.setHours(0, 0, 0, 0);
-    const inicioDeManana = new Date(inicioDeHoy);
-    inicioDeManana.setDate(inicioDeManana.getDate() + 1);
+    const [registrosPorAprobar, cuentasPorActivar, grupos, calendarios] =
+      await Promise.all([
+        this.prisma.usuario.count({
+          where: { rol: Rol.ALUMNO, activo: true, registroAprobado: false },
+        }),
+        this.prisma.usuario.count({
+          where: {
+            rol: Rol.ALUMNO,
+            activo: true,
+            registroAprobado: true,
+            activadoAt: null,
+          },
+        }),
+        this.prisma.grupo.findMany({
+          where: { activo: true, periodo },
+          select: {
+            id: true,
+            nombre: true,
+            carrera: { select: { nombre: true } },
+            materias: {
+              select: {
+                id: true,
+                nombre: true,
+                docente: { select: { activo: true } },
+                _count: { select: { horarios: { where: { activo: true } } } },
+              },
+            },
+            horarios: {
+              where: horarioVigente,
+              select: { materiaId: true },
+            },
+          },
+          orderBy: [{ nombre: 'asc' }, { id: 'asc' }],
+        }),
+        this.prisma.periodoAcademico.findMany({
+          where: { clave: periodo },
+          select: { modalidad: true },
+        }),
+      ]);
 
-    const [
-      registrosPorAprobar,
-      horariosPorRevisar,
-      inscripcionesPendientes,
-      carreras,
-      materias,
-      grupos,
-      docentes,
-      alumnos,
-      clasesHoy,
-      asistenciasHoy,
-      ultimaClase,
-      tareasPublicadas,
-      materiasIncompletas,
-    ] = await Promise.all([
-      // Mismo criterio que la lista de Usuarios: alumno activo cuyo registro
-      // todavía no aprueba nadie.
-      this.prisma.usuario.count({
-        where: { rol: Rol.ALUMNO, activo: true, registroAprobado: false },
-      }),
-      this.prisma.importacionHorario.count({
-        where: { estado: EstadoImportacionHorario.PENDIENTE_REVISION },
-      }),
-      this.prisma.inscripcion.count({ where: { estado: 'PENDIENTE' } }),
-      this.prisma.carrera.count(),
-      this.prisma.materia.count(),
-      this.prisma.grupo.count({ where: { activo: true, periodo } }),
-      this.prisma.usuario.count({ where: { rol: Rol.DOCENTE, activo: true } }),
-      this.prisma.usuario.count({
-        where: { rol: Rol.ALUMNO, activo: true, registroAprobado: true },
-      }),
-      this.prisma.claseSesion.count({
-        where: { fecha: { gte: inicioDeHoy, lt: inicioDeManana } },
-      }),
-      this.prisma.asistencia.count({
-        where: { createdAt: { gte: inicioDeHoy, lt: inicioDeManana } },
-      }),
-      // Para poder decir "hace 3 días" en vez de un "Hoy" escrito a mano.
-      this.prisma.claseSesion.findFirst({
-        orderBy: { fecha: 'desc' },
-        select: { fecha: true },
-      }),
-      this.prisma.tarea.count({
-        where: { activa: true, estado: EstadoTarea.PUBLICADA },
-      }),
-      // Una materia sin docente o sin horario activo no se puede impartir:
-      // es trabajo pendiente del admin, no una métrica.
-      this.prisma.materia.findMany({
-        where: {
-          OR: materiaIncompleta,
-        },
-        select: {
-          id: true,
-          nombre: true,
-          clave: true,
-          docente: { select: { activo: true } },
-          carrera: { select: { nombre: true } },
-          _count: { select: { horarios: { where: horarioVigente } } },
-        },
-        orderBy: { nombre: 'asc' },
-        take: 6,
-      }),
-    ]);
+    // La asignación directa cuenta cuando la materia todavía no tiene bloques.
+    const gruposPorConfigurar = grupos.flatMap((grupo) => {
+      const materiasProgramadas = new Set(
+        grupo.horarios.map((h) => h.materiaId),
+      );
+      const sinHorario = materiasProgramadas.size === 0;
+      const materiasSinDocente = grupo.materias
+        .filter(
+          (materia) =>
+            !materiasProgramadas.has(materia.id) &&
+            !(materia.docente?.activo && materia._count.horarios === 0),
+        )
+        .map(({ id, nombre }) => ({ id, nombre }))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
-    const totalMateriasIncompletas = await this.prisma.materia.count({
-      where: { OR: materiaIncompleta },
+      return sinHorario || materiasSinDocente.length
+        ? [
+            {
+              id: grupo.id,
+              nombre: grupo.nombre,
+              carrera: grupo.carrera.nombre,
+              sinHorario,
+              materiasSinDocente,
+            },
+          ]
+        : [];
     });
 
     return {
       periodo,
-      pendientes: {
-        registrosPorAprobar,
-        horariosPorRevisar,
-        inscripcionesPendientes,
-      },
-      catalogo: { carreras, materias, grupos, docentes, alumnos },
-      actividad: {
-        clasesHoy,
-        asistenciasHoy,
-        tareasPublicadas,
-        // null y no una fecha inventada: puede que nunca se haya pasado lista.
-        ultimoRegistro: ultimaClase?.fecha ?? null,
-      },
-      materiasIncompletas: materiasIncompletas.map((materia) => ({
-        id: materia.id,
-        nombre: materia.nombre,
-        clave: materia.clave,
-        carrera: materia.carrera?.nombre ?? null,
-        sinDocente: !materia.docente?.activo,
-        sinHorario: materia._count.horarios === 0,
-      })),
-      totalMateriasIncompletas,
+      registrosPorAprobar,
+      cuentasPorActivar,
+      calendariosPendientes: MODALIDADES.filter(
+        (modalidad) =>
+          !calendarios.some((calendario) => calendario.modalidad === modalidad),
+      ),
+      gruposPorConfigurar,
     };
   }
 }

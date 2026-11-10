@@ -16,7 +16,6 @@ import { UsuariosService } from '../usuarios/usuarios.service';
 import { LoginDto } from './dto/login.dto';
 import { PublicStudentRegisterDto } from './dto/public-student-register.dto';
 import { AuthMailService } from './auth-mail.service';
-import { HorarioImportacionesService } from '../horario-importaciones/horario-importaciones.service';
 import type {
   AuthenticatedUser,
   AuthRequestContext,
@@ -48,22 +47,19 @@ export class AuthService {
     private jwt: JwtService,
     private usuarios: UsuariosService,
     private mail: AuthMailService,
-    private horarioImportaciones: HorarioImportacionesService,
   ) {}
 
   async register(
     dto: PublicStudentRegisterDto,
     context: AuthRequestContext = {},
-    fotoHorario?: Express.Multer.File,
   ) {
     const emailEnabled = this.mail.isEmailEnabled();
     if (emailEnabled) {
       this.mail.assertAvailableForPublicRegistration();
     }
-    const { periodo, seccion, usarHorarioExistente, ...datosUsuario } = dto;
     const user = await this.usuarios.create(
       {
-        ...datosUsuario,
+        ...dto,
         rol: Rol.ALUMNO,
       },
       { publicRegistration: true },
@@ -97,36 +93,12 @@ export class AuthService {
       }
     }
 
-    let horario: Record<string, unknown> = { estado: 'NO_SOLICITADO' };
-    try {
-      horario = await this.horarioImportaciones.registrarDesdeRegistro(
-        {
-          id: user.id,
-          carreraId: user.carrera?.id ?? null,
-          semestre: user.semestre,
-        },
-        { periodo, seccion, usarHorarioExistente },
-        fotoHorario,
-      );
-    } catch (error: unknown) {
-      this.logger.error(
-        `No se pudo registrar el horario del alumno ${user.id}`,
-        error instanceof Error ? error.stack : undefined,
-      );
-      horario = {
-        estado: 'ERROR',
-        mensaje:
-          'Recibimos tu fotografía. El horario quedó pendiente de revisión.',
-      };
-    }
-
     return {
       message: emailEnabled
         ? 'Registro recibido. Verifica tu correo y espera la aprobación administrativa.'
         : 'Registro recibido. Espera la aprobación administrativa.',
       emailSent: delivery.sent,
       developmentVerificationUrl: delivery.developmentUrl,
-      horario,
     };
   }
 

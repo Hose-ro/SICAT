@@ -13,13 +13,11 @@ import {
   AUTH_JWT_ISSUER,
   AUTH_SESSION_TTL_SECONDS,
 } from './auth-session.constants';
-import { HorarioImportacionesModule } from '../horario-importaciones/horario-importaciones.module';
 
 @Module({
   imports: [
     PassportModule,
     UsuariosModule,
-    HorarioImportacionesModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: (config: ConfigService) => ({

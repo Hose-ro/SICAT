@@ -29,7 +29,6 @@ export default function Login() {
   const registered = location.state?.registered;
   const pendingApproval = location.state?.pendingApproval;
   const emailSent = location.state?.emailSent;
-  const horarioRegistro = location.state?.horarioRegistro;
   const redirectTo = location.state?.from || "/dashboard";
 
   const handleSubmit = async (e) => {
@@ -205,22 +204,6 @@ export default function Login() {
                               ? "Cuenta creada. Verifica tu correo y espera la aprobación administrativa."
                               : "¡Cuenta creada! Ya puedes iniciar sesión."}
                       </p>
-                      {horarioRegistro?.estado === "REUTILIZADO" && (
-                        <p>
-                          Tu cuenta quedó vinculada con el horario existente de
-                          tu grupo.
-                        </p>
-                      )}
-                      {[
-                        "PENDIENTE_PROCESAMIENTO",
-                        "PENDIENTE_REVISION",
-                        "ERROR",
-                      ].includes(horarioRegistro?.estado) && (
-                        <p>
-                          Recibimos la fotografía de tu horario. La revisaremos
-                          antes de publicarla.
-                        </p>
-                      )}
                       {EMAIL_AUTH_ENABLED && emailSent === false && (
                         <Link
                           to="/reenviar-verificacion"

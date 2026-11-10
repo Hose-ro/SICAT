@@ -23,28 +23,28 @@ export class UnidadesController {
   constructor(private unidades: UnidadesService) {}
 
   @Patch(':id/iniciar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @ApiOperation({ summary: 'Iniciar unidad' })
   iniciar(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.unidades.iniciar(id, req.user);
   }
 
   @Patch(':id/finalizar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @ApiOperation({ summary: 'Finalizar unidad' })
   finalizar(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.unidades.finalizar(id, req.user);
   }
 
   @Patch(':id/cancelar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @ApiOperation({ summary: 'Cancelar una unidad activa (vuelve a pendiente)' })
   cancelar(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.unidades.cancelar(id, req.user);
   }
 
   @Patch(':id/reabrir')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @ApiOperation({
     summary: 'Reabrir la última unidad finalizada (vuelve a activa)',
   })
@@ -53,7 +53,7 @@ export class UnidadesController {
   }
 
   @Patch(':id/fechas')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @ApiOperation({ summary: 'Editar fecha de inicio y/o fin de una unidad' })
   editarFechas(
     @Param('id', ParseIntPipe) id: number,
@@ -64,7 +64,7 @@ export class UnidadesController {
   }
 
   @Get('materia/:materiaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @ApiOperation({ summary: 'Unidades de una materia' })
   findByMateria(
     @Param('materiaId', ParseIntPipe) materiaId: number,

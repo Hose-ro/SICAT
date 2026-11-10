@@ -26,12 +26,10 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
-import { TipoNotificacion } from '@prisma/client';
 import { TareasService } from './tareas.service';
 import { TareasCopiaService } from './tareas-copia.service';
 import { DuplicarTareaDto, ImportarTareasDto } from './dto/copiar-tarea.dto';
 import { ReportesService } from '../reportes/reportes.service';
-import { NotificacionesService } from '../notificaciones/notificaciones.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
@@ -57,12 +55,11 @@ export class TareasController {
   constructor(
     private readonly tareasService: TareasService,
     private readonly reportesService: ReportesService,
-    private readonly notificacionesService: NotificacionesService,
     private readonly tareasCopia: TareasCopiaService,
   ) {}
 
   @Post()
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @UseInterceptors(
     FileFieldsInterceptor(
       [
@@ -87,7 +84,7 @@ export class TareasController {
   }
 
   @Get('importables')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   importables(
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
@@ -104,13 +101,13 @@ export class TareasController {
   }
 
   @Post('importar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   importar(@Req() req: AuthenticatedRequest, @Body() dto: ImportarTareasDto) {
     return this.tareasCopia.importar(req.user, dto);
   }
 
   @Post(':id/duplicar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   duplicar(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthenticatedRequest,
@@ -120,7 +117,7 @@ export class TareasController {
   }
 
   @Get('docente')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   listarDocente(
     @Req() req,
     @Query('materiaId') materiaId?: string,
@@ -162,7 +159,7 @@ export class TareasController {
   }
 
   @Get('materia/:materiaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   porMateria(@Param('materiaId', ParseIntPipe) materiaId: number, @Req() req) {
     return this.tareasService.obtenerPorMateria(
       materiaId,
@@ -172,7 +169,7 @@ export class TareasController {
   }
 
   @Get('reporte/:materiaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   resumenMateria(
     @Req() req,
     @Param('materiaId', ParseIntPipe) materiaId: number,
@@ -186,7 +183,7 @@ export class TareasController {
   }
 
   @Get('reportes')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   reporte(
     @Req() req,
     @Query('materiaId') materiaId?: string,
@@ -210,7 +207,7 @@ export class TareasController {
   }
 
   @Get('exportar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   async exportar(
     @Req() req,
     @Res() res,
@@ -240,11 +237,6 @@ export class TareasController {
     if (formato === 'pdf') {
       const buffer =
         await this.reportesService.generarPdfReporteTareas(reporte);
-      await this.registrarReporteDisponible(
-        `Reporte de tareas exportado en PDF`,
-        materiaId ? Number(materiaId) : undefined,
-        'ReporteTareas',
-      );
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', 'attachment; filename=tareas.pdf');
       return res.send(buffer);
@@ -252,11 +244,6 @@ export class TareasController {
 
     const buffer =
       await this.reportesService.generarExcelReporteTareas(reporte);
-    await this.registrarReporteDisponible(
-      `Reporte de tareas exportado en Excel`,
-      materiaId ? Number(materiaId) : undefined,
-      'ReporteTareas',
-    );
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -266,7 +253,7 @@ export class TareasController {
   }
 
   @Get('unidad/:unidadId/descargar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   async descargarCierreUnidad(
     @Req() req,
     @Param('unidadId', ParseIntPipe) unidadId: number,
@@ -297,11 +284,6 @@ export class TareasController {
     ];
 
     const buffer = await buildZipArchive(entries);
-    await this.registrarReporteDisponible(
-      `Cierre de unidad ${unidadId} disponible`,
-      unidadId,
-      'ReporteTareas',
-    );
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader(
       'Content-Disposition',
@@ -311,7 +293,7 @@ export class TareasController {
   }
 
   @Patch('entregas/masivo/revisar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   revisarMasivo(
     @Req() req,
     @Body() dto: BulkRevisarEntregasDto,
@@ -326,7 +308,7 @@ export class TareasController {
   }
 
   @Patch('entregas/:entregaId/revisar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   revisar(
     @Param('entregaId', ParseIntPipe) id: number,
     @Req() req,
@@ -336,7 +318,7 @@ export class TareasController {
   }
 
   @Patch('entregas/:entregaId/calificar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   calificar(
     @Param('entregaId', ParseIntPipe) id: number,
     @Req() req,
@@ -346,7 +328,7 @@ export class TareasController {
   }
 
   @Patch('entregas/:entregaId/incorrecta')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   marcarIncorrecta(
     @Param('entregaId', ParseIntPipe) id: number,
     @Req() req,
@@ -361,7 +343,7 @@ export class TareasController {
   }
 
   @Patch('entregas/:entregaId/devolver')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   devolver(
     @Param('entregaId', ParseIntPipe) id: number,
     @Req() req,
@@ -376,7 +358,7 @@ export class TareasController {
   }
 
   @Get(':id/exportar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   async exportarTarea(
     @Req() req,
     @Param('id', ParseIntPipe) id: number,
@@ -390,11 +372,6 @@ export class TareasController {
     if (formato === 'pdf') {
       const buffer =
         await this.reportesService.generarPdfReporteTareas(reporte);
-      await this.registrarReporteDisponible(
-        `Reporte de tarea ${id} exportado en PDF`,
-        id,
-        'ReporteTareas',
-      );
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader(
         'Content-Disposition',
@@ -405,11 +382,6 @@ export class TareasController {
 
     const buffer =
       await this.reportesService.generarExcelReporteTareas(reporte);
-    await this.registrarReporteDisponible(
-      `Reporte de tarea ${id} exportado en Excel`,
-      id,
-      'ReporteTareas',
-    );
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -422,7 +394,7 @@ export class TareasController {
   }
 
   @Post(':id/descargar-entregas')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   async descargarEntregas(
     @Req() req,
     @Param('id', ParseIntPipe) id: number,
@@ -481,7 +453,7 @@ export class TareasController {
   }
 
   @Get('entregas/:entregaId')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   obtenerEntregasLegado(
     @Param('entregaId', ParseIntPipe) tareaId: number,
     @Req() req,
@@ -490,37 +462,37 @@ export class TareasController {
   }
 
   @Get(':id/equipos')
-  @Roles('ALUMNO', 'DOCENTE', 'ADMIN')
+  @Roles('ALUMNO', 'DOCENTE')
   equipos(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
     return this.tareasService.obtenerEquipos(id, req.user);
   }
 
   @Post(':id/equipos')
-  @Roles('ALUMNO', 'DOCENTE', 'ADMIN')
+  @Roles('ALUMNO', 'DOCENTE')
   guardarEquipo(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest, @Body() dto: GuardarEquipoTareaDto) {
     return this.tareasService.guardarEquipo(id, req.user, dto);
   }
 
   @Patch(':id/publicar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   publicar(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.tareasService.publicar(id, req.user);
   }
 
   @Patch(':id/cerrar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   cerrar(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.tareasService.cerrar(id, req.user);
   }
 
   @Patch(':id/reabrir')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   reabrir(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.tareasService.reabrir(id, req.user);
   }
 
   @Patch(':id')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   @UseInterceptors(
     FileFieldsInterceptor(
       [
@@ -547,7 +519,7 @@ export class TareasController {
   }
 
   @Delete(':id')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   desactivar(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.tareasService.desactivar(id, req.user.id, req.user.rol);
   }
@@ -605,7 +577,7 @@ export class TareasController {
   }
 
   @Post(':tareaId/marcar-entrega-presencial')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   marcarPresencial(
     @Param('tareaId', ParseIntPipe) tareaId: number,
     @Req() req,
@@ -620,7 +592,7 @@ export class TareasController {
   }
 
   @Post(':id/recordatorio')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   recordar(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthenticatedRequest,
@@ -631,7 +603,7 @@ export class TareasController {
 
   /** Calificaciones de una actividad en clase, capturadas en lista. */
   @Put(':id/calificaciones')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   capturarCalificaciones(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: AuthenticatedRequest,
@@ -641,7 +613,7 @@ export class TareasController {
   }
 
   @Get(':id/entregas')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   entregas(
     @Param('id', ParseIntPipe) id: number,
     @Req() req,
@@ -666,21 +638,8 @@ export class TareasController {
   }
 
   @Get(':id')
+  @Roles('DOCENTE', 'ALUMNO')
   detalle(@Param('id', ParseIntPipe) id: number, @Req() req) {
     return this.tareasService.obtenerDetalle(id, req.user);
-  }
-
-  private async registrarReporteDisponible(
-    titulo: string,
-    referenciaId?: number,
-    referenciaTipo: string = 'ReporteTareas',
-  ) {
-    await this.notificacionesService.crearParaAdmins({
-      tipo: TipoNotificacion.REPORTE_DISPONIBLE,
-      titulo: 'Reporte disponible',
-      mensaje: titulo,
-      referenciaId,
-      referenciaTipo,
-    });
   }
 }

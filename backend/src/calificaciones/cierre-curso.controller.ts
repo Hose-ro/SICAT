@@ -34,7 +34,7 @@ function id(valor: string | undefined, campo: string) {
 }
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('DOCENTE', 'ADMIN')
+@Roles('DOCENTE')
 @Controller('calificaciones/cierre')
 export class CierreCursoController {
   constructor(private readonly cierre: CierreCursoService) {}

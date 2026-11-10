@@ -42,7 +42,7 @@ export class CalificacionesController {
   ) {}
 
   @Get('docente')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   docente(
     @Req() req,
     @Query('materiaId') materiaId?: string,
@@ -63,7 +63,7 @@ export class CalificacionesController {
   }
 
   @Get('ponderacion')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   ponderacion(
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
@@ -80,7 +80,7 @@ export class CalificacionesController {
   }
 
   @Patch('ponderacion')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   guardarPonderacion(
     @Req() req: AuthenticatedRequest,
     @Body() dto: GuardarPonderacionDto,
@@ -90,7 +90,7 @@ export class CalificacionesController {
 
   /** Semáforo de una clase en una unidad, para el inicio del docente. */
   @Get('desempeno')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   desempeno(
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
@@ -107,7 +107,7 @@ export class CalificacionesController {
   }
 
   @Get('criterios')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   criterios(
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
@@ -121,7 +121,7 @@ export class CalificacionesController {
   }
 
   @Put('criterios')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   guardarCriterios(
     @Req() req: AuthenticatedRequest,
     @Body() dto: GuardarCriteriosDto,
@@ -134,7 +134,7 @@ export class CalificacionesController {
    * unidad, el grupo vuelve a la ponderación predeterminada.
    */
   @Delete('criterios')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   quitarCriterios(
     @Req() req: AuthenticatedRequest,
     @Query('materiaId') materiaId?: string,
@@ -167,7 +167,7 @@ export class CalificacionesController {
   }
 
   @Patch('manual')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   guardarManual(
     @Req() req,
     @Body() dto: GuardarCalificacionManualDto,
@@ -181,7 +181,7 @@ export class CalificacionesController {
   }
 
   @Patch('manual/lote')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   guardarManualLote(
     @Req() req: AuthenticatedRequest,
     @Body() dto: GuardarCalificacionesLoteDto,
@@ -195,7 +195,7 @@ export class CalificacionesController {
   }
 
   @Get('exportar')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   async exportar(
     @Req() req,
     @Res() res,

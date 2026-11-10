@@ -35,7 +35,6 @@ const AcademiaDetalle = lazy(() => import("./pages/admin/academias/AcademiaDetal
 const GruposPage = lazy(() => import("./pages/admin/grupos/GruposPage"));
 const AulasPage = lazy(() => import("./pages/admin/aulas/AulasPage"));
 const GrupoDetalle = lazy(() => import("./pages/admin/grupos/GrupoDetalle"));
-const HorarioImportacionesPage = lazy(() => import("./pages/admin/horarios/HorarioImportacionesPage"));
 const MateriaDetalleAlumno = lazy(() => import("./pages/alumno/MateriaDetalleAlumno"));
 const TareaDetalleAlumno = lazy(() => import("./pages/alumno/TareaDetalleAlumno"));
 const MiHorarioAlumno = lazy(() => import("./pages/alumno/MiHorarioAlumno"));
@@ -195,16 +194,18 @@ function App() {
               element={<NotificacionesHistorial />}
             />
             <Route path="/perfil" element={<MiPerfil />} />
+            <Route element={<RoleGate allowedRoles={["ADMIN", "DOCENTE", "ALUMNO"]} />}>
+              <Route path="/materias" element={<Materias />} />
+            </Route>
             <Route element={<RoleGate allowedRoles={["DOCENTE", "JEFE_CARRERA"]} />}>
               <Route path="/reportes/parcial-semestre" element={<ReporteParcialSemestre />} />
             </Route>
 
             <Route
               element={
-                <RoleGate allowedRoles={["ADMIN", "DOCENTE", "ALUMNO"]} />
+                <RoleGate allowedRoles={["DOCENTE", "ALUMNO"]} />
               }
             >
-              <Route path="/materias" element={<Materias />} />
               <Route path="/asistencias" element={<Asistencias />} />
               <Route path="/tareas" element={<Tareas />} />
               <Route path="/calificaciones" element={<Calificaciones />} />
@@ -212,12 +213,12 @@ function App() {
 
             <Route element={<RoleGate allowedRoles={["DOCENTE", "ADMIN"]} />}>
               <Route path="/materias/:id" element={<MateriaDetalle />} />
-              <Route path="/docente/tareas/crear" element={<TareaForm />} />
-              <Route path="/docente/tareas/:id" element={<TareaDetalle />} />
-              <Route path="/calificaciones/cierre" element={<CierreCurso />} />
             </Route>
 
             <Route element={<RoleGate allowedRoles={["DOCENTE"]} />}>
+              <Route path="/docente/tareas/crear" element={<TareaForm />} />
+              <Route path="/docente/tareas/:id" element={<TareaDetalle />} />
+              <Route path="/calificaciones/cierre" element={<CierreCurso />} />
               <Route path="/docente/pasar-lista" element={<IrAPasarLista />} />
               <Route
                 path="/docente/pasar-lista/:sesionId"
@@ -287,11 +288,8 @@ function App() {
               <Route path="/usuarios" element={<Usuarios />} />
               <Route path="/carreras" element={<Carreras />} />
               <Route path="/admin/horarios" element={<HorariosPage />} />
+              <Route path="/admin/horarios-importados" element={<Navigate to="/admin/horarios" replace />} />
               <Route path="/admin/calendario" element={<CalendarioEscolar />} />
-              <Route
-                path="/admin/horarios-importados"
-                element={<HorarioImportacionesPage />}
-              />
               <Route path="/admin/academias" element={<AcademiasPage />} />
               <Route
                 path="/admin/academias/:id"

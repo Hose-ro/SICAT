@@ -3,7 +3,7 @@ import { LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import FeedbackDialogs from '@/components/FeedbackDialogs'
 import CompartirWhatsapp from '@/components/whatsapp/CompartirWhatsapp'
-import { useEffect, useState, useRef } from 'react'
+import { createElement, useEffect, useState, useRef } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Boxes as CiBoxes, Calendar as CiCalendar, CalendarDays as CiCalendarDate, Moon as CiDark, House as CiHome, LockKeyhole as CiLock, LogOut as CiLogout, Menu as CiMenuBurger, BookOpen as CiRead, Search as CiSearch, School as CiShop, Sun as CiSun, UserRound as CiUser, List as CiViewList } from 'lucide-react'
 import {
@@ -19,7 +19,6 @@ import {
   GraduationCap,
   UsersRound,
   UserPlus,
-  ScanLine,
   X,
 } from 'lucide-react'
 import { Dialog } from '@base-ui/react/dialog'
@@ -32,6 +31,27 @@ import BrandMark from '@/components/branding/BrandMark'
 import UserAvatar from '@/components/shared/UserAvatar'
 import CambiarPasswordForm from '@/components/CambiarPasswordForm'
 import { vigilarCola } from '@/lib/colaAsistencia'
+
+const ADMIN_SECCIONES = [
+  {
+    titulo: 'Administración',
+    enlaces: [
+      ['/usuarios', 'Usuarios y accesos', CiUser],
+      ['/admin/grupos', 'Grupos y alumnos', CiBoxes],
+      ['/admin/horarios', 'Horarios', CiCalendarDate],
+      ['/admin/calendario', 'Calendario escolar', CiCalendar],
+    ],
+  },
+  {
+    titulo: 'Catálogos',
+    enlaces: [
+      ['/carreras', 'Carreras', GraduationCap],
+      ['/materias', 'Materias', CiRead],
+      ['/admin/academias', 'Academias', CiShop],
+      ['/admin/aulas', 'Aulas', DoorOpen],
+    ],
+  },
+]
 
 const BARRA_INFERIOR = {
   DOCENTE: {
@@ -130,7 +150,7 @@ export function BaseLayout({ children }) {
             <span className="nav__label">Inicio</span>
           </NavLink>
 
-          {role !== 'JEFE_CARRERA' && (
+          {(role === 'DOCENTE' || role === 'ALUMNO') && (
             <>
               <NavLink to="/materias" className={navClass} data-tip={role === 'ALUMNO' ? 'Mis materias' : 'Materias'} hidden={!'Materias'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                 <CiRead className="nav__icon" />
@@ -229,51 +249,22 @@ export function BaseLayout({ children }) {
             </>
           )}
 
-          {role === 'ADMIN' && (
-            <>
-              <span className="nav__section">Administración</span>
+          {role === 'ADMIN' && ADMIN_SECCIONES.map(({ titulo, enlaces }) => {
+            const visibles = enlaces.filter(([, etiqueta]) => etiqueta.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase()))
+            if (!visibles.length) return null
 
-              <NavLink to="/carreras" className={navClass} data-tip="Carreras" hidden={!'Carreras'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <CiRead className="nav__icon" />
-                <span className="nav__label">Carreras</span>
-              </NavLink>
-
-              <NavLink to="/usuarios" className={navClass} data-tip="Usuarios" hidden={!'Usuarios'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <CiUser className="nav__icon" />
-                <span className="nav__label">Usuarios</span>
-              </NavLink>
-
-              <NavLink to="/admin/horarios" className={navClass} data-tip="Horarios" hidden={!'Horarios'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <CiCalendarDate className="nav__icon" />
-                <span className="nav__label">Horarios</span>
-              </NavLink>
-
-              <NavLink to="/admin/calendario" className={navClass} data-tip="Calendario escolar" hidden={!'Calendario escolar'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <CiCalendar className="nav__icon" />
-                <span className="nav__label">Calendario escolar</span>
-              </NavLink>
-
-              <NavLink to="/admin/horarios-importados" className={navClass} data-tip="Horarios por revisar" hidden={!'Horarios por revisar'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <ScanLine className="nav__icon" />
-                <span className="nav__label">Horarios por revisar</span>
-              </NavLink>
-
-              <NavLink to="/admin/academias" className={navClass} data-tip="Academias" hidden={!'Academias'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <CiShop className="nav__icon" />
-                <span className="nav__label">Academias</span>
-              </NavLink>
-
-              <NavLink to="/admin/aulas" className={navClass} data-tip="Aulas" hidden={!'Aulas'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <DoorOpen className="nav__icon" />
-                <span className="nav__label">Aulas</span>
-              </NavLink>
-
-              <NavLink to="/admin/grupos" className={navClass} data-tip="Grupos" hidden={!'Grupos'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                <CiBoxes className="nav__icon" />
-                <span className="nav__label">Grupos</span>
-              </NavLink>
-            </>
-          )}
+            return (
+              <div key={titulo} className="contents">
+                <span className="nav__section">{titulo}</span>
+                {visibles.map(([to, etiqueta, Icono]) => (
+                  <NavLink key={to} to={to} className={navClass} data-tip={etiqueta} onClick={() => setMobileOpen(false)}>
+                    {createElement(Icono, { className: 'nav__icon', 'aria-hidden': true })}
+                    <span className="nav__label">{etiqueta}</span>
+                  </NavLink>
+                ))}
+              </div>
+            )
+          })}
         </nav>
 
         <div className="sidebar__divider" />

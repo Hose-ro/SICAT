@@ -20,16 +20,24 @@ export default function HorariosPage({ soloPropias = false }) {
     docenteSeleccionado,
     grupoSeleccionado,
     eliminarClase,
+    seleccionarGrupo,
   } = useHorarioStore()
 
-  const [modo, setModo] = useState('docente') // 'docente' | 'grupo'
-  const [modoEdicion, setModoEdicion] = useState(soloPropias)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const grupoPedido = Number(searchParams.get('grupo')) || null
+  const grupoAdmin = soloPropias ? null : grupoPedido
+  const [modo, setModo] = useState(grupoAdmin ? 'grupo' : 'docente') // 'docente' | 'grupo'
+  const [modoEdicion, setModoEdicion] = useState(soloPropias || Boolean(grupoAdmin))
   const [editor, setEditor] = useState(null) // { clase } | { preset } | null
 
   useEffect(() => {
     cargarCatalogos({ soloPropias })
     if (soloPropias) cargarMiHorario()
   }, [cargarCatalogos, cargarMiHorario, soloPropias])
+
+  useEffect(() => {
+    if (grupoAdmin) seleccionarGrupo(grupoAdmin)
+  }, [grupoAdmin, seleccionarGrupo])
 
   const selectionKey = `${modo}:${docenteSeleccionado?.id ?? ''}:${grupoSeleccionado?.id ?? ''}`
   const [previousSelection, setPreviousSelection] = useState(selectionKey)
@@ -61,9 +69,7 @@ export default function HorariosPage({ soloPropias = false }) {
 
   // Desde los primeros pasos de Inicio: ?nueva=1&grupo=<id> abre el editor
   // con el grupo ya elegido, en cuanto se sabe de quién es el horario.
-  const [searchParams, setSearchParams] = useSearchParams()
   const nuevaPedida = soloPropias && searchParams.get('nueva') === '1'
-  const grupoPedido = Number(searchParams.get('grupo')) || null
   const abrirPedida = nuevaPedida && Boolean(contexto)
   if (abrirPedida && !editor) {
     setEditor({ preset: grupoPedido ? { grupoId: grupoPedido } : null })
@@ -88,7 +94,7 @@ export default function HorariosPage({ soloPropias = false }) {
         <p className="text-sm text-muted-foreground">
           {soloPropias
             ? 'Elige la materia y el grupo que vas a impartir. Si otro docente ya tiene esa materia en ese grupo, el sistema te avisa.'
-            : undefined}
+            : 'Programa los bloques por docente o grupo. El sistema valida los choques antes de guardar.'}
         </p>
       </div>
 

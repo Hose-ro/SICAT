@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ConfigService } from '@nestjs/config';
 import request from 'supertest';
 import {
   InputValidationPipe,
@@ -25,6 +26,8 @@ import { DescargarEntregasDto } from '../../tareas/dto/acciones-entrega.dto';
 import { DevolverEntregaDto } from '../../tareas/dto/devolver-entrega.dto';
 import { AdminUpdateUserDto } from '../../usuarios/dto/admin-update-user.dto';
 import { TareasController } from '../../tareas/tareas.controller';
+import { AuthController } from '../../auth/auth.controller';
+import { AuthService } from '../../auth/auth.service';
 
 let accepted = 0;
 @Controller()
@@ -71,7 +74,14 @@ describe('backend input contracts over HTTP', () => {
   let app: INestApplication;
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [ValidationProbeController],
+      controllers: [ValidationProbeController, AuthController],
+      providers: [
+        { provide: ConfigService, useValue: { get: () => 'true' } },
+        {
+          provide: AuthService,
+          useValue: { register: () => ({ registrado: true }) },
+        },
+      ],
     }).compile();
     app = module.createNestApplication();
     app.useGlobalPipes(new InputValidationPipe());
@@ -186,6 +196,21 @@ describe('backend input contracts over HTTP', () => {
       .post('/registro')
       .send(student)
       .expect(201);
+  });
+
+  it('acepta el registro de alumno sin archivos y rechaza una foto de horario', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .send(student)
+      .expect(201, { registrado: true });
+
+    const conFoto = request(app.getHttpServer()).post('/auth/register');
+    for (const [campo, valor] of Object.entries(student)) {
+      conFoto.field(campo, valor);
+    }
+    await conFoto
+      .attach('fotoHorario', Buffer.from('foto'), 'horario.jpg')
+      .expect(400);
   });
 
   it.each([

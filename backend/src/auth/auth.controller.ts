@@ -7,7 +7,6 @@ import {
   Req,
   Res,
   UseGuards,
-  UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -19,7 +18,7 @@ import {
   ApiBearerAuth,
   ApiConsumes,
 } from '@nestjs/swagger';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { NoFilesInterceptor } from '@nestjs/platform-express';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { PublicStudentRegisterDto } from './dto/public-student-register.dto';
@@ -36,7 +35,6 @@ import {
   getAuthCookieOptions,
 } from './auth-cookie';
 import { JwtAuthGuard } from './jwt-auth.guard';
-import { horarioFotoUploadOptions } from '../horario-importaciones/horario-importaciones.storage';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -48,13 +46,12 @@ export class AuthController {
 
   @Post('register')
   @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
-  @UseInterceptors(FileInterceptor('fotoHorario', horarioFotoUploadOptions))
+  @UseInterceptors(NoFilesInterceptor())
   @ApiConsumes('application/json', 'multipart/form-data')
   @ApiOperation({ summary: 'Registrar nuevo usuario' })
   register(
     @Body() dto: PublicStudentRegisterDto,
     @Req() request: ExpressRequest,
-    @UploadedFile() fotoHorario?: Express.Multer.File,
   ) {
     // La escuela da de alta a los alumnos: el autoregistro sólo vuelve si se
     // habilita a propósito, para que nadie cree perfiles duplicados.
@@ -63,11 +60,7 @@ export class AuthController {
         'El registro está cerrado. Tu escuela crea tu cuenta: actívala con tu número de control y tu código.',
       );
     }
-    return this.auth.register(
-      dto,
-      this.getRequestContext(request),
-      fotoHorario,
-    );
+    return this.auth.register(dto, this.getRequestContext(request));
   }
 
   @Post('login')

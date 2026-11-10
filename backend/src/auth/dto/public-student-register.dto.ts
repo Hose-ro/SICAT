@@ -1,5 +1,4 @@
 import * as V from 'class-validator';
-import { toBoolean } from '../../common/validation/transforms';
 import { ToNumber } from '../../common/validation/transforms';
 import { Transform } from 'class-transformer';
 import {
@@ -79,31 +78,4 @@ export class PublicStudentRegisterDto {
   @Min(1)
   @Max(12)
   semestre: number;
-
-  @V.MaxLength(200)
-  @ApiPropertyOptional({ example: '2026-A' })
-  @V.ValidateIf((_object, value: unknown) => value !== undefined)
-  @IsString()
-  @Matches(/^\d{4}-[AB]$/, {
-    message: 'El periodo debe tener el formato 2026-A',
-  })
-  periodo?: string;
-
-  @V.MaxLength(200)
-  @ApiPropertyOptional({ example: 'A' })
-  @V.ValidateIf((_object, value: unknown) => value !== undefined)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim().toUpperCase() : value,
-  )
-  @IsString()
-  @Matches(/^[A-Z]$/, {
-    message: 'La sección debe ser una letra de A a Z',
-  })
-  seccion?: string;
-
-  @V.IsBoolean()
-  @ApiPropertyOptional()
-  @V.ValidateIf((_object, value: unknown) => value !== undefined)
-  @Transform(toBoolean)
-  usarHorarioExistente?: boolean;
 }

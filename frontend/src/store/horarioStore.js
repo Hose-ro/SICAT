@@ -45,6 +45,7 @@ export const useHorarioStore = create((set, get) => ({
       ])
 
       set({
+        modoPropio: soloPropias,
         materiasCatalogo: materiasRes.data,
         docentesCatalogo: docentesRes.data.filter((usuario) => usuario.rol === 'DOCENTE' && usuario.activo),
         grupos: gruposRes.data,

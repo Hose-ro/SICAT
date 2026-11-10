@@ -1,6 +1,8 @@
 import { Controller, Get, Param, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
 import type { AuthenticatedRequest } from '../auth/auth.types';
 import { TareasService } from './tareas.service';
 
@@ -9,7 +11,8 @@ import { TareasService } from './tareas.service';
  * (`/uploads/tareas/<archivo>`) se resuelve bajo `/api`, donde llega la cookie
  * de sesión, y `TareasService.obtenerArchivo` decide si el actor puede verla.
  */
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('DOCENTE', 'ALUMNO')
 @Controller('uploads/tareas')
 export class TareasArchivosController {
   constructor(private readonly tareasService: TareasService) {}

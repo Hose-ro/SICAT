@@ -25,7 +25,7 @@ export class JustificantesController {
   constructor(private readonly justificantes: JustificantesService) {}
 
   @Get()
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   listar(
     @Req() req: AuthenticatedRequest,
     @Query('revisados') revisados?: string,
@@ -34,7 +34,7 @@ export class JustificantesController {
   }
 
   @Patch(':id')
-  @Roles('DOCENTE', 'ADMIN')
+  @Roles('DOCENTE')
   revisar(
     @Req() req: AuthenticatedRequest,
     @Param('id', ParseIntPipe) id: number,
@@ -44,7 +44,7 @@ export class JustificantesController {
   }
 
   @Get(':id/archivo')
-  @Roles('DOCENTE', 'ADMIN', 'ALUMNO')
+  @Roles('DOCENTE', 'ALUMNO')
   async archivo(
     @Req() req: AuthenticatedRequest,
     @Res() res: Response,

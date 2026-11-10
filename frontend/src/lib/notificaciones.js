@@ -97,6 +97,11 @@ export function resolveNotificationRoute(notificacion, rol) {
   if (referenciaTipo === 'ReunionActa') {
     return `/docente/reuniones${referenciaId ? `?reunion=${referenciaId}&acta=${referenciaId}` : ''}`
   }
+  if (rol === 'ADMIN' && [
+    'Asistencias', 'ClaseSesion', 'ReporteAsistencias', 'Tarea', 'TareasPendientes',
+    'ReporteTareas', 'EntregaTarea', 'Justificante', 'ImportacionHorario',
+  ].includes(referenciaTipo)) return null
+
   switch (referenciaTipo) {
     case 'Justificante':
       return '/docente/justificantes'
@@ -118,9 +123,9 @@ export function resolveNotificationRoute(notificacion, rol) {
     case 'Asistencias':
     case 'ClaseSesion':
     case 'HorarioMateria':
-      return rol === 'ALUMNO' ? '/materias' : '/asistencias'
+      return rol === 'ADMIN' ? '/admin/horarios' : rol === 'ALUMNO' ? '/materias' : '/asistencias'
     case 'ImportacionHorario':
-      return rol === 'ADMIN' ? '/admin/horarios-importados' : '/alumno/horario'
+      return '/alumno/horario'
     case 'TareasPendientes':
     case 'ReporteTareas':
       return '/tareas'

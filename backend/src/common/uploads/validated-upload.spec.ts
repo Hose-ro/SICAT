@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import express from 'express';
-import type { ErrorRequestHandler, Request, Response } from 'express';
+import type { ErrorRequestHandler } from 'express';
 import multer from 'multer';
 import request from 'supertest';
 import sharp from 'sharp';
@@ -11,7 +11,6 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateUpload, validatedUploadStorage } from './validated-upload';
-import { horarioFotoUploadOptions } from '../../horario-importaciones/horario-importaciones.storage';
 
 async function photo(format: 'jpeg' | 'png' | 'webp' = 'jpeg') {
   return sharp({
@@ -141,41 +140,6 @@ describe('upload content validation and privacy', () => {
         'macro.docx',
       ),
     ).rejects.toThrow();
-  });
-
-  it('validates horario multipart before the handler and supplies only clean bytes', async () => {
-    const app = express();
-    const handler = jest.fn((req: Request, res: Response) => {
-      res.json({ mimetype: req.file!.mimetype, size: req.file!.size });
-    });
-    app.post(
-      '/',
-      multer(horarioFotoUploadOptions).single('fotoHorario'),
-      handler,
-    );
-    const errors: ErrorRequestHandler = (_err, _req, res, _next) => {
-      void _next;
-      res.sendStatus(400);
-    };
-    app.use(errors);
-    await request(app)
-      .post('/')
-      .attach('fotoHorario', Buffer.from('fake'), {
-        filename: 'fake.jpg',
-        contentType: 'image/jpeg',
-      })
-      .expect(400);
-    expect(handler).not.toHaveBeenCalled();
-    await request(app)
-      .post('/')
-      .attach('fotoHorario', await photo(), {
-        filename: 'real.jpg',
-        contentType: 'image/png',
-      })
-      .expect(200);
-    const received = handler.mock.calls[0][0].file!;
-    expect(received.mimetype).toBe('image/jpeg');
-    expect((await sharp(received.buffer).metadata()).exif).toBeUndefined();
   });
 
   it('writes only sanitized bytes and removes earlier batch files when a later file fails', async () => {
