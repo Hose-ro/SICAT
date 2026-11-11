@@ -7,7 +7,6 @@ import { EstadoTarea, TipoEntrega, TipoNotificacion } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { NotificacionesService } from '../notificaciones/notificaciones.service';
 import { TareasService } from './tareas.service';
-import { getUploadAbsolutePath } from './tareas.storage';
 
 describe('TareasService.obtenerArchivo (archivos privados)', () => {
   const tareaArchivoFindFirst = jest.fn();
@@ -15,7 +14,9 @@ describe('TareasService.obtenerArchivo (archivos privados)', () => {
   const inscripcionFindFirst = jest.fn();
   const materiaCount = jest.fn();
   const horarioMateriaCount = jest.fn();
+  const contenidoFindUnique = jest.fn();
   const prisma = {
+    archivoContenido: { findUnique: contenidoFindUnique, create: jest.fn() },
     tareaArchivo: { findFirst: tareaArchivoFindFirst },
     entregaArchivo: { findFirst: entregaArchivoFindFirst },
     inscripcion: { findFirst: inscripcionFindFirst },
@@ -31,6 +32,8 @@ describe('TareasService.obtenerArchivo (archivos privados)', () => {
   const alumno = { id: 500, rol: 'ALUMNO' };
   const otroAlumno = { id: 501, rol: 'ALUMNO' };
 
+  const datos = Buffer.from('%PDF-1.4 prueba');
+
   const tarea = {
     materiaId: 12,
     grupoId: 3,
@@ -45,6 +48,7 @@ describe('TareasService.obtenerArchivo (archivos privados)', () => {
     inscripcionFindFirst.mockResolvedValue(null);
     materiaCount.mockResolvedValue(0);
     horarioMateriaCount.mockResolvedValue(0);
+    contenidoFindUnique.mockResolvedValue({ datos, mime: 'application/pdf' });
   });
 
   it('rechaza nombres que no genera el almacenamiento sin consultar la BD', async () => {
@@ -70,14 +74,22 @@ describe('TareasService.obtenerArchivo (archivos privados)', () => {
 
   describe('adjuntos de la tarea', () => {
     beforeEach(() => {
-      tareaArchivoFindFirst.mockResolvedValue({ nombre: 'Guía.pdf', tarea });
+      tareaArchivoFindFirst.mockResolvedValue({
+        id: 7,
+        nombre: 'Guía.pdf',
+        tarea,
+      });
     });
 
     it('los entrega al docente dueño y a ADMIN con el nombre original', async () => {
       await expect(service.obtenerArchivo(filename, docente)).resolves.toEqual({
-        path: getUploadAbsolutePath(filename),
         nombre: 'Guía.pdf',
+        mime: 'application/pdf',
+        datos,
       });
+      expect(contenidoFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tareaArchivoId: 7 } }),
+      );
       await expect(service.obtenerArchivo(filename, admin)).resolves.toEqual(
         expect.objectContaining({ nombre: 'Guía.pdf' }),
       );
@@ -127,6 +139,7 @@ describe('TareasService.obtenerArchivo (archivos privados)', () => {
 
     it('oculta a los alumnos los adjuntos de una tarea en borrador', async () => {
       tareaArchivoFindFirst.mockResolvedValue({
+        id: 7,
         nombre: 'Guía.pdf',
         tarea: { ...tarea, estado: EstadoTarea.BORRADOR },
       });
@@ -136,11 +149,19 @@ describe('TareasService.obtenerArchivo (archivos privados)', () => {
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(inscripcionFindFirst).not.toHaveBeenCalled();
     });
+
+    it('responde 404 si el registro existe pero su contenido ya no', async () => {
+      contenidoFindUnique.mockResolvedValue(null);
+      await expect(
+        service.obtenerArchivo(filename, docente),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 
   describe('evidencias de una entrega', () => {
     beforeEach(() => {
       entregaArchivoFindFirst.mockResolvedValue({
+        id: 9,
         nombre: 'evidencia.jpg',
         entrega: { alumnoId: alumno.id, tarea },
       });
@@ -149,10 +170,14 @@ describe('TareasService.obtenerArchivo (archivos privados)', () => {
     it('las entrega al alumno que las subió, a su docente y a ADMIN', async () => {
       for (const actor of [alumno, docente, admin]) {
         await expect(service.obtenerArchivo(filename, actor)).resolves.toEqual({
-          path: getUploadAbsolutePath(filename),
           nombre: 'evidencia.jpg',
+          mime: 'application/pdf',
+          datos,
         });
       }
+      expect(contenidoFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { entregaArchivoId: 9 } }),
+      );
     });
 
     it('rechaza a otro alumno y a otro docente', async () => {

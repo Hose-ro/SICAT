@@ -3,9 +3,6 @@ import { EstadoTarea, TipoEntrega, TipoEvaluacion } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
 import { TareasCopiaService } from './tareas-copia.service';
 
-jest.mock('fs/promises', () => ({ copyFile: jest.fn() }));
-import { copyFile } from 'fs/promises';
-
 describe('TareasCopiaService', () => {
   const tareaFindUnique = jest.fn();
   const tareaFindMany = jest.fn();
@@ -14,7 +11,9 @@ describe('TareasCopiaService', () => {
   const periodoFindUnique = jest.fn();
   const materiaCount = jest.fn();
   const horarioMateriaCount = jest.fn();
+  const contenidoFindUnique = jest.fn();
   const prisma = {
+    archivoContenido: { findUnique: contenidoFindUnique, create: jest.fn() },
     tarea: {
       findUnique: tareaFindUnique,
       findMany: tareaFindMany,
@@ -30,7 +29,12 @@ describe('TareasCopiaService', () => {
     grupoId: number;
     estado: EstadoTarea;
     fechaLimite: Date | null;
-    archivos: { create: { url: string }[] };
+    archivos: {
+      create: {
+        url: string;
+        contenido: { create: { datos: Uint8Array; tamano: number } };
+      }[];
+    };
   };
   const creada = (n = 0) =>
     (tareaCreate.mock.calls[n] as [{ data: DatosCreados }])[0].data;
@@ -57,6 +61,7 @@ describe('TareasCopiaService', () => {
     estado: EstadoTarea.CERRADA,
     archivos: [
       {
+        id: 70,
         nombre: 'guia.pdf',
         url: '/uploads/tareas/11111111-1111-1111-1111-111111111111.pdf',
         tipoArchivo: 'PDF',
@@ -79,7 +84,10 @@ describe('TareasCopiaService', () => {
     tareaCreate.mockImplementation(({ data }: { data: { titulo: string } }) =>
       Promise.resolve({ id: 99, titulo: data.titulo }),
     );
-    (copyFile as jest.Mock).mockResolvedValue(undefined);
+    contenidoFindUnique.mockResolvedValue({
+      datos: Buffer.from('%PDF-1.4 guia'),
+      mime: 'application/pdf',
+    });
   });
 
   it('duplica en el mismo grupo como borrador, con "(copia)" y su propio adjunto', async () => {
@@ -109,7 +117,12 @@ describe('TareasCopiaService', () => {
     const archivo = data.archivos.create[0];
     expect(archivo.url).not.toBe(origen.archivos[0].url);
     expect(archivo.url).toMatch(/^\/uploads\/tareas\/[0-9a-f-]{36}\.pdf$/);
-    expect(copyFile).toHaveBeenCalledTimes(1);
+    expect(contenidoFindUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { tareaArchivoId: 70 } }),
+    );
+    expect(Buffer.from(archivo.contenido.create.datos).toString()).toBe(
+      '%PDF-1.4 guia',
+    );
   });
 
   it('no copia tareas de otro docente', async () => {
@@ -163,7 +176,7 @@ describe('TareasCopiaService', () => {
 
   it('si el archivo original ya no está, copia la tarea y lo reporta', async () => {
     tareaFindMany.mockResolvedValue([origen]);
-    (copyFile as jest.Mock).mockRejectedValue(new Error('ENOENT'));
+    contenidoFindUnique.mockResolvedValue(null);
     await expect(
       service.importar(docente, {
         materiaId: 12,

@@ -1075,7 +1075,8 @@ model TareaArchivo {
   url         String
   tipoArchivo String
   createdAt   DateTime @default(now())
-  tarea       Tarea    @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  tarea       Tarea             @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  contenido   ArchivoContenido?
 
   @@index([tareaId])
 }
@@ -1087,9 +1088,26 @@ model EntregaArchivo {
   url         String
   tipoArchivo String
   createdAt   DateTime     @default(now())
-  entrega     EntregaTarea @relation(fields: [entregaId], references: [id], onDelete: Cascade)
+  entrega     EntregaTarea      @relation(fields: [entregaId], references: [id], onDelete: Cascade)
+  contenido   ArchivoContenido?
 
   @@index([entregaId])
+}
+
+/// Bytes de un adjunto de tarea o de una evidencia de entrega. El disco de
+/// Render se borra en cada deploy, así que el archivo vive en la BD. Va en su
+/// propia tabla para que listar tareas y entregas no arrastre los archivos, y
+/// se borra solo junto con su TareaArchivo o EntregaArchivo.
+model ArchivoContenido {
+  id               Int             @id @default(autoincrement())
+  tareaArchivoId   Int?            @unique
+  entregaArchivoId Int?            @unique
+  mime             String
+  tamano           Int
+  datos            Bytes
+  createdAt        DateTime        @default(now())
+  tareaArchivo     TareaArchivo?   @relation(fields: [tareaArchivoId], references: [id], onDelete: Cascade)
+  entregaArchivo   EntregaArchivo? @relation(fields: [entregaArchivoId], references: [id], onDelete: Cascade)
 }
 
 model Notificacion {

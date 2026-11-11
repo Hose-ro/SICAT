@@ -5,15 +5,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EstadoTarea, ModalidadGrupo, Prisma, Tarea } from '@prisma/client';
-import { randomUUID } from 'crypto';
-import { copyFile } from 'fs/promises';
-import { extname } from 'path';
 import { PrismaService } from '../prisma.service';
 import {
   asegurarAccesoMateria,
   docenteResponsableDeMateria,
 } from '../common/materia-ownership';
-import { buildUploadUrl, getUploadAbsolutePath } from './tareas.storage';
+import {
+  buildUploadUrl,
+  contenidoParaBd,
+  leerContenidoArchivo,
+  nombreArchivoNuevo,
+} from './tareas.storage';
 
 type Actor = { id: number; rol: string };
 
@@ -21,7 +23,7 @@ const DIA_MS = 24 * 60 * 60 * 1000;
 const SEMANA_MS = 7 * DIA_MS;
 
 type TareaConArchivos = Tarea & {
-  archivos: { nombre: string; url: string; tipoArchivo: string }[];
+  archivos: { id: number; nombre: string; url: string; tipoArchivo: string }[];
 };
 
 /**
@@ -149,7 +151,9 @@ export class TareasCopiaService {
     const origenes = await this.prisma.tarea.findMany({
       where: { id: { in: dto.tareaIds } },
       include: {
-        archivos: { select: { nombre: true, url: true, tipoArchivo: true } },
+        archivos: {
+          select: { id: true, nombre: true, url: true, tipoArchivo: true },
+        },
         grupo: { select: { id: true, periodo: true, modalidad: true } },
       },
       orderBy: [{ unidad: 'asc' }, { fechaLimite: 'asc' }, { id: 'asc' }],
@@ -201,29 +205,27 @@ export class TareasCopiaService {
     destino: { grupoId: number; titulo: string; fechaLimite: Date | null },
   ) {
     // Cada copia tiene su propio archivo: al reemplazar un adjunto se borra
-    // del disco y no debe llevarse el de la tarea original.
+    // con él y no debe llevarse el de la tarea original.
     const archivos: Prisma.TareaArchivoCreateWithoutTareaInput[] = [];
     let adjuntosOmitidos = 0;
     for (const archivo of origen.archivos) {
-      const original = archivo.url.split('/').pop();
-      if (!original) {
+      const contenido = await leerContenidoArchivo(
+        this.prisma,
+        { tareaArchivoId: archivo.id },
+        archivo.url,
+      );
+      if (!contenido) {
         adjuntosOmitidos += 1;
         continue;
       }
-      const nuevo = `${randomUUID()}${extname(original).toLowerCase()}`;
-      try {
-        await copyFile(
-          getUploadAbsolutePath(original),
-          getUploadAbsolutePath(nuevo),
-        );
-        archivos.push({
-          nombre: archivo.nombre,
-          url: buildUploadUrl(nuevo),
-          tipoArchivo: archivo.tipoArchivo,
-        });
-      } catch {
-        adjuntosOmitidos += 1;
-      }
+      archivos.push({
+        nombre: archivo.nombre,
+        url: buildUploadUrl(nombreArchivoNuevo(archivo.url)),
+        tipoArchivo: archivo.tipoArchivo,
+        contenido: {
+          create: contenidoParaBd(contenido.datos, contenido.mime),
+        },
+      });
     }
 
     const docenteId =
@@ -272,7 +274,9 @@ export class TareasCopiaService {
     const origen = await this.prisma.tarea.findUnique({
       where: { id: tareaId },
       include: {
-        archivos: { select: { nombre: true, url: true, tipoArchivo: true } },
+        archivos: {
+          select: { id: true, nombre: true, url: true, tipoArchivo: true },
+        },
       },
     });
     if (!origen) throw new NotFoundException('Tarea no encontrada');

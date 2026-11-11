@@ -25,10 +25,11 @@ export class TareasArchivosController {
   ) {
     const archivo = await this.tareasService.obtenerArchivo(filename, req.user);
     res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Type', archivo.mime);
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${encodeURIComponent(archivo.nombre)}"`,
     );
-    return res.sendFile(archivo.path);
+    return res.send(archivo.datos);
   }
 }

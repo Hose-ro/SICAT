@@ -43,11 +43,7 @@ import { DevolverEntregaDto } from './dto/devolver-entrega.dto';
 import { BulkRevisarEntregasDto } from './dto/bulk-revisar-entregas.dto';
 import { GuardarEquipoTareaDto } from './dto/equipo-tarea.dto';
 import { buildZipArchive } from './tareas.archive';
-import {
-  collectUploadedFiles,
-  getUploadAbsolutePath,
-  tareasUploadOptions,
-} from './tareas.storage';
+import { collectUploadedFiles, tareasUploadOptions } from './tareas.storage';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('tareas')
@@ -57,6 +53,18 @@ export class TareasController {
     private readonly reportesService: ReportesService,
     private readonly tareasCopia: TareasCopiaService,
   ) {}
+
+  /** Entradas del ZIP con los bytes de cada evidencia; omite las que ya no existen. */
+  private async evidenciasZip(
+    items: { archivo: { id: number; url: string }; name: string }[],
+  ) {
+    const entradas: { name: string; data: Buffer }[] = [];
+    for (const { archivo, name } of items) {
+      const data = await this.tareasService.leerEvidencia(archivo);
+      if (data) entradas.push({ name, data });
+    }
+    return entradas;
+  }
 
   @Post()
   @Roles('DOCENTE')
@@ -277,10 +285,12 @@ export class TareasController {
         name: 'resumen/datos.json',
         data: JSON.stringify(cierre.reporte, null, 2),
       },
-      ...cierre.evidencias.map((archivo) => ({
-        name: `evidencias/${archivo.entrega.tarea.titulo}/${archivo.entrega.alumno.nombre}/${archivo.nombre}`,
-        path: getUploadAbsolutePath(archivo.url.split('/').pop() ?? ''),
-      })),
+      ...(await this.evidenciasZip(
+        cierre.evidencias.map((archivo) => ({
+          archivo,
+          name: `evidencias/${archivo.entrega.tarea.titulo}/${archivo.entrega.alumno.nombre}/${archivo.nombre}`,
+        })),
+      )),
     ];
 
     const buffer = await buildZipArchive(entries);
@@ -435,12 +445,14 @@ export class TareasController {
           2,
         ),
       },
-      ...seleccionadas.flatMap((entrega) =>
-        entrega.archivos.map((archivo) => ({
-          name: `entregas/${entrega.alumno.nombre}/${archivo.nombre}`,
-          path: getUploadAbsolutePath(archivo.url.split('/').pop() ?? ''),
-        })),
-      ),
+      ...(await this.evidenciasZip(
+        seleccionadas.flatMap((entrega) =>
+          entrega.archivos.map((archivo) => ({
+            archivo,
+            name: `entregas/${entrega.alumno.nombre}/${archivo.nombre}`,
+          })),
+        ),
+      )),
     ];
 
     const buffer = await buildZipArchive(entries);
@@ -463,13 +475,20 @@ export class TareasController {
 
   @Get(':id/equipos')
   @Roles('ALUMNO', 'DOCENTE')
-  equipos(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
+  equipos(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
     return this.tareasService.obtenerEquipos(id, req.user);
   }
 
   @Post(':id/equipos')
   @Roles('ALUMNO', 'DOCENTE')
-  guardarEquipo(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest, @Body() dto: GuardarEquipoTareaDto) {
+  guardarEquipo(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: GuardarEquipoTareaDto,
+  ) {
     return this.tareasService.guardarEquipo(id, req.user, dto);
   }
 

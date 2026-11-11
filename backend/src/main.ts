@@ -9,7 +9,6 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { type NextFunction, type Request, type Response } from 'express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { ensureTareasUploadDir } from './tareas/tareas.storage';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -45,9 +44,9 @@ async function bootstrap() {
   app.use(validateQueryShape);
 
   app.setGlobalPrefix('api');
-  // Los archivos de tareas y entregas se sirven sólo desde
-  // GET /api/uploads/tareas/:filename, tras sesión y pertenencia.
-  ensureTareasUploadDir();
+  // Los archivos de tareas y entregas viven en la BD (ArchivoContenido) y se
+  // sirven sólo desde GET /api/uploads/tareas/:filename, tras sesión y
+  // pertenencia.
 
   const config = new DocumentBuilder()
     .setTitle('SICAT API')

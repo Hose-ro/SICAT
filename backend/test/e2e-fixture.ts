@@ -9,9 +9,7 @@
 import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { unlink } from 'node:fs/promises';
 import { getCurrentAcademicPeriod } from '../src/common/periodo.util';
-import { getUploadAbsolutePath } from '../src/tareas/tareas.storage';
 
 export const E2E_PASSWORD = process.env.E2E_PASSWORD || 'Sicat-e2e-2026!';
 export const E2E = {
@@ -48,22 +46,7 @@ async function down() {
   });
   const materiaIds = materias.map((m) => m.id);
 
-  const archivos = await prisma.tareaArchivo.findMany({
-    where: { tarea: { materiaId: { in: materiaIds } } },
-    select: { url: true },
-  });
-  const evidencias = await prisma.entregaArchivo.findMany({
-    where: { entrega: { tarea: { materiaId: { in: materiaIds } } } },
-    select: { url: true },
-  });
-  await Promise.all(
-    [...archivos, ...evidencias].map((a) =>
-      unlink(getUploadAbsolutePath(a.url.split('/').pop() ?? '')).catch(
-        () => undefined,
-      ),
-    ),
-  );
-
+  // Los bytes (ArchivoContenido) se borran en cascada con cada archivo.
   await prisma.entregaArchivo.deleteMany({
     where: { entrega: { tarea: { materiaId: { in: materiaIds } } } },
   });
