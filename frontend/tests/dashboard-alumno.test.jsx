@@ -7,6 +7,7 @@ import api from '../src/api/axios'
 import DashboardAlumno from '../src/pages/alumno/DashboardAlumno'
 import { clasesDeHoy, proximaClase, proximoDiaSinClases, tareasPorHacer } from '../src/lib/inicioAlumno'
 import { useAuthStore } from '../src/store/authStore'
+import { claveRecorrido } from '../src/components/onboarding/recorridos'
 
 // Miércoles 16 de septiembre de 2026, 10:30.
 const AHORA = new Date(2026, 8, 16, 10, 30)
@@ -54,6 +55,8 @@ beforeEach(() => {
  vi.clearAllMocks()
  vi.useFakeTimers({ now: AHORA, shouldAdvanceTime: true })
  useAuthStore.setState({ user: { id: 9, nombre: 'Ana Pérez', rol: 'ALUMNO' } })
+ // Ya vio «Cómo funciona SICAT»; si no, el recorrido cubre el inicio.
+ localStorage.setItem(claveRecorrido('alumno', 9), 'vista')
  servir()
 })
 afterEach(() => vi.useRealTimers())
