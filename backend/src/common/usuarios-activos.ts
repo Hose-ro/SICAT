@@ -30,3 +30,19 @@ export function docenteVigente<T extends { activo: boolean }>(
 export const titularVigente = {
   OR: [{ docenteId: null }, { docente: usuarioActivo }],
 } as const satisfies Prisma.MateriaWhereInput;
+
+/**
+ * Horarios que cuentan para un periodo. En el periodo en curso, los vigentes;
+ * en uno cerrado, también los que se archivaron al cerrarlo (un horario
+ * eliminado a medio periodo sigue fuera, porque no tiene `periodoArchivado`).
+ */
+export function horarioDelPeriodo(
+  periodo: string,
+  periodoActual: string,
+): Prisma.HorarioMateriaWhereInput {
+  if (periodo === periodoActual) return horarioVigente;
+  return {
+    docente: usuarioActivo,
+    OR: [{ activo: true }, { periodoArchivado: periodo }],
+  };
+}

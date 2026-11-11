@@ -11,6 +11,7 @@ import { CalificacionesService } from '../calificaciones/calificaciones.service'
 import { getCurrentAcademicPeriod } from '../common/periodo.util';
 import {
   docenteVigente,
+  horarioDelPeriodo,
   horarioVigente,
   usuarioActivo,
 } from '../common/usuarios-activos';
@@ -158,16 +159,25 @@ export class SupervisionService {
       select: { id: true, nombre: true, codigo: true },
       orderBy: { nombre: 'asc' },
     });
-    const grupos = await this.prisma.grupo.findMany({
-      where: { carreraId: { in: carreras.map((c) => c.id) } },
-      select: { periodo: true, createdAt: true },
-    });
+    const [grupos, cerrados] = await Promise.all([
+      this.prisma.grupo.findMany({
+        where: { carreraId: { in: carreras.map((c) => c.id) } },
+        select: { periodo: true, createdAt: true },
+      }),
+      // Los periodos que cerró administración se consultan aunque la carrera
+      // no tenga grupos con esa etiqueta exacta.
+      this.prisma.periodoEscolar.findMany({
+        where: { estado: 'CERRADO' },
+        select: { clave: true },
+      }),
+    ]);
     return {
       carreras,
       periodoActual: getCurrentAcademicPeriod(),
       periodos: [
         ...new Set([
           getCurrentAcademicPeriod(),
+          ...cerrados.map((periodo) => periodo.clave),
           ...grupos
             .map((grupo) =>
               periodoCanonicoDeGrupo(grupo.periodo, grupo.createdAt),
@@ -209,11 +219,20 @@ export class SupervisionService {
    * vigencia) incluye grupos dados de baja de un ciclo anterior; sin ellos,
    * el catálogo de grupos activos.
    */
-  private async ofertas(carreraId: number, grupoIds?: number[]) {
+  private async ofertas(
+    carreraId: number,
+    grupoIds?: number[],
+    periodo = getCurrentAcademicPeriod(),
+  ) {
     const gruposActivos = {
       carreraId,
       ...(grupoIds ? { id: { in: grupoIds } } : { activo: true }),
     };
+    // Un periodo cerrado conserva sus horarios archivados.
+    const horariosDelPeriodo = horarioDelPeriodo(
+      periodo,
+      getCurrentAcademicPeriod(),
+    );
     const materias = await this.prisma.materia.findMany({
       where: {
         carreraId,
@@ -227,10 +246,19 @@ export class SupervisionService {
           select: grupoCampos,
         },
         horarios: {
-          where: { ...horarioVigente, grupo: gruposActivos },
+          where: { ...horariosDelPeriodo, grupo: gruposActivos },
           include: horarioInclude,
         },
-        _count: { select: { horarios: { where: { activo: true } } } },
+        _count: {
+          select: {
+            horarios: {
+              where:
+                periodo === getCurrentAcademicPeriod()
+                  ? { activo: true }
+                  : { OR: [{ activo: true }, { periodoArchivado: periodo }] },
+            },
+          },
+        },
       },
       orderBy: [{ semestre: 'asc' }, { nombre: 'asc' }],
     });
@@ -345,7 +373,7 @@ export class SupervisionService {
       reticula,
       cierres,
     ] = await Promise.all([
-      this.ofertas(consulta.carreraId, grupoIdsPeriodo),
+      this.ofertas(consulta.carreraId, grupoIdsPeriodo, periodo),
       this.ofertas(consulta.carreraId),
       this.prisma.grupo.findMany({
         where: {
@@ -629,7 +657,7 @@ export class SupervisionService {
     ] = await Promise.all([
       this.prisma.horarioMateria.findMany({
         where: {
-          ...horarioVigente,
+          ...horarioDelPeriodo(periodo, getCurrentAcademicPeriod()),
           ...(filtros.docenteId ? { docenteId: filtros.docenteId } : {}),
           ...(filtros.grupoId ? { grupoId: filtros.grupoId } : {}),
           materia: { carreraId: consulta.carreraId },

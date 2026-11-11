@@ -81,7 +81,7 @@ describe('PeriodosService', () => {
 
     expect(periodo).toMatchObject({
       clave: '2026-B',
-      fechaInicio: '2026-07-01',
+      fechaInicio: '2026-08-01',
       fechaFin: '2026-12-31',
       configurado: false,
     });

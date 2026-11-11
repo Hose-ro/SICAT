@@ -1,0 +1,74 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseIntPipe,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import type { AuthenticatedRequest } from '../auth/auth.types';
+import { CicloPeriodoService } from './ciclo-periodo.service';
+import { CerrarPeriodoDto } from './dto/cerrar-periodo.dto';
+
+@ApiTags('Periodos')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('periodos')
+export class CicloPeriodoController {
+  constructor(private ciclo: CicloPeriodoService) {}
+
+  @Get('ciclo')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary: 'Vista previa de cerrar el periodo en curso y abrir el siguiente',
+  })
+  vistaPrevia() {
+    return this.ciclo.vistaPrevia();
+  }
+
+  @Post('ciclo/cerrar')
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary:
+      'Cerrar el periodo en curso y abrir el siguiente (archiva grupos y horarios, sube de semestre a los alumnos)',
+  })
+  cerrar(@Req() req: AuthenticatedRequest, @Body() dto: CerrarPeriodoDto) {
+    return this.ciclo.cerrar(req.user, dto);
+  }
+
+  @Get('historial')
+  @Roles('DOCENTE', 'ADMIN', 'JEFE_CARRERA', 'ALUMNO')
+  @ApiOperation({ summary: 'Periodos cerrados que se pueden consultar' })
+  historial() {
+    return this.ciclo.historialPeriodos();
+  }
+
+  @Get('historial/:clave')
+  @Roles('DOCENTE', 'ADMIN', 'JEFE_CARRERA', 'ALUMNO')
+  @ApiOperation({
+    summary:
+      'Un periodo cerrado en modo lectura: materias del alumno o cursos del docente/jefatura',
+  })
+  detalle(@Req() req: AuthenticatedRequest, @Param('clave') clave: string) {
+    return this.ciclo.detalle(req.user, clave);
+  }
+
+  @Get('historial/:clave/acta')
+  @Roles('DOCENTE', 'ADMIN', 'JEFE_CARRERA')
+  @ApiOperation({ summary: 'Acta de cierre de un curso de un periodo cerrado' })
+  acta(
+    @Req() req: AuthenticatedRequest,
+    @Param('clave') clave: string,
+    @Query('materiaId', ParseIntPipe) materiaId: number,
+    @Query('grupoId', ParseIntPipe) grupoId: number,
+  ) {
+    return this.ciclo.acta(req.user, clave, materiaId, grupoId);
+  }
+}

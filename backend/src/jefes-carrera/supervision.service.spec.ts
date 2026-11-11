@@ -47,6 +47,9 @@ describe('SupervisionService - catálogos de jefatura', () => {
           },
         ]),
       },
+      periodoEscolar: {
+        findMany: jest.fn().mockResolvedValue([{ clave: '2025-B' }]),
+      },
     };
     return {
       prisma,
@@ -195,5 +198,24 @@ describe('SupervisionService - catálogos de jefatura', () => {
 
     expect(contexto.periodos).toContain('2026-B');
     expect(contexto.periodos).not.toContain('Agosto-Diciembre 2026');
+  });
+
+  it('ofrece también los periodos que cerró administración', async () => {
+    const { service } = crearServicio();
+
+    const contexto = await service.contexto(9);
+
+    expect(contexto.periodos).toContain('2025-B');
+  });
+
+  it('en un periodo cerrado cuenta los horarios archivados al cerrarlo', async () => {
+    const { prisma, service } = crearServicio();
+
+    await (service as any).ofertas(1, [20], '2020-A');
+
+    const consulta = prisma.materia.findMany.mock.calls[0][0];
+    expect(consulta.include.horarios.where).toMatchObject({
+      OR: [{ activo: true }, { periodoArchivado: '2020-A' }],
+    });
   });
 });

@@ -101,7 +101,7 @@ export class PeriodosService {
   /**
    * Fechas del periodo en curso para una modalidad. Mientras nadie las haya
    * capturado se devuelve un estimado por el calendario (enero–junio o
-   * julio–diciembre) marcado con `configurado: false`, para que la interfaz
+   * agosto–diciembre) marcado con `configurado: false`, para que la interfaz
    * pida las reales en vez de fingir que las sabe.
    */
   async obtenerActual(
@@ -124,13 +124,15 @@ export class PeriodosService {
       };
     }
 
-    const anio = referencia.getFullYear();
-    const primerSemestre = referencia.getMonth() + 1 <= 6;
+    // El estimado sale de la clave, no de la fecha: en enero puede seguir
+    // abierto el agosto–diciembre anterior.
+    const anio = Number(clave.slice(0, 4));
+    const primerSemestre = clave.endsWith('A');
     return {
       clave,
       modalidad,
       fechaInicio: formatearFechaClave(
-        new Date(anio, primerSemestre ? 0 : 6, 1),
+        new Date(anio, primerSemestre ? 0 : 7, 1),
       ),
       fechaFin: formatearFechaClave(
         new Date(anio, primerSemestre ? 5 : 11, primerSemestre ? 30 : 31),

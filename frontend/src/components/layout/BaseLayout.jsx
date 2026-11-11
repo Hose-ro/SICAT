@@ -8,6 +8,8 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Boxes as CiBoxes, Calendar as CiCalendar, CalendarDays as CiCalendarDate, Moon as CiDark, House as CiHome, LockKeyhole as CiLock, LogOut as CiLogout, Menu as CiMenuBurger, BookOpen as CiRead, Search as CiSearch, School as CiShop, Sun as CiSun, UserRound as CiUser, List as CiViewList } from 'lucide-react'
 import {
   AlertTriangle,
+  Archive,
+  History,
   FileCheck,
   BarChart3,
   NotebookPen,
@@ -42,6 +44,8 @@ const ADMIN_SECCIONES = [
       ['/admin/grupos', 'Grupos y alumnos', CiBoxes],
       ['/admin/horarios', 'Horarios', CiCalendarDate],
       ['/admin/calendario', 'Calendario escolar', CiCalendar],
+      ['/admin/periodo', 'Cierre de periodo', Archive],
+      ['/periodos-anteriores', 'Periodos anteriores', History],
     ],
   },
   {
@@ -190,6 +194,11 @@ export function BaseLayout({ children }) {
                     <span className="nav__label">Horario</span>
                   </NavLink>
 
+                  <NavLink to="/periodos-anteriores" className={navClass} data-tip="Periodos anteriores" hidden={!'Periodos anteriores historial'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+                    <History className="nav__icon" />
+                    <span className="nav__label">Periodos anteriores</span>
+                  </NavLink>
+
                   {/* Antes sólo se llegaba desde Inicio, y sólo cuando había pendientes. */}
                   <span className="nav__section">Atención</span>
                   <NavLink to="/docente/riesgo" className={navClass} data-tip="Alumnos en riesgo" hidden={!'Alumnos en riesgo'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
@@ -208,10 +217,16 @@ export function BaseLayout({ children }) {
               )}
 
               {role === 'ALUMNO' && (
-                <NavLink to="/alumno/horario" className={navClass} data-tip="Horario" hidden={!'Horario'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
-                  <CalendarClock className="nav__icon" />
-                  <span className="nav__label">Horario</span>
-                </NavLink>
+                <>
+                  <NavLink to="/alumno/horario" className={navClass} data-tip="Horario" hidden={!'Horario'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+                    <CalendarClock className="nav__icon" />
+                    <span className="nav__label">Horario</span>
+                  </NavLink>
+                  <NavLink to="/periodos-anteriores" className={navClass} data-tip="Periodos anteriores" hidden={!'Periodos anteriores historial'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+                    <History className="nav__icon" />
+                    <span className="nav__label">Periodos anteriores</span>
+                  </NavLink>
+                </>
               )}
             </>
           )}
@@ -239,6 +254,10 @@ export function BaseLayout({ children }) {
               <NavLink to="/jefe-carrera/materias" className={navClass} data-tip="Materias" hidden={!'Materias oferta retícula'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                 <CiRead className="nav__icon" />
                 <span className="nav__label">Materias</span>
+              </NavLink>
+              <NavLink to="/periodos-anteriores" className={navClass} data-tip="Periodos anteriores" hidden={!'Periodos anteriores historial'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+                <History className="nav__icon" />
+                <span className="nav__label">Periodos anteriores</span>
               </NavLink>
               <span className="nav__section">Coordinación</span>
               <NavLink to="/jefe-carrera/reuniones" className={navClass} data-tip="Reuniones de academia" hidden={!'Reuniones de academia'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>

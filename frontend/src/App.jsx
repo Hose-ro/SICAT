@@ -49,6 +49,8 @@ const TareaForm = lazy(() => import("./pages/docente/TareaForm"));
 const TareaDetalle = lazy(() => import("./pages/docente/TareaDetalle"));
 const MiHorario = lazy(() => import("./pages/docente/MiHorario"));
 const CalendarioEscolar = lazy(() => import("./pages/admin/CalendarioEscolar"));
+const CierrePeriodo = lazy(() => import("./pages/admin/CierrePeriodo"));
+const PeriodosAnteriores = lazy(() => import("./pages/PeriodosAnteriores"));
 const MisGrupos = lazy(() => import("./pages/docente/MisGrupos"));
 const AlumnosRiesgo = lazy(() => import("./pages/docente/AlumnosRiesgo"));
 const Justificantes = lazy(() => import("./pages/docente/Justificantes"));
@@ -203,6 +205,7 @@ function App() {
               element={<NotificacionesHistorial />}
             />
             <Route path="/perfil" element={<MiPerfil />} />
+            <Route path="/periodos-anteriores" element={<PeriodosAnteriores />} />
             <Route element={<RoleGate allowedRoles={["ADMIN", "DOCENTE", "ALUMNO"]} />}>
               <Route path="/materias" element={<Materias />} />
             </Route>
@@ -299,6 +302,7 @@ function App() {
               <Route path="/admin/horarios" element={<HorariosPage />} />
               <Route path="/admin/horarios-importados" element={<Navigate to="/admin/horarios" replace />} />
               <Route path="/admin/calendario" element={<CalendarioEscolar />} />
+              <Route path="/admin/periodo" element={<CierrePeriodo />} />
               <Route path="/admin/academias" element={<AcademiasPage />} />
               <Route
                 path="/admin/academias/:id"

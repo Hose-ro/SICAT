@@ -432,6 +432,29 @@ model SeguimientoNota {
 /// y modalidad: los grupos mixtos empiezan y terminan en fechas distintas a
 /// los escolarizados. Acota hasta dónde se puede capturar asistencia atrasada:
 /// antes de esto el semestre no había empezado.
+enum EstadoPeriodoEscolar {
+  ABIERTO
+  CERRADO
+}
+
+/// Ciclo de vida del periodo escolar (`2026-B`, `2027-A`). El que está
+/// ABIERTO es el periodo en curso para toda la app; mientras no haya ninguno
+/// registrado se deduce por la fecha. Lo abre y lo cierra administración:
+/// al cerrar se archivan grupos y horarios y los alumnos suben de semestre.
+model PeriodoEscolar {
+  clave        String               @id @db.VarChar(10)
+  estado       EstadoPeriodoEscolar @default(ABIERTO)
+  abiertoEn    DateTime             @default(now())
+  abiertoPorId Int?
+  cerradoEn    DateTime?
+  cerradoPorId Int?
+  /// Qué hizo el cierre (conteos) y los titulares de materia que se
+  /// limpiaron, para poder consultarlos después.
+  resumen      Json?
+
+  @@index([estado])
+}
+
 model PeriodoAcademico {
   clave            String
   modalidad        ModalidadGrupo @default(ESCOLARIZADO)
@@ -551,6 +574,9 @@ model HorarioMateria {
   horaFin         String
   semestre        Int?
   activo          Boolean            @default(true)
+  /// Periodo al que perteneció el bloque, si se archivó al cerrar ese
+  /// periodo. Distingue un horario archivado (historia) de uno eliminado.
+  periodoArchivado String?           @db.VarChar(10)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   materia         Materia            @relation(fields: [materiaId], references: [id], onDelete: Cascade)
@@ -564,6 +590,7 @@ model HorarioMateria {
   @@index([docenteId, activo])
   @@index([aulaId, activo])
   @@index([grupoId, activo])
+  @@index([periodoArchivado, docenteId])
 }
 
 model ReticulaMateria {
