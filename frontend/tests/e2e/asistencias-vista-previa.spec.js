@@ -44,7 +44,7 @@ const fila = (dialog, nombre) => dialog.getByRole('row', { name: new RegExp(nomb
 
 test('acumulado: "Ver" abre la vista previa con todas las sesiones y descarga desde ahí', async ({ page }) => {
   await mockReporte(page)
-  await page.goto('/asistencias')
+  await page.goto('/asistencias?vista=historial')
   const card = page.getByRole('region', { name: 'Reporte acumulado hasta hoy' })
   await expect(card.getByLabel('Materia')).toHaveValue('1')
   await expect(card.getByLabel('Grupo (opcional)')).toHaveValue('1')
@@ -87,7 +87,7 @@ test('acumulado: "Ver" abre la vista previa con todas las sesiones y descarga de
 
 test('sesiones registradas: "Ver" muestra sólo esa sesión y descarga el PDF', async ({ page }) => {
   await mockReporte(page)
-  await page.goto('/asistencias')
+  await page.goto('/asistencias?vista=historial')
   await page.getByRole('button', { name: /Historial de clases/ }).click()
 
   const [request] = await Promise.all([

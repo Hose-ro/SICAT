@@ -11,6 +11,8 @@ import { useAsistenciaStore } from '../store/asistenciaStore'
 import SexoBadge from '../components/SexoBadge'
 import VistaPreviaReporteModal from './docente/components/VistaPreviaReporteModal'
 import ReporteAsistenciasCalendario from './docente/components/ReporteAsistenciasCalendario'
+import { Segmentado } from './docente/components/tareas/Controles'
+import { resumenAsistencia } from '../lib/resumenAsistencia'
 
 function formatDate(value) {
   if (!value) return 'Sin fecha'
@@ -79,22 +81,6 @@ function getApiErrorMessage(error, fallback) {
   }
 
   return message || fallback
-}
-
-function StatPill({ label, value, tone = 'slate' }) {
-  const tones = {
-    slate: "bg-muted text-foreground",
-    emerald: "bg-success/18 text-success-foreground",
-    rose: "bg-destructive/18 text-destructive-foreground",
-    amber: "bg-warning/18 text-warning-foreground",
-    sky: "bg-accent text-primary-ink",
-  }
-
-  return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${tones[tone] || tones.slate}`}>
-      {label}: {value}
-    </span>
-  )
 }
 
 function ExportActions({ onVer, onExportPdf, onExportExcel, label, disabled = false, ayudaId }) {
@@ -320,7 +306,7 @@ function ClaseCard({
     acciones = (
       <>
         <Button variant={enfasis} type="button" onClick={onTomarAsistencia}>Pasar lista</Button>
-        <Button variant="outline" type="button" onClick={onFinalizar} className="text-destructive-foreground">Finalizar clase</Button>
+        <Button variant="outline" type="button" onClick={onFinalizar}>Finalizar clase</Button>
       </>
     )
   } else if (sesion?.id) {
@@ -383,7 +369,7 @@ function ClaseCard({
         )}
         {clase.unidadActiva && !suspendida && (
           <Button variant="link" type="button" disabled={ocupado} onClick={() => onFinalizarUnidad(clase.unidadActiva, clase)}
-            className="mt-1 h-auto min-h-0 px-0 text-xs text-muted-foreground hover:text-foreground">
+            className="mt-1 h-auto px-0 text-sm text-muted-foreground hover:text-foreground">
             Finalizar {clase.unidadActiva.nombre}
           </Button>
         )}
@@ -541,10 +527,7 @@ function HistorialTable({ items, onEditar, onVer, onExportarPdf, onExportarExcel
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {item.suspendida ? <span className="rounded-full bg-destructive/18 px-3 py-1 text-xs font-semibold text-destructive-foreground">No requiere lista de asistencia</span> : <>
-                  <StatPill label="A" value={item.resumen?.asistencias ?? 0} tone="emerald" />
-                  <StatPill label="F" value={item.resumen?.faltas ?? 0} tone="rose" />
-                  <StatPill label="R" value={item.resumen?.retardos ?? 0} tone="amber" />
-                  <StatPill label="J" value={item.resumen?.justificados ?? 0} tone="sky" />
+                  <span className="text-sm text-foreground">{resumenAsistencia(item.resumen)}</span>
                   </>}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -569,7 +552,7 @@ function HistorialTable({ items, onEditar, onVer, onExportarPdf, onExportarExcel
                   >
                     PDF
                   </Button>
-                  <Button variant="default"
+                  <Button variant="outline"
                     type="button"
                     onClick={() => onExportarExcel(item)}
                     className="px-3 py-2 text-sm font-medium"
@@ -1333,6 +1316,17 @@ function DocenteAsistenciasView() {
   const [searchParams, setSearchParams] = useSearchParams()
   const materiaInicial = searchParams.get('materia') ?? ''
   const grupoInicial = materiaInicial ? searchParams.get('grupo') ?? '' : ''
+  // Dos trabajos, dos vistas: dar la clase de hoy o consultar lo ya registrado.
+  // Quien llega desde una materia viene a consultar.
+  const vistaPedida = searchParams.get('vista')
+  const vista = vistaPedida === 'historial' || (!vistaPedida && materiaInicial) ? 'historial' : 'hoy'
+  // Un reporte a la vez: el acumulado sale con un clic; el de un día pide elegir más.
+  const [tipoReporte, setTipoReporte] = useState('acumulado')
+  const cambiarVista = (siguiente) => setSearchParams((previos) => {
+    const params = new URLSearchParams(previos)
+    params.set('vista', siguiente)
+    return params
+  }, { replace: true })
   const {
     panelDocente,
     cargarPanelDocente,
@@ -1459,7 +1453,7 @@ function DocenteAsistenciasView() {
   // Quitar ?materia/&grupo recarga todo el historial desde el efecto inicial.
   const verTodoElHistorial = () => {
     setFilters({ materiaId: '', grupoId: '', unidadId: '', fecha: '', semana: '', mes: '' })
-    setSearchParams({}, { replace: true })
+    setSearchParams({ vista: 'historial' }, { replace: true })
   }
 
   const clasesHoy = panelDocente?.clasesHoy ?? []
@@ -1609,9 +1603,10 @@ function DocenteAsistenciasView() {
 
   return (
     <div className="space-y-6">
-      <header>
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Asistencias</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">Inicia tus clases de hoy, pasa lista y consulta el historial.</p>
+        <Segmentado label="Vista de asistencias" value={vista} onChange={cambiarVista}
+          options={[{ value: 'hoy', label: 'Hoy' }, { value: 'historial', label: 'Historial y reportes' }]} />
       </header>
 
       {mensaje && (
@@ -1639,6 +1634,7 @@ function DocenteAsistenciasView() {
         </div>
       )}
 
+      {vista === 'hoy' && (<>
       {/* Una sola lista del día: la clase actual va en su lugar, sin repetirse arriba. */}
       <section aria-labelledby="clases-hoy" className="rounded-[var(--radius-card)] border border-border bg-card px-4 sm:px-6">
         <h2 id="clases-hoy" className="pt-5 text-lg font-semibold text-foreground">Hoy</h2>
@@ -1675,38 +1671,36 @@ function DocenteAsistenciasView() {
         onMarcarTodas={handleMarcarAtrasadas}
         marcandoLote={marcandoLote}
       />
+      </>)}
 
-      <section className="space-y-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-xl font-semibold text-foreground">Historial y reportes</h2>
-          </div>
+      {vista === 'historial' && (
+      <section aria-labelledby="historial-reportes" className="space-y-4">
+        <h2 id="historial-reportes" className="sr-only">Historial y reportes</h2>
+        {estadisticas && (
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">{estadisticas.porcentaje ?? 0} % de asistencia</span>
+            {' · '}{resumenAsistencia(estadisticas, { justificados: 'siempre' })}
+            {' · '}{filters.materiaId ? describirFiltro(filters, { materias, grupos: opcionesFiltros.grupos ?? [] }) : 'todas tus clases del periodo'}
+          </p>
+        )}
 
-          {estadisticas && (
-            <div className="flex flex-wrap gap-2">
-              <StatPill label="A" value={estadisticas.asistencias} tone="emerald" />
-              <StatPill label="F" value={estadisticas.faltas} tone="rose" />
-              <StatPill label="R" value={estadisticas.retardos} tone="amber" />
-              <StatPill label="J" value={estadisticas.justificados} tone="sky" />
-              <StatPill label="%" value={`${estadisticas.porcentaje ?? 0}%`} />
-            </div>
-          )}
-        </div>
+        <Segmentado label="Tipo de reporte" value={tipoReporte} onChange={setTipoReporte}
+          options={[{ value: 'acumulado', label: 'Reporte acumulado' }, { value: 'dia', label: 'Reporte por día' }]} />
 
-        <ReporteAsistenciasCalendario
+        {tipoReporte === 'dia' && <ReporteAsistenciasCalendario
           grupoInicial={grupoInicial}
           materiaInicial={materiaInicial}
           // La vista previa trae su propio filtro; el historial no se toca.
           onVer={setVistaPrevia}
-        />
+        />}
 
-        <ReporteAcumuladoCard
+        {tipoReporte === 'acumulado' && <ReporteAcumuladoCard
           materias={materias}
           materiaSugeridaId={clasePrincipal?.materiaId}
           grupoSugeridoId={clasePrincipal?.grupoId}
           onExport={(formato, { materiaId, grupoId }) => exportar(materiaId, { formato, grupoId })}
           onVer={({ materiaId, grupoId, descripcion }) => setVistaPrevia({ materiaId, opciones: { grupoId }, descripcion })}
-        />
+        />}
 
 
         {opcionesError && (
@@ -1731,6 +1725,7 @@ function DocenteAsistenciasView() {
           onQuitarFiltro={verTodoElHistorial}
         />
       </section>
+      )}
 
       {vistaPrevia && (
         <VistaPreviaReporteModal {...vistaPrevia} onClose={() => setVistaPrevia(null)} />

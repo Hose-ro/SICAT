@@ -58,7 +58,6 @@ export default function ReporteAsistenciasCalendario({ grupoInicial = '', materi
     <section aria-labelledby={`${id}-titulo`} className="min-w-0 rounded-2xl border border-border bg-card">
       <div className="border-b border-border px-4 py-4 sm:px-5">
         <h3 id={`${id}-titulo`} className="flex items-center gap-2 text-base font-semibold text-foreground"><CalendarDays className="size-5 text-primary-ink" aria-hidden="true" /> Reporte por día</h3>
-        <p className="mt-1 text-sm text-muted-foreground">Elige grupo, materia y unidad; después abre el reporte desde el calendario.</p>
       </div>
       <div className="space-y-5 p-4 sm:p-5">
         <div className="grid gap-4 sm:grid-cols-3">

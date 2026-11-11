@@ -31,7 +31,7 @@ test('el ranking de faltas se muestra plegado y se despliega al pulsarlo', async
   })
   expect(lista.ok(), await lista.text()).toBeTruthy()
 
-  await page.goto('/asistencias')
+  await page.goto('/asistencias?vista=historial')
   const toggle = page.getByRole('button', { name: /Ranking de alumnos con más faltas/ })
   await expect(toggle).toBeVisible()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')

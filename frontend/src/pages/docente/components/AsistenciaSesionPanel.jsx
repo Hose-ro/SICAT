@@ -444,9 +444,9 @@ export default function AsistenciaSesionPanel({
 
   return (
     <section aria-label={`Lista de ${sesion.materia?.nombre ?? 'la clase'}`} className={marco}>
-      <header className="flex items-start justify-between gap-3 border-b border-border pb-4">
+      <header className="flex items-start justify-between gap-3 border-b border-border pb-3 sm:pb-4">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold leading-snug text-foreground">{sesion.materia?.nombre}</h2>
+          <h2 className="text-lg font-semibold leading-snug text-foreground sm:text-xl">{sesion.materia?.nombre}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{detalle}</p>
           <p className="text-sm text-muted-foreground">{horario}</p>
         </div>
@@ -474,12 +474,13 @@ export default function AsistenciaSesionPanel({
         </div>
       )}
 
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+      {/* En el teléfono la búsqueda y «Marcar todos» comparten renglón: cada renglón de más es un alumno menos a la vista. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
         {alumnos.length > MINIMO_PARA_BUSCAR && (
-          <label className="relative sm:w-64">
+          <label className="relative min-w-32 flex-1 sm:w-64 sm:flex-none">
             <span className="sr-only">Buscar alumno por nombre o número de control</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <input type="search" value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar alumno"
+            <input type="search" value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar"
               className="h-9 w-full rounded-[10px] border border-input bg-background pl-9 pr-3 text-base text-foreground outline-none transition-[border-color,box-shadow] duration-150 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 sm:text-sm" />
           </label>
         )}
@@ -488,7 +489,7 @@ export default function AsistenciaSesionPanel({
         </Button>
 
         {disponibles.length > 0 && (
-          <div className="flex gap-2 sm:ml-auto">
+          <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
             <select aria-label="Alumno para agregar a esta clase"
               value={alumnoManualId}
               onChange={(event) => setAlumnoManualId(event.target.value)}

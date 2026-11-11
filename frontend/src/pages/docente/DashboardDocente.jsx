@@ -269,7 +269,8 @@ export default function DashboardDocente() {
       {errorClase && <p role="alert" className="mb-4 rounded-xl bg-destructive/18 p-3 text-sm text-destructive-foreground">{errorClase}</p>}
       {guia && <div className="mb-7">{guia}</div>}
       <Recorrido rol="DOCENTE" open={bienvenida} onClose={cerrarBienvenida} />
-      <div className="docente-agenda-grid">
+      {/* En el teléfono el orden es clases → pendientes → reuniones → acciones (dashboard-agenda.css). */}
+      <div className="docente-agenda-grid agenda-hoy-grid">
         <div className="min-w-0 space-y-7">
           <AgendaHoy
             clases={panel?.clasesHoy ?? []}
@@ -281,11 +282,11 @@ export default function DashboardDocente() {
             suspension={panel?.suspensionHoy}
             ahora={ahora}
           />
-          <ProximasReuniones />
+          <ProximasReuniones ocultarVacio />
         </div>
         <aside className="min-w-0 space-y-4" aria-label="Acciones del docente">
-          <AccesosRapidos claseActual={panel?.claseActual} onPasarLista={pasarLista} iniciando={iniciando} />
           <Pendientes pendientes={pendientes} />
+          <AccesosRapidos claseActual={panel?.claseActual} onPasarLista={pasarLista} iniciando={iniciando} />
         </aside>
       </div>
       {/* A todo lo ancho: la tabla lleva una columna por criterio. */}
@@ -495,6 +496,8 @@ function AccesosRapidos({ claseActual, onPasarLista, iniciando }) {
           type="button"
           onClick={acceso.onClick}
           disabled={iniciando && acceso.titulo === 'Pasar lista'}
+          // En el teléfono «Pasar lista» ya está en la barra inferior.
+          data-en-barra={acceso.titulo === 'Pasar lista' || undefined}
           className="agenda-acceso"
         >
           <acceso.icono className="h-5 w-5 text-primary-ink" />
@@ -694,14 +697,14 @@ function Pendientes({ pendientes }) {
   ].filter((fila) => fila.n > 0)
 
   if (!filas.length) return (
-    <article className="flex items-center gap-3 rounded-[var(--radius-card)] border border-border bg-success/18 p-5">
+    <article className="agenda-pendientes flex items-center gap-3 rounded-[var(--radius-card)] border border-border bg-success/18 p-5">
       <Check className="h-5 w-5 shrink-0 text-success-foreground" aria-hidden="true" />
       <div><h2 className="text-sm font-semibold">Estás al día</h2><p className="mt-1 text-xs text-foreground">No hay pendientes por revisar.</p></div>
     </article>
   )
 
   return (
-    <article className="rounded-[var(--radius-card)] border border-border bg-card p-5">
+    <article className="agenda-pendientes rounded-[var(--radius-card)] border border-border bg-card p-5">
       <h2 className="text-sm font-semibold text-foreground">Requiere tu atención</h2>
       <ul className="mt-2 divide-y divide-border">
         {filas.map((fila) => (

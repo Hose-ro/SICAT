@@ -221,9 +221,6 @@ export default function TareaForm() {
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">
           {isEditing ? 'Editar actividad' : 'Nueva actividad'}
         </h1>
-        <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-          Elige el grupo y el tipo de actividad (tarea, práctica, examen…), cómo se entrega y su fecha. Puede quedar en borrador o publicarse.
-        </p>
       </header>
 
       <TaskNotice error={localError || error} />
@@ -398,12 +395,13 @@ export default function TareaForm() {
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
                   <h2 className="text-sm font-semibold text-foreground">Archivos adjuntos</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">Material de referencia o plantilla para el alumnado. PDF, Word o imagen; hasta 12 archivos nuevos de 15 MB cada uno.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">PDF, Word o imagen; hasta 12 archivos de 15 MB cada uno.</p>
                 </div>
-                <label className="inline-flex max-w-full cursor-pointer flex-wrap items-center gap-2 rounded-[10px] border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted">
+                {/* El control nativo se oculta: repetía la etiqueta y en muchos navegadores sale en inglés. Los archivos elegidos se listan abajo. */}
+                <label className="inline-flex max-w-full shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/40">
                   <UploadCloud className="h-4 w-4" />
                   Agregar archivos
-                  <input type="file" multiple accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={handleFileSelect} className="block w-full min-w-0 text-xs" />
+                  <input type="file" multiple accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp" onChange={handleFileSelect} className="sr-only" />
                 </label>
               </div>
 
@@ -459,7 +457,7 @@ export default function TareaForm() {
                 />
                 <div>
                   <p className="text-sm font-semibold text-foreground">{enClase ? 'Tiene fecha de aplicación' : 'Usar fecha límite'}</p>
-                  <p className="text-sm text-muted-foreground">{enClase ? 'El día y la hora en que se aplica en clase. Aparece en el calendario del grupo.' : 'Si se desactiva, la tarea seguirá abierta hasta que la cierres manualmente.'}</p>
+                  <p className="text-sm text-muted-foreground">{enClase ? 'El día y la hora en que se aplica en clase. Aparece en el calendario del grupo.' : 'Sin fecha, queda abierta hasta que la cierres.'}</p>
                 </div>
               </label>
 
@@ -499,7 +497,7 @@ export default function TareaForm() {
                 />
                 <div>
                   <p className="text-sm font-semibold text-foreground">Permitir reenvío</p>
-                  <p className="text-sm text-muted-foreground">Permite actualizar entregas después de la fecha límite mientras la tarea siga abierta. Antes del límite, el alumno puede actualizar su entrega.</p>
+                  <p className="text-sm text-muted-foreground">El alumno puede volver a entregar después del límite mientras la tarea siga abierta.</p>
                 </div>
               </label>}
             </div>

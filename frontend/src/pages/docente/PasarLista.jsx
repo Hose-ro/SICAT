@@ -40,7 +40,8 @@ export default function PasarLista() {
   // <main> ya pone el margen lateral: aquí no se suma otro.
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="mb-4 text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Pasar lista</h1>
+      {/* En el teléfono el título lo dan la barra inferior y la materia: el renglón se le deja a la lista. */}
+      <h1 className="mb-4 text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground max-sm:sr-only">Pasar lista</h1>
       <AsistenciaSesionPanel
         sesionId={Number(sesionId)}
         onClose={regresar}

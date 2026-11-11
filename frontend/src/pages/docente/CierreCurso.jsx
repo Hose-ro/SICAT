@@ -482,7 +482,7 @@ function Estado({ datos, accion, bloqueoCierre, onCerrar, onReabrir, onDescargar
       </div>
       {!cierre && (
         <p className="mt-4 text-xs text-muted-foreground">
-          Las descargas con el curso abierto salen marcadas como preliminares. Es un concentrado para revisar y capturar en el sistema de la escuela; no sustituye el acta oficial.
+          Con el curso abierto las descargas son preliminares; no sustituyen el acta oficial.
         </p>
       )}
     </section>
@@ -510,8 +510,7 @@ function SegundaOportunidad({ datos, borradores, servidor, cerrado, capturaManua
     <section aria-labelledby="segunda-oportunidad" className="rounded-[var(--radius-card)] border border-border bg-card p-5 sm:p-6">
       <h2 id="segunda-oportunidad" className="text-lg font-semibold text-foreground">Segunda oportunidad</h2>
       <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-        Estos alumnos sacaron menos de {datos.aprobatoria} en la unidad. Ponles la calificación de su segunda oportunidad
-        (con {datos.aprobatoria} o más acreditan la unidad) o repruébalos.
+        Con {datos.aprobatoria} o más acreditan la unidad.
         {cerrado
           ? ' El curso está cerrado: reábrelo para cambiar algo.'
           : capturaManual ? ' Sal de la captura manual para editar la segunda oportunidad.' : ''}

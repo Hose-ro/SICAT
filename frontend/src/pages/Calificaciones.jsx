@@ -184,7 +184,7 @@ function ContextoCaptura({ materia, grupo, unidad, listo }) {
     <section
       aria-label="Contexto de captura"
       aria-live="polite"
-      className="sticky top-[var(--alto-topbar,0px)] z-20 flex items-center gap-x-3 gap-y-2 rounded-[var(--radius-card)] border border-l-4 border-border border-l-primary bg-[color-mix(in_oklab,var(--primary)_7%,var(--card))] px-3 py-2 md:flex-wrap md:justify-between md:gap-x-4 md:px-5 md:py-4"
+      className="sticky top-[var(--alto-topbar,0px)] z-20 flex items-center gap-x-3 gap-y-2 rounded-[var(--radius-card)] border border-border bg-[color-mix(in_oklab,var(--primary)_7%,var(--card))] px-3 py-2 md:flex-wrap md:justify-between md:gap-x-4 md:px-5 md:py-4"
     >
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold leading-snug text-foreground md:text-xl">
         {materia.nombre}
@@ -437,7 +437,6 @@ function CapturaTable({ rows, drafts, showGrupo, showUnidad, onDraftChange }) {
         <table className="min-w-full divide-y divide-border text-sm">
           <thead className="bg-background text-left text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
             <tr>
-              <th className="px-4 py-3">No. control</th>
               <th className="px-4 py-3">Alumno</th>
               {showGrupo && <th className="px-4 py-3">Grupo</th>}
               {showUnidad && <th className="px-4 py-3">Unidad</th>}
@@ -454,16 +453,17 @@ function CapturaTable({ rows, drafts, showGrupo, showUnidad, onDraftChange }) {
               const rowKey = getRowKey(row)
               return (
                 <tr key={rowKey} className={drafts[rowKey] ? 'bg-warning/5' : undefined}>
-                  <td className="whitespace-nowrap px-4 py-3 align-top text-muted-foreground">{row.alumno?.numeroControl || '-'}</td>
-                  <td className="min-w-[14rem] px-4 py-3 align-top font-medium text-foreground">
+                  {/* El número de control va bajo el nombre: una columna menos y «Observación» cabe a 1280 px. */}
+                  <td className="min-w-[12rem] px-4 py-3 align-top font-medium text-foreground">
                     <span className="flex items-center gap-2">
                       <SexoBadge sexo={row.alumno?.sexo} />
                       {row.alumno?.nombre}
                     </span>
+                    <span className="mt-0.5 block text-xs font-normal tabular-nums text-muted-foreground">{row.alumno?.numeroControl || 'Sin número de control'}</span>
                   </td>
                   {showGrupo && <td className="whitespace-nowrap px-4 py-3 align-top">{row.grupo?.nombre || '-'}</td>}
                   {showUnidad && <td className="whitespace-nowrap px-4 py-3 align-top">{row.unidad?.nombre || '-'}</td>}
-                  <td className="min-w-[11rem] px-4 py-3 align-top">
+                  <td className="min-w-[8rem] px-4 py-3 align-top">
                     <CalificacionInput row={row} drafts={drafts} conUnidad={showUnidad} columna="lista" onDraftChange={onDraftChange} />
                   </td>
                   <td className="min-w-[7rem] px-4 py-3 align-top">
@@ -976,9 +976,6 @@ function DocenteCalificaciones() {
             <p className="text-sm text-muted-foreground">
               Promedio general{' '}
               <span className="text-lg font-semibold tabular-nums text-foreground">{formatGrade(metrics.promedioGeneral)}</span>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Verde: aprobado, {CALIFICACION_APROBATORIA} o más · Rojo: reprobado, menos de {CALIFICACION_APROBATORIA}.
             </p>
           </div>
           <FiltroDesempeno className="mt-3" resumen={resumenDesempeno(vista === 'lista' ? rowsLista : rows)} value={estadoFiltro ?? 'TODOS'}

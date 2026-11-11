@@ -24,6 +24,8 @@ export default function ProximasReuniones({
   enlaceReunion = (reunion) => `/docente/reuniones?reunion=${reunion.id}`,
   tituloVacio = 'No tienes reuniones de academia próximas',
   descripcionVacio = 'Cuando tu jefe de carrera convoque una, aparecerá aquí.',
+  // En el Inicio del docente un panel vacío sólo empuja hacia abajo lo que sí pide atención.
+  ocultarVacio = false,
 }) {
   // null mientras carga: así no parpadea el estado vacío.
   const [proximas, setProximas] = useState(null)
@@ -38,11 +40,11 @@ export default function ProximasReuniones({
   }, [reuniones])
 
   const lista = reuniones === undefined ? proximas : reuniones === null ? null : separarReuniones(reuniones).proximas
-  if (!lista) return null
+  if (!lista || (ocultarVacio && lista.length === 0)) return null
   const [siguiente, ...despues] = lista
 
   return (
-    <article className="rounded-[var(--radius-card)] border border-border bg-card p-5">
+    <article className="agenda-reuniones rounded-[var(--radius-card)] border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-semibold tracking-tight text-foreground">Reuniones de academia</h2>
         <Link to={enlaceTodas} className="inline-flex items-center gap-2 text-xs font-medium text-primary-ink">

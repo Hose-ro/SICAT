@@ -4,7 +4,6 @@ import { confirmAction } from '@/lib/feedback'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  BookOpen,
   CalendarClock,
   KeyRound,
   Pencil,
@@ -269,11 +268,8 @@ function TarjetaGrupo({
           </span>
         )}
         <span
-          className={`rounded-full px-2.5 py-1 ${
-            grupo.agregado
-              ? 'bg-muted text-muted-foreground'
-              : "bg-success/22 text-success-foreground"
-          }`}
+          // De dónde viene el grupo es un dato, no un estado: sin color.
+          className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
         >
           {grupo.agregado ? 'Agregado por ti' : 'De tu horario'}
         </span>
@@ -321,16 +317,6 @@ function TarjetaGrupo({
         >
           Ver alumnos
         </Button>
-        {grupo.materias?.length > 0 && (
-          <Button variant="outline"
-            type="button"
-            onClick={onVerMaterias}
-            className="inline-flex items-center gap-1.5 border px-3 py-2 text-sm font-medium"
-          >
-            <BookOpen className="h-4 w-4" />
-            Ver materias
-          </Button>
-        )}
         {grupo.agregado && (
           <Button variant="ghost"
             type="button"

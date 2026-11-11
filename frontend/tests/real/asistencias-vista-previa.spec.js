@@ -8,7 +8,7 @@ test('el docente ve el acumulado en pantalla antes de descargarlo', async ({ pag
   const materia = await materiaE2E(page)
   const grupo = materia.grupos[0]
 
-  await page.goto('/asistencias')
+  await page.goto('/asistencias?vista=historial')
   const card = page.getByRole('region', { name: 'Reporte acumulado hasta hoy' })
   await expect(card.getByLabel('Grupo (opcional)')).toHaveValue(String(grupo.id))
 

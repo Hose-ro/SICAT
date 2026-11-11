@@ -8,7 +8,7 @@ test('el docente descarga el acumulado de la materia sin aplicar filtros', async
   const materia = await materiaE2E(page)
   const grupo = materia.grupos[0]
 
-  await page.goto('/asistencias')
+  await page.goto('/asistencias?vista=historial')
   const card = page.getByRole('region', { name: 'Reporte acumulado hasta hoy' })
   await card.scrollIntoViewIfNeeded()
 

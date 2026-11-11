@@ -7,8 +7,9 @@ import api from '../../api/axios'
 
 const ESTADO_UNIDAD = {
   PENDIENTE: "bg-muted text-foreground",
-  ACTIVA: "bg-success/18 text-success-foreground",
-  FINALIZADA: "bg-accent text-primary-ink",
+  // Mismos tonos que en Tareas: en curso en azul, finalizada en verde.
+  ACTIVA: "bg-accent text-primary-ink",
+  FINALIZADA: "bg-success/18 text-success-foreground",
 }
 
 function formatDate(value) {

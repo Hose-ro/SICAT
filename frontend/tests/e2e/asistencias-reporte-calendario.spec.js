@@ -40,7 +40,8 @@ for (const vista of [{ ancho: 1280, alto: 900 }, { ancho: 390, alto: 844 }]) {
   test(`reporte por día: grupo → materia → unidad → día abre la vista previa (${vista.ancho}px)`, async ({ page }) => {
     await page.setViewportSize({ width: vista.ancho, height: vista.alto })
     await mockCalendario(page)
-    await page.goto('/asistencias')
+    await page.goto('/asistencias?vista=historial')
+    await page.getByRole('radio', { name: 'Reporte por día' }).click()
     const card = page.getByRole('region', { name: 'Reporte por día' })
     await expect(card.getByLabel('Materia')).toBeDisabled()
 
@@ -72,7 +73,8 @@ for (const vista of [{ ancho: 1280, alto: 900 }, { ancho: 390, alto: 844 }]) {
 
 test('reporte por día: una unidad sin sesiones lo dice en lugar de mostrar un calendario vacío', async ({ page }) => {
   await mockCalendario(page)
-  await page.goto('/asistencias')
+  await page.goto('/asistencias?vista=historial')
+  await page.getByRole('radio', { name: 'Reporte por día' }).click()
   const card = page.getByRole('region', { name: 'Reporte por día' })
   await card.getByLabel('Grupo').selectOption('1')
   await card.getByLabel('Materia').selectOption('1')
@@ -85,7 +87,8 @@ test('reporte por día: abrir un día no deja el historial filtrado a esa fecha'
   await mockCalendario(page)
   const historiales = []
   page.on('request', (req) => { if (req.url().includes('/asistencias/historial')) historiales.push(new URL(req.url()).search) })
-  await page.goto('/asistencias')
+  await page.goto('/asistencias?vista=historial')
+  await page.getByRole('radio', { name: 'Reporte por día' }).click()
   const card = page.getByRole('region', { name: 'Reporte por día' })
   await card.getByLabel('Grupo').selectOption('1')
   await card.getByLabel('Materia').selectOption('1')
@@ -105,6 +108,6 @@ test('historial: al llegar desde una materia avisa del filtro y permite ver todo
     page.getByRole('button', { name: 'Ver todo el historial' }).click(),
   ])
   expect(new URL(request.url()).search).toBe('')
-  await expect(page).toHaveURL(/\/asistencias$/)
+  await expect(page).toHaveURL(/\/asistencias\?vista=historial$/)
   await expect(page.getByText('Mostrando sólo:')).toHaveCount(0)
 })
