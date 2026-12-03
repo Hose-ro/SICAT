@@ -1,13 +1,12 @@
-import { Button } from '@/components/ui/button'
+import { ArrowRight, Info, LoaderCircle } from "lucide-react";
+import "./activar-cuenta.css";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
-import AuthPageShell from "../components/auth/AuthPageShell";
+import AccessField from "../components/auth/AccessField";
+import AccessLayout from "../components/auth/AccessLayout";
 import { AVISO_PRIVACIDAD } from "../lib/avisoPrivacidad";
 import { useAuthStore } from "../store/authStore";
-
-const CAMPO =
-  "h-12 w-full rounded-lg border border-input bg-background px-4 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function mensajeError(error, fallback) {
   const message = error?.response?.data?.message;
@@ -77,146 +76,102 @@ export default function ActivarCuenta() {
 
   if (activada) {
     return (
-      <AuthPageShell title="Cuenta activada">
-        <div className="space-y-5">
-          <p
-            aria-live="polite"
-            className="rounded-lg bg-success/18 p-4 text-sm text-success-foreground"
-          >
-            Tu cuenta está lista. Inicia sesión con tu número de control y la
-            contraseña que elegiste.
+      <AccessLayout title="Cuenta activada" variant="confirmation">
+        <div className="access-form">
+          <p role="status" className="access-message access-message-success">
+            Entra con tu número de control y la contraseña que elegiste.
           </p>
-          <Link
-            to="/login"
-            className="inline-flex h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
-          >
-            Iniciar sesión
-          </Link>
+          <Link to="/login" className="access-submit">Iniciar sesión</Link>
         </div>
-      </AuthPageShell>
+      </AccessLayout>
     );
   }
 
   return (
-    <AuthPageShell
-      title="Activar mi cuenta"
-      subtitle="Tu escuela ya creó tu perfil. Escribe tu número de control y el código de activación que te entregaron, y elige tu contraseña."
-    >
-      <form onSubmit={submit} className="space-y-4">
-        <div className="space-y-2">
-          <label htmlFor="numero-control" className="text-sm font-medium text-foreground">
-            Número de control
-          </label>
-          <input
-            id="numero-control"
-            required
-            maxLength={30}
-            autoComplete="username"
-            autoCapitalize="characters"
-            value={form.numeroControl}
-            onChange={cambiar("numeroControl")}
-            placeholder="225Q0103"
-            className={`${CAMPO} uppercase placeholder:normal-case`}
-          />
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="codigo" className="text-sm font-medium text-foreground">
-            Código de activación
-          </label>
-          <input
-            id="codigo"
-            required
-            minLength={8}
-            maxLength={12}
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            spellCheck={false}
-            value={form.codigo}
-            onChange={cambiar("codigo")}
-            placeholder="K7P2-M9QX"
-            aria-describedby="codigo-ayuda"
-            className={`${CAMPO} font-mono tracking-widest uppercase`}
-          />
-          <p id="codigo-ayuda" className="text-xs text-muted-foreground">
-            Si no lo tienes o ya no funciona, pídelo en servicios escolares o a tu tutor.
+    <AccessLayout title="Activa tu cuenta">
+      <form onSubmit={submit} className="access-form" aria-busy={loading}>
+        <fieldset className="access-fields" disabled={loading}>
+          <div className="access-field-grid">
+            <AccessField
+              id="numero-control"
+              label="Número de control"
+              required
+              maxLength={30}
+              autoComplete="username"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="Ej. 225Q0103"
+              value={form.numeroControl}
+              onChange={cambiar("numeroControl")}
+            />
+            <AccessField
+              id="codigo"
+              label="Código de activación"
+              required
+              minLength={8}
+              maxLength={12}
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="Ej. K7P2-M9QX"
+              aria-describedby="codigo-ayuda"
+              value={form.codigo}
+              onChange={cambiar("codigo")}
+            />
+          </div>
+          <p id="codigo-ayuda" className="activation-help">
+            <Info size={16} aria-hidden="true" />
+            Pide tu código en servicios escolares o a tu tutor.
           </p>
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="new-password" className="text-sm font-medium text-foreground">
-            Nueva contraseña
-          </label>
-          <input
-            id="new-password"
-            type="password"
-            required
-            minLength={8}
-            maxLength={72}
-            autoComplete="new-password"
-            value={form.password}
-            onChange={cambiar("password")}
-            aria-describedby="password-ayuda"
-            className={CAMPO}
-          />
-          <p id="password-ayuda" className="text-xs text-muted-foreground">Mínimo 8 caracteres.</p>
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="password-confirmation" className="text-sm font-medium text-foreground">
-            Confirmar contraseña
-          </label>
-          <input
-            id="password-confirmation"
-            type="password"
-            required
-            minLength={8}
-            maxLength={72}
-            autoComplete="new-password"
-            value={form.confirmacion}
-            onChange={cambiar("confirmacion")}
-            className={CAMPO}
-          />
-        </div>
-        <label htmlFor="acepta-aviso" className="flex items-start gap-3 text-sm text-foreground">
-          <input
-            id="acepta-aviso"
-            type="checkbox"
-            checked={aceptaAviso}
-            onChange={(event) => setAceptaAviso(event.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-primary"
-          />
-          <span>
-            He leído y acepto el{" "}
-            {/* En otra pestaña, para no perder lo que ya escribió. */}
-            <Link
-              to="/aviso-privacidad"
-              target="_blank"
-              rel="noopener"
-              className="font-medium text-primary-ink underline"
-            >
+          <div className="access-field-grid access-password-grid">
+            <AccessField
+              id="new-password"
+              label="Nueva contraseña"
+              type="password"
+              required
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              placeholder="Mínimo 8 caracteres"
+              value={form.password}
+              onChange={cambiar("password")}
+            />
+            <AccessField
+              id="password-confirmation"
+              label="Confirmar contraseña"
+              type="password"
+              required
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              value={form.confirmacion}
+              onChange={cambiar("confirmacion")}
+            />
+          </div>
+          <div className="activation-consent">
+            <label htmlFor="acepta-aviso">
+              <input
+                id="acepta-aviso"
+                type="checkbox"
+                aria-label="He leído y acepto el aviso de privacidad"
+                checked={aceptaAviso}
+                onChange={(event) => setAceptaAviso(event.target.checked)}
+              />
+              <span>He leído y acepto el</span>
+            </label>
+            <Link to="/aviso-privacidad" target="_blank" rel="noopener" className="access-text-link">
               aviso de privacidad
             </Link>
-            .
-          </span>
-        </label>
-        {error && (
-          <div role="alert" className="rounded-lg bg-destructive/18 p-3 text-sm text-destructive-foreground">
-            {error}
           </div>
-        )}
-        <Button
-          variant="default"
-          type="submit"
-          disabled={loading}
-          className="h-12 w-full px-4 text-sm font-semibold disabled:opacity-60"
-        >
-          {loading ? "Activando..." : "Activar mi cuenta"}
-        </Button>
-        <p className="text-center text-sm text-muted-foreground">
-          ¿Ya activaste tu cuenta?{" "}
-          <Link to="/login" className="font-medium text-primary-ink hover:underline">
-            Inicia sesión
-          </Link>
-        </p>
+        </fieldset>
+        {error && <div role="alert" className="access-message access-message-error">{error}</div>}
+        <button type="submit" disabled={loading} className="access-submit">
+          {loading ? "Activando cuenta…" : "Activar mi cuenta"}
+          {loading
+            ? <LoaderCircle size={18} className="activation-spinner" aria-hidden="true" />
+            : <ArrowRight size={18} aria-hidden="true" />}
+        </button>
       </form>
-    </AuthPageShell>
+    </AccessLayout>
   );
 }

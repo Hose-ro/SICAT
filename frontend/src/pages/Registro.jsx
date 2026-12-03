@@ -1,24 +1,8 @@
-import { Button } from '@/components/ui/button'
 import { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import {
-  BookOpen,
-  ChevronDown,
-  Eye,
-  EyeOff,
-  GraduationCap,
-  Hash,
-  Layers3,
-  Lock,
-  Mail,
-  MoonStar,
-  Phone,
-  SunMedium,
-  User,
-} from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
-import BrandMark from "../components/branding/BrandMark";
-import { useThemeStore } from "../store/useThemeStore";
+import AccessField from "../components/auth/AccessField";
+import AccessLayout from "../components/auth/AccessLayout";
 import { EMAIL_AUTH_ENABLED } from "../lib/authFeatures";
 
 export default function Registro() {
@@ -37,13 +21,16 @@ export default function Registro() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const dark = useThemeStore((s) => s.isDark);
-  const toggleDark = useThemeStore((s) => s.toggle);
+  const [careerError, setCareerError] = useState("");
 
   useEffect(() => {
-    api.get("/carreras").then((r) => setCarreras(r.data));
+    const request = new AbortController();
+    api.get("/carreras", { signal: request.signal })
+      .then(({ data }) => setCarreras(data))
+      .catch(() => {
+        if (!request.signal.aborted) setCareerError("No se pudieron cargar las carreras. Recarga la página para volver a intentar.");
+      });
+    return () => request.abort();
   }, []);
 
   const updateField = (field) => (e) => {
@@ -87,342 +74,114 @@ export default function Registro() {
     }
   };
 
-  const labelClass = "block text-sm font-medium text-foreground";
-  const inputClass =
-    "h-14 w-full rounded-2xl border border-input bg-background px-12 pr-4 text-sm text-foreground outline-none transition-[color,background-color,border-color,opacity,transform] duration-200 placeholder:text-muted-foreground hover:border-primary/45 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40";
-  const iconClass =
-    "pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary-ink";
-  const selectClass = `${inputClass} appearance-none`;
-
   return (
-    <div className="relative isolate min-h-screen overflow-hidden bg-background transition-colors duration-300">
-
-      <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">
-        <Button variant="outline"
-          type="button"
-          onClick={toggleDark}
-          className="inline-flex items-center gap-2 border px-4 py-2 text-sm font-medium shadow-sm duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-          aria-label={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-          aria-pressed={dark}
-        >
-          {dark ? (
-            <SunMedium className="h-4 w-4" />
-          ) : (
-            <MoonStar className="h-4 w-4" />
+    <AccessLayout title="Solicita tu registro" subtitle="La administración revisará tu solicitud.">
+      <form onSubmit={handleSubmit} className="access-form" aria-busy={loading}>
+        <fieldset className="access-fields" disabled={loading}>
+          <AccessField
+            id="nombre"
+            label="Nombre completo"
+            required
+            maxLength={120}
+            autoComplete="name"
+            value={form.nombre}
+            onChange={updateField("nombre")}
+          />
+          <div className="access-field-grid">
+            <AccessField
+              id="numeroControl"
+              label="Número de control"
+              required
+              pattern="[A-Za-z0-9]+"
+              title="Sólo letras y números, sin espacios"
+              autoComplete="username"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="Ej. 225Q0103"
+              value={form.numeroControl}
+              onChange={updateField("numeroControl")}
+            />
+            <AccessField
+              id="semestre"
+              label="Semestre"
+              required
+              value={form.semestre}
+              onChange={updateField("semestre")}
+            >
+              <option value="">Seleccionar</option>
+              {Array.from({ length: 12 }, (_, index) => index + 1).map((semestre) => (
+                <option key={semestre} value={semestre}>{semestre}.º semestre</option>
+              ))}
+            </AccessField>
+          </div>
+          <AccessField
+            id="carreraId"
+            label="Carrera"
+            required
+            aria-describedby={careerError ? "career-error" : undefined}
+            value={form.carreraId}
+            onChange={updateField("carreraId")}
+          >
+            <option value="">Seleccionar</option>
+            {carreras.map((carrera) => (
+              <option key={carrera.id} value={carrera.id}>{carrera.nombre}</option>
+            ))}
+          </AccessField>
+          {careerError && (
+            <p id="career-error" role="alert" className="access-message access-message-error">{careerError}</p>
           )}
-          <span>{dark ? "Modo claro" : "Modo oscuro"}</span>
-        </Button>
-      </div>
-
-      <div className="relative mx-auto grid min-h-screen w-full max-w-7xl items-center gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:gap-14 lg:px-8">
-        <section className="hidden lg:flex lg:flex-col lg:justify-center">
-          <div className="max-w-xl space-y-8">
-            <div className="inline-flex items-center gap-4">
-              <BrandMark className="h-20 w-20 shrink-0 object-contain" />
-              <div>
-                <h1 className="text-5xl font-bold tracking-tight text-foreground">
-                  SICAT
-                </h1>
-                <p className="mt-1 text-base text-muted-foreground">
-                  Sistema de Control de Asistencias y Tareas
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              <p className="max-w-lg text-lg leading-8 text-muted-foreground">
-                Regístrate como alumno para consultar tus horarios, materias,
-                asistencias y tareas
-              </p>
-            </div>
+          {EMAIL_AUTH_ENABLED && (
+            <AccessField
+              id="email"
+              label="Correo electrónico"
+              type="email"
+              required
+              maxLength={254}
+              autoComplete="email"
+              value={form.email}
+              onChange={updateField("email")}
+            />
+          )}
+          <AccessField
+            id="telefono"
+            label="Teléfono (opcional)"
+            type="tel"
+            autoComplete="tel"
+            maxLength={20}
+            value={form.telefono}
+            onChange={updateField("telefono")}
+          />
+          <div className="access-field-grid access-password-grid">
+            <AccessField
+              id="password"
+              label="Nueva contraseña"
+              type="password"
+              required
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              placeholder="Mínimo 8 caracteres"
+              value={form.password}
+              onChange={updateField("password")}
+            />
+            <AccessField
+              id="confirmar"
+              label="Confirmar contraseña"
+              type="password"
+              required
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
+              value={form.confirmar}
+              onChange={updateField("confirmar")}
+            />
           </div>
-        </section>
-
-        <section className="w-full">
-          <div className="mx-auto max-w-3xl lg:max-w-none">
-            <div className="mb-8 text-center lg:hidden">
-              <div className="mb-4 inline-flex items-center gap-3">
-                <BrandMark className="h-14 w-14 shrink-0 object-contain" />
-                <div className="text-left">
-                  <h1 className="text-3xl font-bold tracking-tight text-foreground">
-                    SICAT
-                  </h1>
-                  <p className="text-sm text-muted-foreground">
-                    Registro de alumnos
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="relative overflow-hidden rounded-[32px] border border-border bg-card shadow-lg">
-              <div className="relative p-6 sm:p-8 lg:p-10">
-                <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="space-y-2">
-                    <h1 className="text-2xl font-semibold text-foreground">
-                      Crear cuenta
-                    </h1>
-                  </div>
-                  <span className="inline-flex rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-primary-ink">
-                    * Campos obligatorios
-                  </span>
-                </div>
-
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div className="grid gap-4 md:grid-cols-2">
-                    <div className="space-y-2 md:col-span-2">
-                      <label htmlFor="nombre" className={labelClass}>
-                        Nombre completo *
-                      </label>
-                      <div className="group relative">
-                        <User className={iconClass} />
-                        <input
-                          id="nombre"
-                          required
-                          maxLength={120}
-                          autoComplete="name"
-                          value={form.nombre}
-                          onChange={updateField("nombre")}
-                          placeholder="Juan Pérez García"
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label htmlFor="numeroControl" className={labelClass}>
-                        Número de control *
-                      </label>
-                      <div className="group relative">
-                        <Hash className={iconClass} />
-                        <input
-                          id="numeroControl"
-                          required
-                          pattern="[A-Za-z0-9]+"
-                          title="Sólo letras y números, sin espacios"
-                          value={form.numeroControl}
-                          onChange={updateField("numeroControl")}
-                          placeholder="225Q0103"
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label htmlFor="semestre" className={labelClass}>
-                        Semestre *
-                      </label>
-                      <div className="group relative">
-                        <Layers3 className={iconClass} />
-                        <select
-                          id="semestre"
-                          required
-                          value={form.semestre}
-                          onChange={updateField("semestre")}
-                          className={selectClass}
-                        >
-                          <option value="">Selecciona</option>
-                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((s) => (
-                            <option key={s} value={s}>
-                              {s}°
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 md:col-span-2">
-                      <label htmlFor="carreraId" className={labelClass}>
-                        Carrera *
-                      </label>
-                      <div className="group relative">
-                        <BookOpen className={iconClass} />
-                        <select
-                          id="carreraId"
-                          required
-                          value={form.carreraId}
-                          onChange={updateField("carreraId")}
-                          className={selectClass}
-                        >
-                          <option value="">Selecciona una carrera</option>
-                          {carreras.map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.nombre}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                      </div>
-                    </div>
-
-                    {EMAIL_AUTH_ENABLED && (
-                      <div className="space-y-2">
-                        <label htmlFor="email" className={labelClass}>
-                          Correo electrónico *
-                        </label>
-                        <div className="group relative">
-                          <Mail className={iconClass} />
-                          <input
-                            id="email"
-                            type="email"
-                            required
-                            maxLength={254}
-                            autoComplete="email"
-                            value={form.email}
-                            onChange={updateField("email")}
-                            placeholder="juan@ejemplo.com"
-                            className={inputClass}
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="space-y-2">
-                      <label htmlFor="telefono" className={labelClass}>
-                        Teléfono
-                      </label>
-                      <div className="group relative">
-                        <Phone className={iconClass} />
-                        <input
-                          id="telefono"
-                          type="tel"
-                          autoComplete="tel"
-                          maxLength={20}
-                          value={form.telefono}
-                          onChange={updateField("telefono")}
-                          placeholder="6441234567"
-                          className={inputClass}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label htmlFor="password" className={labelClass}>
-                        Contraseña *
-                      </label>
-                      <div className="group relative">
-                        <Lock className={iconClass} />
-                        <input
-                          id="password"
-                          required
-                          minLength={8}
-                          maxLength={72}
-                          type={showPassword ? "text" : "password"}
-                          autoComplete="new-password"
-                          value={form.password}
-                          onChange={updateField("password")}
-                          placeholder="Mínimo 8 caracteres"
-                          className={`${inputClass} pr-12`}
-                        />
-                        <Button variant="ghost"
-                          type="button"
-                          aria-label={
-                            showPassword
-                              ? "Ocultar contraseña"
-                              : "Mostrar contraseña"
-                          }
-                          onClick={() => setShowPassword((value) => !value)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="h-5 w-5" />
-                          ) : (
-                            <Eye className="h-5 w-5" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label htmlFor="confirmar" className={labelClass}>
-                        Confirmar contraseña *
-                      </label>
-                      <div className="group relative">
-                        <Lock className={iconClass} />
-                        <input
-                          id="confirmar"
-                          required
-                          minLength={8}
-                          maxLength={72}
-                          type={showConfirm ? "text" : "password"}
-                          autoComplete="new-password"
-                          value={form.confirmar}
-                          onChange={updateField("confirmar")}
-                          placeholder="Repite tu contraseña"
-                          className={`${inputClass} pr-12`}
-                        />
-                        <Button variant="ghost"
-                          type="button"
-                          aria-label={
-                            showConfirm
-                              ? "Ocultar confirmación"
-                              : "Mostrar confirmación"
-                          }
-                          onClick={() => setShowConfirm((value) => !value)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-primary-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
-                        >
-                          {showConfirm ? (
-                            <EyeOff className="h-5 w-5" />
-                          ) : (
-                            <Eye className="h-5 w-5" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl border border-primary/20 bg-primary/10 p-4">
-                    <div className="flex items-start gap-3">
-                      <GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-primary-ink" />
-                      <div className="space-y-1 text-sm">
-                        <p className="text-foreground">
-                          Usa tu{" "}
-                          <span className="font-semibold">
-                            número de control
-                          </span>{" "}
-                          y selecciona correctamente carrera y semestre para
-                          ligar tu perfil académico.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {error && (
-                    <div
-                      role="alert"
-                      className="rounded-2xl border border-destructive/40 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground"
-                    >
-                      {error}
-                    </div>
-                  )}
-
-                  <Button variant="default"
-                    type="submit"
-                    disabled={loading}
-                    className="group relative flex h-14 w-full items-center justify-center overflow-hidden px-4 text-sm font-semibold shadow-[0_8px_24px_var(--primary-glow)] duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-70"
-                  >
-                    <span className="relative z-10">
-                      {loading ? "Registrando..." : "Crear cuenta"}
-                    </span>
-                  </Button>
-                </form>
-
-                <div className="mt-6 space-y-3 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    ¿Ya tienes cuenta?{" "}
-                    <Link
-                      to="/login"
-                      className="font-medium text-primary-ink transition-colors hover:text-primary-strong hover:underline"
-                    >
-                      Inicia sesión
-                    </Link>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
+        </fieldset>
+        {error && <p role="alert" className="access-message access-message-error">{error}</p>}
+        <button type="submit" disabled={loading} className="access-submit">
+          {loading ? "Enviando solicitud…" : "Enviar solicitud"}
+        </button>
+      </form>
+    </AccessLayout>
   );
 }
