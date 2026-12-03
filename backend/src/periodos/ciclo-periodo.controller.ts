@@ -50,6 +50,27 @@ export class CicloPeriodoController {
     return this.ciclo.historialPeriodos();
   }
 
+  @Get('kardex')
+  @Roles('ALUMNO')
+  @ApiOperation({
+    summary: 'Kárdex del alumno: sus materias de todos los periodos cerrados',
+  })
+  miKardex(@Req() req: AuthenticatedRequest) {
+    return this.ciclo.kardex(req.user, req.user.id);
+  }
+
+  @Get('kardex/:alumnoId')
+  @Roles('ADMIN', 'JEFE_CARRERA')
+  @ApiOperation({
+    summary: 'Kárdex de un alumno (jefatura: sólo de sus carreras)',
+  })
+  kardex(
+    @Req() req: AuthenticatedRequest,
+    @Param('alumnoId', ParseIntPipe) alumnoId: number,
+  ) {
+    return this.ciclo.kardex(req.user, alumnoId);
+  }
+
   @Get('historial/:clave')
   @Roles('DOCENTE', 'ADMIN', 'JEFE_CARRERA', 'ALUMNO')
   @ApiOperation({

@@ -613,6 +613,73 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
     return { ...base, cursos: await this.cursosVisibles(actor, clave) };
   }
 
+  /**
+   * Kárdex: todas las materias del alumno en los periodos cerrados, con su
+   * resultado del acta. El alumno ve el suyo; la jefatura, los de sus
+   * carreras; administración, cualquiera.
+   */
+  async kardex(actor: Actor, alumnoId: number) {
+    if (actor.rol === 'ALUMNO' && actor.id !== alumnoId)
+      throw new ForbiddenException('Sólo puedes ver tu propio kárdex');
+    if (actor.rol === 'DOCENTE')
+      throw new ForbiddenException('No tienes acceso a esta consulta');
+    const alumno = await this.prisma.usuario.findFirst({
+      where: { id: alumnoId, rol: 'ALUMNO' },
+      select: {
+        id: true,
+        nombre: true,
+        numeroControl: true,
+        semestre: true,
+        carreraId: true,
+        carrera: { select: { nombre: true } },
+      },
+    });
+    if (!alumno) throw new NotFoundException('Alumno no encontrado');
+    if (
+      actor.rol === 'JEFE_CARRERA' &&
+      !(await this.carrerasDelJefe(actor.id)).includes(alumno.carreraId ?? -1)
+    )
+      throw new ForbiddenException('El alumno no es de tus carreras');
+
+    const periodos = (
+      await Promise.all(
+        (await this.historialPeriodos()).map(async ({ clave, etiqueta }) => ({
+          clave,
+          etiqueta,
+          materias: await this.materiasDelAlumno(alumno.id, clave),
+        })),
+      )
+    ).filter((periodo) => periodo.materias.length);
+    const resultados = periodos.flatMap((p) =>
+      p.materias.map((m) => m.resultado),
+    );
+    const finales = resultados
+      .filter((r) => r?.estado === 'ACREDITADO' && typeof r.final === 'number')
+      .map((r) => r!.final as number);
+    return {
+      alumno: {
+        id: alumno.id,
+        nombre: alumno.nombre,
+        numeroControl: alumno.numeroControl,
+        semestre: alumno.semestre,
+        carrera: alumno.carrera?.nombre ?? null,
+      },
+      periodos,
+      resumen: {
+        cursadas: resultados.length,
+        acreditadas: finales.length,
+        noAcreditadas: resultados.filter((r) => r?.estado === 'NO_ACREDITADO')
+          .length,
+        // Promedio de las acreditadas, como el kárdex institucional.
+        promedio: finales.length
+          ? Math.round(
+              (finales.reduce((t, v) => t + v, 0) / finales.length) * 10,
+            ) / 10
+          : null,
+      },
+    };
+  }
+
   private async carrerasDelJefe(usuarioId: number) {
     const asignaciones = await this.prisma.jefeCarreraAsignacion.findMany({
       where: { usuarioId, activa: true },

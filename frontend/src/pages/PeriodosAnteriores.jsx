@@ -3,62 +3,14 @@ import api from '@/api/axios'
 import Modal from '@/components/Modal'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/authStore'
+import Kardex, { MateriasAlumno, Resultado } from '@/components/Kardex'
+
+const KARDEX = { clave: 'KARDEX', etiqueta: 'Kárdex' }
 
 const plural = (n, uno, varios = `${uno}s`) => `${n} ${n === 1 ? uno : varios}`
 
-const NIVEL = {
-  EXCELENTE: 'Excelente',
-  NOTABLE: 'Notable',
-  BUENO: 'Bueno',
-  SUFICIENTE: 'Suficiente',
-  INSUFICIENTE: 'Insuficiente',
-}
-
 const fechaLarga = (valor) =>
   valor ? new Date(valor).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
-
-/** Acreditada / No acreditada / Pendiente, en el mismo binario que el resto de SICAT. */
-function Resultado({ resultado }) {
-  if (!resultado) return <span className="text-sm text-muted-foreground">Sin acta de cierre</span>
-  if (resultado.estado === 'ACREDITADO') {
-    return (
-      <span className="text-sm">
-        <span className="font-semibold text-success-foreground">Acreditada · {resultado.final}</span>
-        {resultado.nivel && <span className="text-muted-foreground"> · {NIVEL[resultado.nivel]}</span>}
-      </span>
-    )
-  }
-  if (resultado.estado === 'NO_ACREDITADO')
-    return <span className="text-sm font-semibold text-destructive-foreground">No acreditada</span>
-  return <span className="text-sm text-muted-foreground">Pendiente de segunda oportunidad</span>
-}
-
-function MateriasAlumno({ materias }) {
-  if (!materias.length)
-    return <p className="text-sm text-muted-foreground">No tuviste materias inscritas en este periodo.</p>
-  return (
-    <ul className="space-y-3">
-      {materias.map((item) => (
-        <li key={`${item.materia.id}-${item.grupo?.id ?? 'sin-grupo'}`}
-          className="rounded-[var(--radius-item)] border border-border bg-card p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <p className="font-semibold text-foreground">{item.materia.nombre}</p>
-            <Resultado resultado={item.resultado} />
-          </div>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {[item.grupo?.nombre, item.docente].filter(Boolean).join(' · ') || item.materia.clave}
-          </p>
-          {item.asistencia.clases > 0 && (
-            <p className="mt-2 text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">{item.asistencia.porcentaje} % de asistencia</span>
-              {' · '}{plural(item.asistencia.clases, 'clase')}, {plural(item.asistencia.faltas, 'falta')}
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 function Acta({ consulta, onClose }) {
   const [acta, setActa] = useState(null)
@@ -205,16 +157,16 @@ export default function PeriodosAnteriores() {
       .then((res) => {
         if (!vigente) return
         setPeriodos(res.data ?? [])
-        setClave(res.data?.[0]?.clave ?? null)
+        setClave(rol === 'ALUMNO' && res.data?.length ? KARDEX.clave : res.data?.[0]?.clave ?? null)
       })
       .catch(() => { if (vigente) setError('No se pudieron cargar los periodos.') })
     return () => { vigente = false }
-  }, [])
+  }, [rol])
 
   useEffect(() => {
     if (!clave) return undefined
     let vigente = true
-    api.get(`/periodos/historial/${clave}`)
+    api.get(clave === KARDEX.clave ? '/periodos/kardex' : `/periodos/historial/${clave}`)
       .then((res) => { if (vigente) setDetalle({ clave, datos: res.data, error: '' }) })
       .catch((err) => { if (vigente) setDetalle({ clave, datos: null, error: err.response?.data?.message || 'No se pudo cargar el periodo.' }) })
     return () => { vigente = false }
@@ -225,10 +177,10 @@ export default function PeriodosAnteriores() {
   return (
     <div className="mx-auto max-w-[60rem]">
       <header className="mb-5 space-y-3">
-        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Periodos anteriores</h1>
+        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{rol === 'ALUMNO' ? 'Kárdex' : 'Periodos anteriores'}</h1>
         {periodos?.length > 0 && (
           <div role="group" aria-label="Periodo" className="flex flex-wrap gap-2">
-            {periodos.map((periodo) => (
+            {(rol === 'ALUMNO' ? [KARDEX, ...periodos] : periodos).map((periodo) => (
               <button key={periodo.clave} type="button" aria-pressed={clave === periodo.clave} onClick={() => setClave(periodo.clave)}
                 className={`min-h-9 rounded-full border px-3 text-sm font-medium transition-colors ${clave === periodo.clave ? 'border-primary bg-primary/10 text-primary-ink' : 'border-border text-muted-foreground hover:text-foreground'}`}>
                 {periodo.etiqueta}
@@ -246,8 +198,9 @@ export default function PeriodosAnteriores() {
             <p className="mt-1 text-sm text-muted-foreground">Cuando administración cierre el periodo en curso, aquí se podrá consultar.</p>
           </div>
         )
-        : cargando ? <p className="text-sm text-muted-foreground">Cargando {clave}…</p>
+        : cargando ? <p className="text-sm text-muted-foreground">Cargando…</p>
         : detalle.error ? <p role="alert" className="text-sm text-destructive-foreground">{detalle.error}</p>
+        : clave === KARDEX.clave ? <Kardex datos={detalle.datos} />
         : rol === 'ALUMNO'
           ? <MateriasAlumno materias={detalle.datos.materias} />
           : <Cursos clave={clave} cursos={detalle.datos.cursos} conCarrera={rol !== 'DOCENTE'} />}

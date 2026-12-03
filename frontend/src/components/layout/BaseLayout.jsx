@@ -222,9 +222,9 @@ export function BaseLayout({ children }) {
                     <CalendarClock className="nav__icon" />
                     <span className="nav__label">Horario</span>
                   </NavLink>
-                  <NavLink to="/periodos-anteriores" className={navClass} data-tip="Periodos anteriores" hidden={!'Periodos anteriores historial'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
+                  <NavLink to="/periodos-anteriores" className={navClass} data-tip="Kárdex" hidden={!'Kárdex kardex periodos anteriores historial calificaciones'.toLocaleLowerCase().includes(menuQuery.toLocaleLowerCase())} onClick={() => setMobileOpen(false)}>
                     <History className="nav__icon" />
-                    <span className="nav__label">Periodos anteriores</span>
+                    <span className="nav__label">Kárdex</span>
                   </NavLink>
                 </>
               )}
