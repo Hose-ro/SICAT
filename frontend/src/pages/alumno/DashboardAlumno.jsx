@@ -11,7 +11,8 @@ import { clasesDeHoy, fechaDeClave, proximoDiaSinClases, tareasPorHacer } from '
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
 import RegistrarAsistenciaCodigo from './components/RegistrarAsistenciaCodigo'
 import EstadoTareaChip from './components/EstadoTareaChip'
-import { pedirPermisoAvisos, permisoAvisos } from '../../lib/avisosSistema'
+import { permisoAvisos } from '../../lib/avisosSistema'
+import { activarPush } from '../../lib/push'
 import Recorrido from '@/components/onboarding/Recorrido'
 import { claveRecorrido } from '@/components/onboarding/recorridos'
 import usePrimeraVez from '@/components/onboarding/usePrimeraVez'
@@ -53,9 +54,9 @@ function ActivarAvisos() {
   const [permiso, setPermiso] = useState(permisoAvisos)
   if (permiso !== 'default') return null
   return (
-    <Button variant="ghost" size="sm" className="text-primary-ink" title="Te avisa en cuanto tu docente inicie la clase"
-      onClick={async () => setPermiso(await pedirPermisoAvisos())}>
-      Avisarme al iniciar
+    <Button variant="ghost" size="sm" className="text-primary-ink" title="Te avisa en el teléfono cuando inicie la clase, haya tarea nueva o esté por vencer, aunque SICAT esté cerrado"
+      onClick={async () => setPermiso(await activarPush().catch(() => permisoAvisos()))}>
+      Activar avisos
     </Button>
   )
 }

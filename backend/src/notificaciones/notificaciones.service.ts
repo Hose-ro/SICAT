@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma.service';
 import {
   EstadoRevision,
@@ -8,6 +9,7 @@ import {
   TipoEntrega,
 } from '@prisma/client';
 import { getCurrentAcademicPeriod } from '../common/periodo.util';
+import { PushService } from './push.service';
 
 interface CrearNotificacionDto {
   usuarioId: number;
@@ -34,10 +36,54 @@ const ESTADOS_CON_ENTREGA = new Set<EstadoRevision>([
 
 @Injectable()
 export class NotificacionesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private push: PushService,
+  ) {}
+
+  private readonly logger = new Logger(NotificacionesService.name);
+
+  /**
+   * Con push activo, los recordatorios de entrega no pueden esperar a que el
+   * alumno abra SICAT: cada hora se generan (y se envían) para todos.
+   */
+  @Cron(CronExpression.EVERY_HOUR)
+  async recordatoriosProgramados() {
+    if (!this.push.activo) return;
+    const ahora = new Date();
+    const porVencer = await this.prisma.tarea.count({
+      where: {
+        activa: true,
+        estado: EstadoTarea.PUBLICADA,
+        tieneFechaLimite: true,
+        fechaLimite: {
+          gte: ahora,
+          lte: new Date(ahora.getTime() + 24 * 60 * 60 * 1000),
+        },
+      },
+    });
+    if (!porVencer) return;
+    // shortcut: recorre a todos los alumnos activos; si pasan de unos miles, filtrar por los grupos de esas tareas.
+    const alumnos = await this.prisma.usuario.findMany({
+      where: { rol: Rol.ALUMNO, activo: true },
+      select: { id: true, grupoId: true },
+    });
+    for (const alumno of alumnos) {
+      await this.generarRecordatoriosFechaLimite(
+        alumno.id,
+        alumno.grupoId,
+      ).catch((error: unknown) =>
+        this.logger.warn(
+          `Recordatorios del alumno ${alumno.id}: ${String(error)}`,
+        ),
+      );
+    }
+  }
 
   async crear(dto: CrearNotificacionDto) {
-    return this.prisma.notificacion.create({ data: dto });
+    const creada = await this.prisma.notificacion.create({ data: dto });
+    this.push.enviar([dto]);
+    return creada;
   }
 
   async crearSiNoExisteNoLeida(dto: CrearNotificacionDto) {
@@ -65,15 +111,18 @@ export class NotificacionesService {
   ) {
     const ids = [...new Set(usuarioIds)].filter(Boolean);
     if (!ids.length) return;
-    return this.prisma.notificacion.createMany({
-      data: ids.map((usuarioId) => ({ ...data, usuarioId })),
-    });
+    const items = ids.map((usuarioId) => ({ ...data, usuarioId }));
+    const creadas = await this.prisma.notificacion.createMany({ data: items });
+    this.push.enviar(items);
+    return creadas;
   }
 
   /** Varias notificaciones distintas (p. ej. una calificación por alumno). */
   async crearVarias(items: CrearNotificacionDto[]) {
     if (!items.length) return;
-    return this.prisma.notificacion.createMany({ data: items });
+    const creadas = await this.prisma.notificacion.createMany({ data: items });
+    this.push.enviar(items);
+    return creadas;
   }
 
   async crearParaAdmins(
@@ -263,16 +312,16 @@ export class NotificacionesService {
       return;
     }
 
-    await this.prisma.notificacion.createMany({
-      data: pendientes.map((tarea) => ({
-        usuarioId: alumnoId,
-        tipo: TipoNotificacion.RECORDATORIO_FECHA_LIMITE,
-        titulo: `Recordatorio: ${tarea.titulo}`,
-        mensaje: `La tarea ${tarea.titulo} vence pronto.`,
-        referenciaId: tarea.id,
-        referenciaTipo: 'Tarea',
-      })),
-    });
+    const recordatorios = pendientes.map((tarea) => ({
+      usuarioId: alumnoId,
+      tipo: TipoNotificacion.RECORDATORIO_FECHA_LIMITE,
+      titulo: `Recordatorio: ${tarea.titulo}`,
+      mensaje: `La tarea ${tarea.titulo} vence pronto.`,
+      referenciaId: tarea.id,
+      referenciaTipo: 'Tarea',
+    }));
+    await this.prisma.notificacion.createMany({ data: recordatorios });
+    this.push.enviar(recordatorios);
   }
 
   private async generarPendientesRevision(docenteId: number) {

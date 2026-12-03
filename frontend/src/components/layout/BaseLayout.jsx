@@ -34,6 +34,7 @@ import BrandMark from '@/components/branding/BrandMark'
 import UserAvatar from '@/components/shared/UserAvatar'
 import CambiarPasswordForm from '@/components/CambiarPasswordForm'
 import { vigilarCola } from '@/lib/colaAsistencia'
+import { desactivarPush, sincronizarPush } from '@/lib/push'
 import Recorrido from '@/components/onboarding/Recorrido'
 
 const ADMIN_SECCIONES = [
@@ -93,6 +94,7 @@ export function BaseLayout({ children }) {
   const menuCorto = role === 'ALUMNO'
 
   useEffect(() => (esDocente ? vigilarCola() : undefined), [esDocente])
+  useEffect(() => { sincronizarPush() }, [])
   // En el teléfono, lo de todos los días queda abajo; el resto, en «Más».
   const accesos = BARRA_INFERIOR[role]
   const { pathname } = useLocation()
@@ -108,6 +110,7 @@ export function BaseLayout({ children }) {
 
   const handleLogout = async () => {
     try {
+      await desactivarPush()
       await api.post('/auth/logout')
     } finally {
       logout()

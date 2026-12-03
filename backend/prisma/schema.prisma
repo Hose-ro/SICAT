@@ -290,6 +290,7 @@ model Usuario {
   calificacionesAlumno  CalificacionUnidad[]       @relation("CalificacionAlumno")
   calificacionesDocente CalificacionUnidad[]       @relation("CalificacionDocente")
   notificaciones        Notificacion[]
+  pushSuscripciones     PushSuscripcion[]
   incorporacionesJefe   IncorporacionJefatura[]
   carrerasJefe          JefeCarreraAsignacion[]
   alertasResponsable    AlertaCarrera[]            @relation("AlertaCarreraResponsable")
@@ -564,27 +565,27 @@ model MateriaPausada {
 }
 
 model HorarioMateria {
-  id              Int                @id @default(autoincrement())
-  materiaId       Int
-  docenteId       Int
-  aulaId          Int?
-  grupoId         Int?
-  dias            String
-  horaInicio      String
-  horaFin         String
-  semestre        Int?
-  activo          Boolean            @default(true)
+  id               Int                @id @default(autoincrement())
+  materiaId        Int
+  docenteId        Int
+  aulaId           Int?
+  grupoId          Int?
+  dias             String
+  horaInicio       String
+  horaFin          String
+  semestre         Int?
+  activo           Boolean            @default(true)
   /// Periodo al que perteneció el bloque, si se archivó al cerrar ese
   /// periodo. Distingue un horario archivado (historia) de uno eliminado.
-  periodoArchivado String?           @db.VarChar(10)
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
-  materia         Materia            @relation(fields: [materiaId], references: [id], onDelete: Cascade)
-  docente         Usuario            @relation("HorarioDocente", fields: [docenteId], references: [id])
-  aula            Aula?              @relation("HorarioAula", fields: [aulaId], references: [id])
-  grupo           Grupo?             @relation("HorarioGrupo", fields: [grupoId], references: [id])
-  claseSesiones   ClaseSesion[]
-  justificaciones ClaseJustificada[]
+  periodoArchivado String?            @db.VarChar(10)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  materia          Materia            @relation(fields: [materiaId], references: [id], onDelete: Cascade)
+  docente          Usuario            @relation("HorarioDocente", fields: [docenteId], references: [id])
+  aula             Aula?              @relation("HorarioAula", fields: [aulaId], references: [id])
+  grupo            Grupo?             @relation("HorarioGrupo", fields: [grupoId], references: [id])
+  claseSesiones    ClaseSesion[]
+  justificaciones  ClaseJustificada[]
 
   @@index([materiaId, activo])
   @@index([docenteId, activo])
@@ -1149,6 +1150,19 @@ model ArchivoContenido {
   createdAt        DateTime        @default(now())
   tareaArchivo     TareaArchivo?   @relation(fields: [tareaArchivoId], references: [id], onDelete: Cascade)
   entregaArchivo   EntregaArchivo? @relation(fields: [entregaArchivoId], references: [id], onDelete: Cascade)
+}
+
+/// Navegador o teléfono donde el usuario aceptó avisos push (Web Push).
+model PushSuscripcion {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
 }
 
 model Notificacion {

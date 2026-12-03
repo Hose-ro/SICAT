@@ -1,5 +1,5 @@
-const SHELL_CACHE = "sicat-shell-v5"
-const RUNTIME_CACHE = "sicat-runtime-v5"
+const SHELL_CACHE = "sicat-shell-v6"
+const RUNTIME_CACHE = "sicat-runtime-v6"
 
 const APP_SHELL = [
   "/",
@@ -96,6 +96,23 @@ function isStaticAsset(request, url) {
 
   return ["style", "script", "image", "font", "manifest"].includes(request.destination)
 }
+
+// Aviso push del servidor: llega aunque SICAT esté cerrado.
+self.addEventListener("push", (event) => {
+  let datos = {}
+  try {
+    datos = event.data?.json() ?? {}
+  } catch {
+    datos = { mensaje: event.data?.text() }
+  }
+  event.waitUntil(
+    self.registration.showNotification(datos.titulo || "SICAT", {
+      body: datos.mensaje || "",
+      icon: "/pwa-192.png?v=20260824",
+      data: { url: datos.url || "/notificaciones" },
+    }),
+  )
+})
 
 // Al tocar un aviso del sistema se abre SICAT en la página de la notificación.
 self.addEventListener("notificationclick", (event) => {

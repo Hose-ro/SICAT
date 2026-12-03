@@ -7,6 +7,7 @@ import CambiarPasswordForm from '@/components/CambiarPasswordForm'
 import TaskNotice from '@/components/TaskNotice'
 import UserAvatar from '@/components/shared/UserAvatar'
 import { confirmAction, notify } from '@/lib/feedback'
+import { activarPush, desactivarPush, pushActivo, pushSoportado } from '@/lib/push'
 import { TIPOS_FOTO, mensajeErrorFoto, prepararFotoPerfil } from '@/lib/fotoPerfil'
 import { useAuthStore } from '@/store/authStore'
 
@@ -248,6 +249,8 @@ export default function MiPerfil() {
         </section>
       )}
 
+      <AvisosDispositivo id={`${id}-avisos`} />
+
       <section aria-labelledby={`${id}-password`} className={TARJETA}>
         <h2 id={`${id}-password`} className="text-lg font-semibold text-foreground">Contraseña</h2>
         <p className="mt-1 text-sm text-muted-foreground">Usa al menos 8 caracteres que no uses en otro sitio.</p>
@@ -255,5 +258,47 @@ export default function MiPerfil() {
         <CambiarPasswordForm className="mt-5 max-w-sm space-y-4" variant="outline" />
       </section>
     </div>
+  )
+}
+
+/** Avisos push en este navegador: cada dispositivo se activa por separado. */
+function AvisosDispositivo({ id }) {
+  const [activo, setActivo] = useState(null)
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { pushActivo().then(setActivo, () => setActivo(false)) }, [])
+  if (!pushSoportado()) return null
+
+  const cambiar = async () => {
+    setOcupado(true)
+    try {
+      if (activo) {
+        await desactivarPush()
+        setActivo(false)
+        notify('Ya no recibirás avisos en este dispositivo.', 'info')
+      } else {
+        const permiso = await activarPush()
+        setActivo(permiso === 'granted')
+        if (permiso === 'denied') notify('El navegador tiene bloqueados los avisos de SICAT. Actívalos en la configuración del sitio.', 'error')
+        else if (permiso === 'unsupported') notify('Los avisos push todavía no están disponibles.', 'error')
+        else if (permiso === 'granted') notify('Listo: recibirás avisos en este dispositivo.', 'success')
+      }
+    } catch {
+      notify('No se pudieron cambiar los avisos. Intenta de nuevo.', 'error')
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby={id} className={TARJETA}>
+      <h2 id={id} className="text-lg font-semibold text-foreground">Avisos en este dispositivo</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Tareas nuevas, calificaciones, avisos de tus docentes y clases que inician, aunque SICAT esté cerrado.
+        En iPhone primero agrega SICAT a la pantalla de inicio.
+      </p>
+      <Button className="mt-4" variant="outline" disabled={activo == null || ocupado} onClick={cambiar}>
+        {activo ? 'Desactivar avisos' : 'Activar avisos'}
+      </Button>
+    </section>
   )
 }
