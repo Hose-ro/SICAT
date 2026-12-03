@@ -21,6 +21,12 @@ export const E2E = {
   admin: 'e2e.admin',
   alumno: 'E2E00001',
   alumnoPendiente: 'E2E00002',
+  // Más padrón para el pase con código (nombres que no coinciden con /E2E Alumno/).
+  companeros: [
+    { numeroControl: 'E2E00003', nombre: 'E2E Beatriz' },
+    { numeroControl: 'E2E00004', nombre: 'E2E Carlos' },
+    { numeroControl: 'E2E00005', nombre: 'E2E Diana' },
+  ],
 };
 
 const prisma = new PrismaClient();
@@ -176,6 +182,22 @@ async function up() {
       periodo,
     },
   });
+  for (const companero of E2E.companeros) {
+    const otro = await usuario({
+      ...companero,
+      rol: 'ALUMNO',
+      grupoId: grupo.id,
+    });
+    await prisma.inscripcion.create({
+      data: {
+        alumnoId: otro.id,
+        materiaId: materia.id,
+        grupoId: grupo.id,
+        estado: 'ACEPTADA',
+        periodo,
+      },
+    });
+  }
   await prisma.inscripcion.create({
     data: {
       alumnoId: pendiente.id,

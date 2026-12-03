@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { USERS, login, materiaE2E } from './helpers.js'
 
 // El fixture no registra sesiones: la vista previa debe salir vacía de
-// columnas pero con el alumno inscrito y aceptado en el grupo.
+// columnas pero con los cuatro alumnos inscritos y aceptados en el grupo.
 test('el docente ve el acumulado en pantalla antes de descargarlo', async ({ page }) => {
   await login(page, USERS.colega)
   const materia = await materiaE2E(page)
@@ -21,7 +21,7 @@ test('el docente ve el acumulado en pantalla antes de descargarlo', async ({ pag
 
   const dialog = page.getByRole('dialog', { name: 'Vista previa del reporte' })
   await expect(dialog).toContainText(`${materia.nombre} · ${grupo.nombre} · todas las unidades · acumulado al`)
-  await expect(dialog).toContainText('0 sesiones · 1 alumno')
+  await expect(dialog).toContainText('0 sesiones · 4 alumnos')
   await expect(dialog.getByRole('row', { name: /E2E Alumno/ })).toContainText(/E2E00001\s*0\s*0\s*0\s*0\s*0%/)
   await expect(dialog.getByRole('row', { name: /Pendiente/ })).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath('vista-previa-acumulado.png') })

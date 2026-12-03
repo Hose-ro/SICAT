@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Hand, Minus, Search } from 'lucide-react'
 import { confirmAction, notify } from '@/lib/feedback'
 import {
@@ -10,6 +10,7 @@ import useUnsavedChangesGuard from '@/hooks/useUnsavedChangesGuard'
 import { cn } from '@/lib/utils'
 import SexoBadge from '../../../components/SexoBadge'
 import { useAsistenciaStore } from '../../../store/asistenciaStore'
+import PaseConCodigo from './PaseConCodigo'
 
 // Atajos de teclado: actúan sobre el alumno resaltado, tenga o no el foco
 // (Safari no enfoca un botón al hacer clic). Se pueden apagar (WCAG 2.1.4).
@@ -61,7 +62,7 @@ function mensajeCarga(error) {
   return error.response.data?.message ?? 'No se pudo cargar la lista.'
 }
 
-const SESION_VACIA = { sesion: null, alumnos: [], disponibles: [], registros: {}, guardados: {}, participacion: {}, recuperado: null }
+const SESION_VACIA = { sesion: null, alumnos: [], disponibles: [], registros: {}, guardados: {}, participacion: {}, porCodigo: {}, recuperado: null }
 
 export default function AsistenciaSesionPanel({
   sesionId,
@@ -70,7 +71,7 @@ export default function AsistenciaSesionPanel({
   onFinalizar,
   compact = false,
 }) {
-  const { obtenerListaSesion, pasarLista, registrarParticipacion } = useAsistenciaStore()
+  const { obtenerListaSesion, pasarLista, registrarParticipacion, pase: paseApi } = useAsistenciaStore()
   const [carga, setCarga] = useState({ estado: 'cargando', error: '' })
   const [intento, setIntento] = useState(0)
   const [datos, setDatos] = useState(SESION_VACIA)
@@ -86,8 +87,14 @@ export default function AsistenciaSesionPanel({
   const [cursor, setCursor] = useState(null)
   const [atajos, setAtajos] = useState(leerAtajos)
   const teclaRef = useRef(null)
+  // Pase con código: el servidor decide el vencimiento; aquí sólo se cuenta hacia atrás.
+  const [pase, setPase] = useState(null)
+  const [paseSinRed, setPaseSinRed] = useState(false)
+  const [paseOcupado, setPaseOcupado] = useState(false)
+  const [ahora, setAhora] = useState(() => Date.now())
+  const paseRef = useRef(null)
 
-  const { sesion, alumnos, disponibles, registros, guardados, participacion, recuperado } = datos
+  const { sesion, alumnos, disponibles, registros, guardados, participacion, porCodigo, recuperado } = datos
 
   useEffect(() => {
     if (!sesionId) return undefined
@@ -98,6 +105,8 @@ export default function AsistenciaSesionPanel({
     setBusqueda('')
     setSoloSinMarcar(false)
     setEncolado(null)
+    paseRef.current = null
+    setPase(null)
 
     obtenerListaSesion(sesionId)
       .then((data) => {
@@ -146,6 +155,7 @@ export default function AsistenciaSesionPanel({
           registros: marcas,
           guardados: guardadosServidor,
           participacion: Object.fromEntries(data.alumnos.map((alumno) => [alumno.alumnoId, alumno.participacion ?? 0])),
+          porCodigo: {},
           recuperado: recuperadoDe ? { actualizado: recuperadoDe } : null,
         })
         setCarga({ estado: 'listo', error: '' })
@@ -161,15 +171,23 @@ export default function AsistenciaSesionPanel({
 
   useEffect(() => {
     const alEnviar = (event) => {
-      const { sesionId: enviada, registros: enviados, error } = event.detail
+      const { sesionId: enviada, registros: enviados, resultado: respuesta, error } = event.detail
       if (enviada !== sesionId) return
       setEncolado(null)
       if (error) {
         setResultado({ tono: 'error', mensaje: 'El servidor rechazó la lista que esperaba conexión. Revisa las marcas y guarda de nuevo.' })
         return
       }
-      const marcas = Object.fromEntries(enviados.map((item) => [item.alumnoId, item.estado]))
-      setDatos((prev) => ({ ...prev, guardados: marcas }))
+      // El servidor conserva las marcas con código que llegaron mientras no había señal.
+      const enviadas = Object.fromEntries(enviados.map((item) => [item.alumnoId, item.estado]))
+      const finales = Object.fromEntries((respuesta?.data?.registros ?? enviados).map((item) => [item.alumnoId, item.estado]))
+      setDatos((prev) => {
+        const marcas = { ...prev.registros }
+        Object.entries(finales).forEach(([id, valor]) => {
+          if ((prev.registros[id] || 'FALTA') === enviadas[id]) marcas[id] = valor
+        })
+        return { ...prev, registros: marcas, guardados: finales }
+      })
       setResultado({ tono: 'exito', mensaje: `Lista enviada a las ${horaCorta(Date.now())}, al volver la señal.` })
     }
     window.addEventListener(EVENTO_COLA, alEnviar)
@@ -183,6 +201,71 @@ export default function AsistenciaSesionPanel({
 
   // Lo que está en la cola ya no se pierde al salir: se enviará solo.
   const esperandoRed = Boolean(encolado) && alumnos.every((alumno) => (registros[alumno.alumnoId] || 'FALTA') === encolado[alumno.alumnoId])
+
+  // Lo que el docente no ha tocado sigue al servidor; su corrección manual se conserva.
+  const aplicarPase = useCallback((estado) => {
+    const estabaActivo = paseRef.current?.activo
+    const nuevo = { ...estado, desfase: Date.now() - new Date(estado.ahora).getTime() }
+    paseRef.current = nuevo
+    setPase(nuevo)
+    setAhora(Date.now())
+    setPaseSinRed(false)
+    setDatos((prev) => {
+      const ids = new Set(prev.alumnos.map((alumno) => alumno.alumnoId))
+      const marcas = { ...prev.registros }
+      const servidor = { ...prev.guardados }
+      const conCodigo = {}
+      estado.marcas.forEach(({ alumnoId, estado: valor, hora, porCodigo: delAlumno }) => {
+        if (!ids.has(alumnoId)) return
+        if ((prev.registros[alumnoId] ?? null) === (prev.guardados[alumnoId] ?? null)) marcas[alumnoId] = valor
+        servidor[alumnoId] = valor
+        if (delAlumno) conCodigo[alumnoId] = hora
+      })
+      return { ...prev, registros: marcas, guardados: servidor, porCodigo: conCodigo }
+    })
+    // Al cerrar o vencer, lo primero es ver a quién falta marcar.
+    if (estabaActivo && !estado.activo) setSoloSinMarcar(true)
+  }, [])
+
+  // Consulta sin tocar nada; sin red, el docente sigue con la lista a mano.
+  const sondearPase = useCallback(() => paseApi(sesionId).then(aplicarPase, (error) => {
+    if (sinConexion(error)) setPaseSinRed(true)
+  }), [sesionId, aplicarPase, paseApi])
+
+  const cambiarPase = async (accion) => {
+    setPaseOcupado(true)
+    try {
+      aplicarPase(await paseApi(sesionId, accion))
+    } catch (error) {
+      if (sinConexion(error)) setPaseSinRed(true)
+      notify(sinConexion(error) ? 'Sin conexión: no se pudo cambiar el pase con código. Puedes seguir pasando lista a mano.' : error.response.data?.message ?? 'No se pudo cambiar el pase con código.')
+    } finally {
+      setPaseOcupado(false)
+    }
+  }
+
+  // Al abrir la lista se retoma un pase que siga abierto.
+  const sesionActiva = Boolean(sesion?.activa)
+  useEffect(() => {
+    if (listo && sesionActiva) sondearPase()
+  }, [listo, sesionActiva, sondearPase])
+
+  const paseActivo = Boolean(pase?.activo)
+  useEffect(() => {
+    if (!paseActivo) return undefined
+    const tic = setInterval(() => setAhora(Date.now()), 1000)
+    const sondeo = setInterval(sondearPase, 3000)
+    return () => {
+      clearInterval(tic)
+      clearInterval(sondeo)
+    }
+  }, [paseActivo, sondearPase])
+  const restanteMs = pase ? new Date(pase.expiraEn).getTime() - (ahora - pase.desfase) : 0
+  // En cero se pregunta al servidor, que es quien lo da por cerrado.
+  const agotado = paseActivo && restanteMs <= 0
+  useEffect(() => {
+    if (agotado) sondearPase()
+  }, [agotado, sondearPase])
 
   // El borrador sigue a la lista: existe sólo mientras haya algo sin guardar.
   useEffect(() => {
@@ -289,6 +372,19 @@ export default function AsistenciaSesionPanel({
     })
   }
 
+  const marcarPendientesFalta = async () => {
+    const n = sinMarcar.length
+    if (!(await confirmAction({
+      title: n === 1 ? 'Marcar 1 pendiente como falta' : `Marcar ${n} pendientes como faltas`,
+      description: `${n === 1 ? 'El alumno que no se registró queda' : `Los ${n} alumnos que no se registraron quedan`} con falta en la lista. Puedes corregir cualquiera antes de guardar.`,
+      confirmLabel: n === 1 ? 'Marcar como falta' : 'Marcar como faltas',
+    }))) return
+    actualizar((prev) => ({
+      registros: { ...prev.registros, ...Object.fromEntries(prev.alumnos.filter((alumno) => !prev.registros[alumno.alumnoId]).map((alumno) => [alumno.alumnoId, 'FALTA'])) },
+    }))
+    setSoloSinMarcar(false)
+  }
+
   const marcarRestantesPresentes = () => actualizar((prev) => ({
     registros: Object.fromEntries(prev.alumnos.map((alumno) => [alumno.alumnoId, prev.registros[alumno.alumnoId] || 'ASISTENCIA'])),
   }))
@@ -348,13 +444,13 @@ export default function AsistenciaSesionPanel({
 
     setGuardando(true)
     setResultado(null)
-    const payload = alumnos.map((alumno) => ({
-      alumnoId: alumno.alumnoId,
-      estado: registros[alumno.alumnoId] || 'FALTA',
-    }))
+    // Sin marcar es falta, pero no pisa una marca con código que llegue mientras tanto.
+    const payload = alumnos.map((alumno) => (registros[alumno.alumnoId]
+      ? { alumnoId: alumno.alumnoId, estado: registros[alumno.alumnoId] }
+      : { alumnoId: alumno.alumnoId, estado: 'FALTA', ...(alumno.alumnoId in guardados ? {} : { siNoHayMarca: true }) }))
     try {
       const result = await pasarLista(sesionId, payload)
-      const marcas = Object.fromEntries(payload.map((item) => [item.alumnoId, item.estado]))
+      const marcas = Object.fromEntries((result?.registros ?? payload).map((item) => [item.alumnoId, item.estado]))
       setDatos((prev) => ({ ...prev, registros: marcas, guardados: marcas, recuperado: null }))
       borrarBorrador(sesionId)
       quitarDeCola(sesionId)
@@ -441,6 +537,14 @@ export default function AsistenciaSesionPanel({
     sesion.horaInicio && (sesion.horaFin ? `${horaCorta(sesion.horaInicio)} – ${horaCorta(sesion.horaFin)}` : `desde ${horaCorta(sesion.horaInicio)}`),
     sesion.activa ? 'clase en curso' : 'clase cerrada',
   ].filter(Boolean).join(' · ')
+  // El aviso de código cerrado se queda hasta que la lista está completa y guardada.
+  const paseCerrado = Boolean(pase?.abierto && !pase.activo && (sinMarcar.length > 0 || sinGuardar))
+  const puedeAbrirPase = sesion.activa && !sesion.registroAtrasado && !paseActivo && !paseCerrado
+  // Sólo sin señal vale la pena marcar fila por fila lo que falta enviar; lo sin guardar ya lo dice la barra.
+  const porEnviar = (alumno) => {
+    const local = registros[alumno.alumnoId] || 'FALTA'
+    return Boolean(encolado) && local === encolado[alumno.alumnoId] && local !== guardados[alumno.alumnoId]
+  }
 
   return (
     <section aria-label={`Lista de ${sesion.materia?.nombre ?? 'la clase'}`} className={marco}>
@@ -474,6 +578,26 @@ export default function AsistenciaSesionPanel({
         </div>
       )}
 
+      {paseActivo && (
+        <PaseConCodigo pase={pase} restanteMs={restanteMs} sinConexion={paseSinRed} ocupado={paseOcupado}
+          onExtender={() => cambiarPase('extender')} onCerrar={() => cambiarPase('cerrar')} />
+      )}
+
+      {paseCerrado && (
+        <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[var(--radius-item)] bg-muted px-4 py-2.5 text-sm text-foreground">
+          <p className="tabular-nums">
+            Código cerrado: {pase.registrados} de {pase.padron} se registraron
+            {sinMarcar.length > 0 && <> · {plural(sinMarcar.length, ['pendiente', 'pendientes'])}</>}
+          </p>
+          <div className="-mx-2 flex flex-wrap gap-1">
+            {sinMarcar.length > 0 && (
+              <Button type="button" variant="ghost" size="sm" onClick={marcarPendientesFalta}>Marcar pendientes como faltas</Button>
+            )}
+            <Button type="button" variant="ghost" size="sm" onClick={() => cambiarPase('abrir')} disabled={paseOcupado}>Abrir otro código</Button>
+          </div>
+        </div>
+      )}
+
       {/* En el teléfono la búsqueda y «Marcar todos» comparten renglón: cada renglón de más es un alumno menos a la vista. */}
       <div className="mt-3 flex flex-wrap items-center gap-2 sm:mt-4">
         {alumnos.length > MINIMO_PARA_BUSCAR && (
@@ -487,6 +611,11 @@ export default function AsistenciaSesionPanel({
         <Button variant="outline" type="button" onClick={marcarRestantesPresentes} disabled={sinMarcar.length === 0}>
           {sinMarcar.length === alumnos.length ? 'Marcar todos presentes' : 'Marcar a los demás presentes'}
         </Button>
+        {puedeAbrirPase && (
+          <Button variant="ghost" type="button" onClick={() => cambiarPase('abrir')} disabled={paseOcupado} className="text-primary-ink">
+            Abrir pase con código
+          </Button>
+        )}
 
         {disponibles.length > 0 && (
           <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
@@ -549,6 +678,11 @@ export default function AsistenciaSesionPanel({
                   <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
                     {alumno.numeroControl || 'Sin número de control'}
                     {alumno.manual && <span className="text-warning-foreground"> · agregado a esta clase</span>}
+                    {porEnviar(alumno)
+                      ? <span className="text-warning-foreground"> · por enviar</span>
+                      : porCodigo[alumno.alumnoId] && registros[alumno.alumnoId] === guardados[alumno.alumnoId] && (
+                        <span title={`Se registró a las ${horaCorta(porCodigo[alumno.alumnoId])}`}> · con código</span>
+                      )}
                   </p>
                 </div>
 
@@ -606,7 +740,7 @@ export default function AsistenciaSesionPanel({
                   <span className="sr-only">{plural(conteos[valor], nombres)}</span>
                 </span>
               ))}
-              {sinMarcar.length > 0 ? (
+              {sinMarcar.length > 0 || soloSinMarcar ? (
                 <button type="button" aria-pressed={soloSinMarcar} onClick={() => setSoloSinMarcar((valor) => !valor)}
                   className="rounded-md font-medium text-warning-foreground underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                   {soloSinMarcar ? 'Ver a todos' : `${sinMarcar.length} sin marcar`}

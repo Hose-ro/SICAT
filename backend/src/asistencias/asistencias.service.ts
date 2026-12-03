@@ -5,7 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EstadoAsistencia, Sexo, TipoNotificacion } from '@prisma/client';
+import {
+  EstadoAsistencia,
+  Prisma,
+  Sexo,
+  TipoNotificacion,
+} from '@prisma/client';
 import { estaEnRiesgo } from '../common/riesgo.util';
 import { horarioVigente } from '../common/usuarios-activos';
 import { PrismaService } from '../prisma.service';
@@ -73,43 +78,91 @@ export class AsistenciasService {
     const alumnosPermitidos = new Set(
       await this.obtenerAlumnoIdsPermitidosSesion(sesion.id),
     );
+    const ajeno = dto.registros.find(
+      (registro) => !alumnosPermitidos.has(registro.alumnoId),
+    );
+    if (ajeno) {
+      throw new BadRequestException(
+        `El alumno ${ajeno.alumnoId} no pertenece al grupo ni está inscrito en la materia de esta sesión`,
+      );
+    }
+    const previas = new Map(
+      (
+        await this.prisma.asistencia.findMany({
+          where: { claseSesionId: dto.claseSesionId },
+          select: { alumnoId: true, estado: true, observacion: true },
+        })
+      ).map((item) => [item.alumnoId, item]),
+    );
     let asistencias = 0;
     let faltas = 0;
     let retardos = 0;
     let justificados = 0;
+    const finales: { alumnoId: number; estado: EstadoAsistencia }[] = [];
 
     for (const registro of dto.registros) {
-      if (!alumnosPermitidos.has(registro.alumnoId)) {
-        throw new BadRequestException(
-          `El alumno ${registro.alumnoId} no pertenece al grupo ni está inscrito en la materia de esta sesión`,
-        );
+      const clave = {
+        claseSesionId: dto.claseSesionId,
+        alumnoId: registro.alumnoId,
+      };
+      const previa = previas.get(registro.alumnoId);
+      let estado = registro.estado;
+
+      if (registro.siNoHayMarca) {
+        // La falta por omisión no pisa una marca ya guardada: la del alumno
+        // con código llega mientras la lista del docente espera señal.
+        if (previa) estado = previa.estado;
+        else {
+          try {
+            await this.prisma.asistencia.create({
+              data: {
+                ...clave,
+                estado,
+                observacion: registro.observacion,
+                editadaPorId: actor.id,
+              },
+            });
+          } catch (error) {
+            if (
+              !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+              error.code !== 'P2002'
+            )
+              throw error;
+            const ganadora = await this.prisma.asistencia.findUnique({
+              where: { claseSesionId_alumnoId: clave },
+              select: { estado: true },
+            });
+            estado = ganadora?.estado ?? estado;
+          }
+        }
+      } else if (
+        !previa ||
+        previa.estado !== registro.estado ||
+        (registro.observacion !== undefined &&
+          registro.observacion !== previa.observacion)
+      ) {
+        // Sin cambios no se reescribe: la marca conserva su autor y su hora.
+        await this.prisma.asistencia.upsert({
+          where: { claseSesionId_alumnoId: clave },
+          create: {
+            ...clave,
+            estado,
+            observacion: registro.observacion,
+            editadaPorId: actor.id,
+          },
+          update: {
+            estado,
+            observacion: registro.observacion,
+            editadaPorId: actor.id,
+          },
+        });
       }
 
-      await this.prisma.asistencia.upsert({
-        where: {
-          claseSesionId_alumnoId: {
-            claseSesionId: dto.claseSesionId,
-            alumnoId: registro.alumnoId,
-          },
-        },
-        create: {
-          claseSesionId: dto.claseSesionId,
-          alumnoId: registro.alumnoId,
-          estado: registro.estado,
-          observacion: registro.observacion,
-          editadaPorId: actor.id,
-        },
-        update: {
-          estado: registro.estado,
-          observacion: registro.observacion,
-          editadaPorId: actor.id,
-        },
-      });
-
-      if (registro.estado === 'ASISTENCIA') asistencias++;
-      else if (registro.estado === 'FALTA') faltas++;
-      else if (registro.estado === 'RETARDO') retardos++;
-      else if (registro.estado === 'JUSTIFICADA') justificados++;
+      finales.push({ alumnoId: registro.alumnoId, estado });
+      if (estado === 'ASISTENCIA') asistencias++;
+      else if (estado === 'FALTA') faltas++;
+      else if (estado === 'RETARDO') retardos++;
+      else if (estado === 'JUSTIFICADA') justificados++;
     }
 
     if (sesion.fueFueraDeHorario) {
@@ -130,6 +183,7 @@ export class AsistenciasService {
       retardos,
       justificados,
       total: dto.registros.length,
+      registros: finales,
       guardadoEn: new Date(),
       modoEdicionHistorica: !sesion.activa,
     };

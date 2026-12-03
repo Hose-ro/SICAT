@@ -1013,7 +1013,7 @@ export class ClasesService {
       where: { id: alumnoId },
       select: { grupoId: true },
     });
-    if (!alumno?.grupoId) return [];
+    if (!alumno) return [];
 
     const inscripciones = await this.prisma.inscripcion.findMany({
       where: {
@@ -1021,19 +1021,27 @@ export class ClasesService {
         estado: 'ACEPTADA',
         periodo: getCurrentAcademicPeriod(),
       },
-      select: { materiaId: true },
+      select: { materiaId: true, grupoId: true },
     });
-    const materiaIds = inscripciones.map(
-      (inscripcion) => inscripcion.materiaId,
+    // Mismo padrón que la lista: su grupo, o el grupo con el que se inscribió.
+    const clases = inscripciones.flatMap(({ materiaId, grupoId }) =>
+      [...new Set([alumno.grupoId, grupoId])]
+        .filter((id): id is number => id !== null)
+        .map((id) => ({ materiaId, grupoId: id })),
     );
-    if (!materiaIds.length) return [];
+    if (!clases.length) return [];
 
+    const ahora = new Date();
     const sesiones = await this.prisma.claseSesion.findMany({
       where: {
-        materiaId: { in: materiaIds },
-        grupoId: alumno.grupoId,
         activa: true,
-        fueFueraDeHorario: false,
+        OR: clases,
+        // Fuera de horario no se anuncia, salvo que el docente abra el pase.
+        AND: [
+          {
+            OR: [{ fueFueraDeHorario: false }, { paseExpiraEn: { gt: ahora } }],
+          },
+        ],
       },
       include: {
         materia: { select: { id: true, nombre: true, clave: true } },
@@ -1050,10 +1058,18 @@ export class ClasesService {
       },
       orderBy: { horaInicio: 'desc' },
     });
-    return sesiones.map(({ asistencias, ...sesion }) => ({
-      ...sesion,
-      miAsistencia: asistencias[0]?.estado ?? null,
-    }));
+    // El código nunca sale hacia el alumno: sólo si hay pase y cuándo vence.
+    return sesiones.map(({ asistencias, paseExpiraEn, ...sesion }) => {
+      delete (sesion as { paseCodigo?: string | null }).paseCodigo;
+      return {
+        ...sesion,
+        miAsistencia: asistencias[0]?.estado ?? null,
+        pase:
+          paseExpiraEn && paseExpiraEn > ahora
+            ? { expiraEn: paseExpiraEn, ahora }
+            : null,
+      };
+    });
   }
 
   private async obtenerAlumnoIdsFormales(materiaId: number, grupoId: number) {

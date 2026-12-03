@@ -28,6 +28,8 @@ import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { PasarListaDto } from './dto/pasar-lista.dto';
 import { ActualizarAsistenciaDto } from './dto/actualizar-asistencia.dto';
+import { RegistrarCodigoDto } from './dto/registrar-codigo.dto';
+import { PaseListaService } from './pase-lista.service';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('asistencias')
@@ -36,6 +38,7 @@ export class AsistenciasController {
     private readonly asistenciasService: AsistenciasService,
     private readonly reportesService: ReportesService,
     private readonly justificantesService: JustificantesService,
+    private readonly paseLista: PaseListaService,
   ) {}
 
   @Post('pasar-lista')
@@ -52,6 +55,53 @@ export class AsistenciasController {
     @Body() dto: RegistrarParticipacionDto,
   ) {
     return this.asistenciasService.registrarParticipacion(id, req.user, dto);
+  }
+
+  @Get('sesion/:claseSesionId/pase')
+  @Roles('DOCENTE')
+  estadoPase(
+    @Param('claseSesionId', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.paseLista.estado(id, req.user);
+  }
+
+  @Post('sesion/:claseSesionId/pase')
+  @Roles('DOCENTE')
+  abrirPase(
+    @Param('claseSesionId', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.paseLista.abrir(id, req.user);
+  }
+
+  @Post('sesion/:claseSesionId/pase/extender')
+  @Roles('DOCENTE')
+  extenderPase(
+    @Param('claseSesionId', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.paseLista.extender(id, req.user);
+  }
+
+  @Post('sesion/:claseSesionId/pase/cerrar')
+  @Roles('DOCENTE')
+  cerrarPase(
+    @Param('claseSesionId', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.paseLista.cerrar(id, req.user);
+  }
+
+  /** El alumno se registra con el código que dicta el docente. */
+  @Post('sesion/:claseSesionId/registrar')
+  @Roles('ALUMNO')
+  registrarConCodigo(
+    @Param('claseSesionId', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: RegistrarCodigoDto,
+  ) {
+    return this.paseLista.registrar(id, req.user.id, dto.codigo);
   }
 
   @Get('sesion/:claseSesionId')

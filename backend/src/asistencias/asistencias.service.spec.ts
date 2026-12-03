@@ -473,6 +473,7 @@ describe('AsistenciasService clase justificada por reunión con sesión', () => 
   const inscripcionFindMany = jest.fn();
   const asistenciaFindMany = jest.fn();
   const asistenciaUpsert = jest.fn();
+  const asistenciaCreate = jest.fn();
   const obtenerSuspension = jest.fn();
   const obtenerSuspensionDeClase = jest.fn();
   const clasesJustificadas = jest.fn();
@@ -484,7 +485,11 @@ describe('AsistenciasService clase justificada por reunión con sesión', () => 
     horarioMateria: { findMany: horarioFindMany },
     usuario: { findUnique: usuarioFindUnique, findMany: usuarioFindMany },
     inscripcion: { findMany: inscripcionFindMany },
-    asistencia: { findMany: asistenciaFindMany, upsert: asistenciaUpsert },
+    asistencia: {
+      findMany: asistenciaFindMany,
+      upsert: asistenciaUpsert,
+      create: asistenciaCreate,
+    },
   } as unknown as PrismaService;
   const periodos = {
     listarSuspensionesDeDocentes: jest.fn().mockResolvedValue([]),
@@ -570,6 +575,58 @@ describe('AsistenciasService clase justificada por reunión con sesión', () => 
 
     expect(resultado.asistencias).toBe(1);
     expect(asistenciaUpsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('la falta por omisión no pisa la marca que el alumno hizo con código', async () => {
+    usuarioFindMany.mockResolvedValue([{ id: 50 }, { id: 51 }]);
+    asistenciaFindMany.mockResolvedValue([
+      { alumnoId: 50, estado: 'ASISTENCIA', observacion: null },
+    ]);
+
+    const resultado = await service.pasarLista(
+      { id: 9, rol: 'DOCENTE' },
+      {
+        claseSesionId: 10,
+        registros: [
+          { alumnoId: 50, estado: 'FALTA', siNoHayMarca: true },
+          { alumnoId: 51, estado: 'FALTA', siNoHayMarca: true },
+        ],
+      },
+    );
+
+    expect(resultado.registros).toEqual([
+      { alumnoId: 50, estado: 'ASISTENCIA' },
+      { alumnoId: 51, estado: 'FALTA' },
+    ]);
+    expect(asistenciaCreate).toHaveBeenCalledTimes(1);
+    expect(asistenciaUpsert).not.toHaveBeenCalled();
+  });
+
+  it('la corrección explícita del docente sí reemplaza la marca; sin cambio no reescribe', async () => {
+    usuarioFindMany.mockResolvedValue([{ id: 50 }, { id: 51 }]);
+    asistenciaFindMany.mockResolvedValue([
+      { alumnoId: 50, estado: 'ASISTENCIA', observacion: null },
+      { alumnoId: 51, estado: 'ASISTENCIA', observacion: null },
+    ]);
+
+    const resultado = await service.pasarLista(
+      { id: 9, rol: 'DOCENTE' },
+      {
+        claseSesionId: 10,
+        registros: [
+          { alumnoId: 50, estado: 'RETARDO' },
+          { alumnoId: 51, estado: 'ASISTENCIA' },
+        ],
+      },
+    );
+
+    expect(resultado.retardos).toBe(1);
+    expect(asistenciaUpsert).toHaveBeenCalledTimes(1);
+    expect(asistenciaUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ estado: 'RETARDO' }),
+      }),
+    );
   });
 
   it('un festivo sigue bloqueando aunque la sesión exista', async () => {

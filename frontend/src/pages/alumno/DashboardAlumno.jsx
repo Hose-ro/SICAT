@@ -9,6 +9,7 @@ import { useAuthStore } from '../../store/authStore'
 import { RIESGO_FALTAS, textoMargenRiesgo } from '../../lib/estadosAlumno'
 import { clasesDeHoy, fechaDeClave, proximoDiaSinClases, tareasPorHacer } from '../../lib/inicioAlumno'
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
+import RegistrarAsistenciaCodigo from './components/RegistrarAsistenciaCodigo'
 import EstadoTareaChip from './components/EstadoTareaChip'
 import { pedirPermisoAvisos, permisoAvisos } from '../../lib/avisosSistema'
 import Recorrido from '@/components/onboarding/Recorrido'
@@ -195,6 +196,7 @@ export default function DashboardAlumno() {
   const [errores, setErrores] = useState({})
   const [cargando, setCargando] = useState(true)
   const [clasesActivas, setClasesActivas] = useState([])
+  const [recienRegistrada, setRecienRegistrada] = useState(null)
   const ahora = useMemo(() => new Date(), [])
 
   useEffect(() => {
@@ -237,6 +239,7 @@ export default function DashboardAlumno() {
     }
   }, [cargarClasesActivas])
 
+  const conPase = clasesActivas.filter((sesion) => sesion.pase && !sesion.miAsistencia)
   const tareas = useMemo(() => tareasPorHacer(datos.tareas ?? [], ahora), [datos.tareas, ahora])
   const clasesHoy = useMemo(() => clasesDeHoy(datos.horario?.horarios ?? [], ahora), [datos.horario, ahora])
   const diaSinClases = proximoDiaSinClases(datos.diasSinClases ?? [], ahora)
@@ -255,7 +258,11 @@ export default function DashboardAlumno() {
         <p className="mt-1 text-sm text-muted-foreground">{resumen}</p>
       </header>
 
-      {clasesActivas.map((sesion) => <ClaseEnCursoAviso key={sesion.id} sesion={sesion} enlace />)}
+      <RegistrarAsistenciaCodigo sesiones={conPase} onDescartar={() => setRecienRegistrada(null)}
+        onRegistrada={(marca) => { setRecienRegistrada(marca.sesionId); cargarClasesActivas() }} />
+      {/* La clase con pase abierto (o recién registrada) ya se ve arriba: no se repite. */}
+      {clasesActivas.filter((sesion) => !conPase.includes(sesion) && sesion.id !== recienRegistrada)
+        .map((sesion) => <ClaseEnCursoAviso key={sesion.id} sesion={sesion} enlace />)}
       {errores.asistencias
         ? <ErrorSeccion>No se pudo revisar tu asistencia.</ErrorSeccion>
         : !cargando && <Alertas materias={datos.asistencias ?? []} />}

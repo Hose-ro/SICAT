@@ -24,6 +24,11 @@ export class RegistroAsistenciaDto {
   @SanitizeText()
   @IsString()
   observacion?: string;
+
+  /** Falta puesta por omisión: no reemplaza una marca que ya exista. */
+  @V.IsOptional()
+  @V.IsBoolean()
+  siNoHayMarca?: boolean;
 }
 
 export class PasarListaDto {

@@ -236,38 +236,38 @@ model Carrera {
 }
 
 model Usuario {
-  id                  Int       @id @default(autoincrement())
+  id                        Int       @id @default(autoincrement())
   /// Huella de la foto de perfil vigente (null = sin foto). Sirve para que el
   /// navegador vuelva a pedir la imagen cuando cambia; la imagen vive en
   /// `FotoPerfil`.
-  avatar              String?
-  nombre              String
-  alias               String?   @db.VarChar(60)
-  email               String?   @unique
-  emailVerificadoAt   DateTime?
-  numeroControl       String?   @unique
-  username            String?   @unique
-  password            String
-  rol                 Rol
-  telefono            String?
-  sexo                Sexo?
-  semestre            Int?
-  carreraId           Int?
-  carrera             Carrera?  @relation(fields: [carreraId], references: [id])
-  activo              Boolean   @default(true)
-  registroAprobado    Boolean   @default(true)
+  avatar                    String?
+  nombre                    String
+  alias                     String?   @db.VarChar(60)
+  email                     String?   @unique
+  emailVerificadoAt         DateTime?
+  numeroControl             String?   @unique
+  username                  String?   @unique
+  password                  String
+  rol                       Rol
+  telefono                  String?
+  sexo                      Sexo?
+  semestre                  Int?
+  carreraId                 Int?
+  carrera                   Carrera?  @relation(fields: [carreraId], references: [id])
+  activo                    Boolean   @default(true)
+  registroAprobado          Boolean   @default(true)
   /// Cuándo el usuario eligió su propia contraseña. Los alumnos que carga la
   /// escuela nacen sin ella y la activan con su código.
-  activadoAt          DateTime?
+  activadoAt                DateTime?
   /// Versión del aviso de privacidad que aceptó y cuándo (sólo alumnos). Si
   /// el aviso cambia de versión, se le vuelve a pedir.
-  avisoPrivacidadVersion String? @db.VarChar(20)
+  avisoPrivacidadVersion    String?   @db.VarChar(20)
   avisoPrivacidadAceptadoAt DateTime?
-  tokenVersion        Int       @default(0)
-  failedLoginAttempts Int       @default(0)
-  lockedUntil         DateTime?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  tokenVersion              Int       @default(0)
+  failedLoginAttempts       Int       @default(0)
+  lockedUntil               DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
 
   grupoId Int?
   grupo   Grupo? @relation("AlumnoGrupo", fields: [grupoId], references: [id])
@@ -941,6 +941,9 @@ model ClaseSesion {
   notificacionEnviada Boolean         @default(false)
   /// Nota de la bitácora: qué pasó en la clase, en una línea.
   bitacora            String?         @db.VarChar(500)
+  /// Pase con código: lo abre el docente y vence a la hora del servidor.
+  paseCodigo          String?         @db.Char(4)
+  paseExpiraEn        DateTime?
   createdAt           DateTime        @default(now())
   materia             Materia         @relation(fields: [materiaId], references: [id])
   docente             Usuario         @relation("ClaseSesionDocente", fields: [docenteId], references: [id])
@@ -950,6 +953,7 @@ model ClaseSesion {
   asistencias         Asistencia[]
   participaciones     Participacion[]
   temasVistos         TemaVisto[]
+  intentosPase        IntentoPase[]
 
   @@index([docenteId, fecha])
   @@index([horarioMateriaId, fecha])
@@ -977,6 +981,16 @@ model Asistencia {
   @@index([editadaPorId])
 }
 
+/// Intentos de un alumno con el pase vigente de una sesión (se reinician al abrirlo).
+model IntentoPase {
+  claseSesionId Int
+  alumnoId      Int
+  intentos      Int         @default(0)
+  claseSesion   ClaseSesion @relation(fields: [claseSesionId], references: [id], onDelete: Cascade)
+
+  @@id([claseSesionId, alumnoId])
+}
+
 /// Lo que el alumno manda para justificar una falta. La falta sigue contando
 /// hasta que el docente de la clase lo acepta.
 model Justificante {
@@ -1000,39 +1014,39 @@ model Justificante {
 }
 
 model Tarea {
-  id               Int                  @id @default(autoincrement())
-  materiaId        Int
-  grupoId          Int?
-  docenteId        Int
-  titulo           String
-  instrucciones    String
-  unidad           Int?
-  unidadId         Int?
-  tipoEntrega      TipoEntrega
-  tipoEvaluacion   TipoEvaluacion       @default(DIRECTA)
-  permiteReenvio   Boolean              @default(false)
-  tieneFechaLimite Boolean              @default(true)
-  fechaPublicacion DateTime?
-  fechaLimite      DateTime?
-  horaLimite       String?
-  estado           EstadoTarea          @default(BORRADOR)
-  rubricJson       String?
-  archivosAdjuntos String?
-  activa           Boolean              @default(true)
-  esGrupal         Boolean              @default(false)
-  tipoTrabajo      String?
-  equiposEditablesPorAlumnos Boolean    @default(true)
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
-  materia          Materia              @relation(fields: [materiaId], references: [id])
-  grupo            Grupo?               @relation(fields: [grupoId], references: [id])
-  docente          Usuario              @relation("TareaDocente", fields: [docenteId], references: [id])
-  unidadRef        Unidad?              @relation("TareaUnidad", fields: [unidadId], references: [id])
-  categoriaId      Int?
-  categoria        CategoriaEvaluacion? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
-  entregas         EntregaTarea[]
-  archivos         TareaArchivo[]
-  equipos          EquipoTarea[]
+  id                         Int                  @id @default(autoincrement())
+  materiaId                  Int
+  grupoId                    Int?
+  docenteId                  Int
+  titulo                     String
+  instrucciones              String
+  unidad                     Int?
+  unidadId                   Int?
+  tipoEntrega                TipoEntrega
+  tipoEvaluacion             TipoEvaluacion       @default(DIRECTA)
+  permiteReenvio             Boolean              @default(false)
+  tieneFechaLimite           Boolean              @default(true)
+  fechaPublicacion           DateTime?
+  fechaLimite                DateTime?
+  horaLimite                 String?
+  estado                     EstadoTarea          @default(BORRADOR)
+  rubricJson                 String?
+  archivosAdjuntos           String?
+  activa                     Boolean              @default(true)
+  esGrupal                   Boolean              @default(false)
+  tipoTrabajo                String?
+  equiposEditablesPorAlumnos Boolean              @default(true)
+  createdAt                  DateTime             @default(now())
+  updatedAt                  DateTime             @updatedAt
+  materia                    Materia              @relation(fields: [materiaId], references: [id])
+  grupo                      Grupo?               @relation(fields: [grupoId], references: [id])
+  docente                    Usuario              @relation("TareaDocente", fields: [docenteId], references: [id])
+  unidadRef                  Unidad?              @relation("TareaUnidad", fields: [unidadId], references: [id])
+  categoriaId                Int?
+  categoria                  CategoriaEvaluacion? @relation(fields: [categoriaId], references: [id], onDelete: SetNull)
+  entregas                   EntregaTarea[]
+  archivos                   TareaArchivo[]
+  equipos                    EquipoTarea[]
 
   @@index([docenteId, estado])
   @@index([materiaId, grupoId, unidadId])
@@ -1064,20 +1078,20 @@ model EntregaTarea {
   archivos          EntregaArchivo[]
 
   @@unique([tareaId, alumnoId])
+  @@unique([tareaId, equipoId])
   @@index([tareaId, estadoRevision])
   @@index([alumnoId, estadoRevision])
-  @@unique([tareaId, equipoId])
 }
 
 model EquipoTarea {
-  id          Int                   @id @default(autoincrement())
+  id          Int                  @id @default(autoincrement())
   tareaId     Int
   nombre      String
   creadoPorId Int
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
-  tarea       Tarea                 @relation(fields: [tareaId], references: [id], onDelete: Cascade)
-  creadoPor   Usuario               @relation("EquipoCreador", fields: [creadoPorId], references: [id])
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  tarea       Tarea                @relation(fields: [tareaId], references: [id], onDelete: Cascade)
+  creadoPor   Usuario              @relation("EquipoCreador", fields: [creadoPorId], references: [id])
   integrantes EquipoTareaMiembro[]
   entregas    EntregaTarea[]
 
@@ -1096,12 +1110,12 @@ model EquipoTareaMiembro {
 }
 
 model TareaArchivo {
-  id          Int      @id @default(autoincrement())
+  id          Int               @id @default(autoincrement())
   tareaId     Int
   nombre      String
   url         String
   tipoArchivo String
-  createdAt   DateTime @default(now())
+  createdAt   DateTime          @default(now())
   tarea       Tarea             @relation(fields: [tareaId], references: [id], onDelete: Cascade)
   contenido   ArchivoContenido?
 
@@ -1109,12 +1123,12 @@ model TareaArchivo {
 }
 
 model EntregaArchivo {
-  id          Int          @id @default(autoincrement())
+  id          Int               @id @default(autoincrement())
   entregaId   Int
   nombre      String
   url         String
   tipoArchivo String
-  createdAt   DateTime     @default(now())
+  createdAt   DateTime          @default(now())
   entrega     EntregaTarea      @relation(fields: [entregaId], references: [id], onDelete: Cascade)
   contenido   ArchivoContenido?
 

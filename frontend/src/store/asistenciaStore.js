@@ -70,6 +70,20 @@ export const useAsistenciaStore = create((set) => ({
     return response.data
   },
 
+  // Pase con código: 'estado' consulta; 'abrir', 'extender' y 'cerrar' lo cambian.
+  pase: async (claseSesionId, accion = 'estado') => {
+    const base = `/asistencias/sesion/${claseSesionId}/pase`
+    const response = accion === 'estado'
+      ? await api.get(base)
+      : await api.post(accion === 'abrir' ? base : `${base}/${accion}`)
+    return response.data
+  },
+
+  registrarConCodigo: async (claseSesionId, codigo) => {
+    const response = await api.post(`/asistencias/sesion/${claseSesionId}/registrar`, { codigo })
+    return response.data
+  },
+
   obtenerListaSesion: async (claseSesionId) => {
     set({ loading: true, error: null })
     try {
