@@ -41,8 +41,7 @@ export function MateriasAlumno({ materias, vacio = 'No tuviste materias inscrita
           </p>
           {item.asistencia.clases > 0 && (
             <p className="mt-2 text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">{item.asistencia.porcentaje} % de asistencia</span>
-              {' · '}{plural(item.asistencia.clases, 'clase')}, {plural(item.asistencia.faltas, 'falta')}
+              {plural(item.asistencia.clases, 'clase')}, {plural(item.asistencia.faltas, 'falta')}
             </p>
           )}
         </li>
