@@ -32,7 +32,7 @@ export default function ActaDocumento({ reunion }) {
   return (
     <article aria-label={m.encabezado} className="mx-auto max-w-[52rem] rounded-sm bg-white p-4 font-[Arial,Helvetica,sans-serif] text-[0.8125rem] leading-relaxed text-black shadow-sm ring-1 ring-black/10 sm:p-8">
       <header className="grid grid-cols-[minmax(0,29fr)_minmax(0,71fr)] border border-black">
-        <div className="row-span-2 flex items-center justify-center gap-2 border-r border-black p-2">
+        <div className="flex items-center justify-center gap-2 border-r border-black p-2">
           <img src={itscoUrl} alt="ITSCO" className="h-10 w-10 object-contain sm:h-16 sm:w-16" />
           <img src={sevUrl} alt="SEV" className="h-6 object-contain sm:h-9" />
         </div>
@@ -41,9 +41,6 @@ export default function ActaDocumento({ reunion }) {
           <p className="mt-1.5 text-[0.6875rem] sm:text-[0.8125rem]">{m.formato.titulo}</p>
           <p className="mt-1 text-[0.6875rem] sm:text-[0.8125rem]">{m.formato.subtitulo}</p>
         </div>
-        <p className="border-t border-black px-2 py-2 text-[0.6875rem] sm:px-3 sm:text-[0.75rem]">
-          <strong>Referencia a la Norma ISO 9001/2008:</strong> 8.2 Seguimiento y Medición.
-        </p>
       </header>
 
       <p className="mt-5 font-bold">{m.encabezado}</p>

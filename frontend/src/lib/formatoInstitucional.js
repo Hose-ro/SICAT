@@ -6,12 +6,10 @@ import sevUrl from '@/logoTec/sev-logo.png'
  * (instrucciones de tarea, horario). Es el mismo del backend
  * (backend/src/reportes/formato-institucional.ts), copiado del acta de
  * academia: recuadro con los logotipos, nombre del instituto, nombre del
- * documento, referencia a la norma y "PÁGINA n DE m" al pie.
+ * documento y "PÁGINA n DE m" al pie.
  */
 
 export const INSTITUCION = 'INSTITUTO TECNOLÓGICO SUPERIOR DE COSAMALOAPAN'
-const NORMA = 'Referencia a la Norma ISO 9001/2008:'
-const APARTADO = '8.2 Seguimiento y Medición.'
 const SEV_PROPORCION = 600 / 284
 const PT = 25.4 / 72
 
@@ -71,15 +69,12 @@ export function encabezadoPdf(doc, formato, logosCargados) {
   })
   const separacion = 7 * PT
   const altoTextos = lineas.reduce((suma, l) => suma + l.alto, 0) + separacion * (lineas.length - 1)
-  const altoSuperior = Math.max(79 * PT, altoTextos + 22 * PT)
-  const altoReferencia = 31 * PT
-  const alto = altoSuperior + altoReferencia
+  const alto = Math.max(110 * PT, altoTextos + 22 * PT)
 
   doc.setDrawColor(0, 0, 0)
   doc.setLineWidth(0.75 * PT)
   doc.rect(x, ARRIBA, util, alto)
   doc.line(xDerecha, ARRIBA, xDerecha, ARRIBA + alto)
-  doc.line(xDerecha, ARRIBA + altoSuperior, x + util, ARRIBA + altoSuperior)
 
   if (logosCargados) {
     const lado = Math.min(alto - 30 * PT, 72 * PT)
@@ -91,7 +86,7 @@ export function encabezadoPdf(doc, formato, logosCargados) {
   }
 
   doc.setTextColor(0, 0, 0)
-  let y = ARRIBA + (altoSuperior - altoTextos) / 2
+  let y = ARRIBA + (alto - altoTextos) / 2
   const centro = xDerecha + (util - anchoLogos) / 2
   for (const linea of lineas) {
     doc.setFontSize(linea.tamano)
@@ -100,14 +95,6 @@ export function encabezadoPdf(doc, formato, logosCargados) {
     })
     y += linea.alto + separacion
   }
-
-  const yReferencia = ARRIBA + altoSuperior + altoReferencia / 2 + 3.5 * PT
-  doc.setFontSize(10)
-  doc.setFont('helvetica', 'bold')
-  doc.text(`${NORMA} `, xDerecha + 10 * PT, yReferencia)
-  const desplazamiento = doc.getTextWidth(`${NORMA} `)
-  doc.setFont('helvetica', 'normal')
-  doc.text(APARTADO, xDerecha + 10 * PT + desplazamiento, yReferencia)
 
   return ARRIBA + alto + 18 * PT
 }
@@ -156,7 +143,7 @@ export function encabezadoDocx(docx, formato, logosCargados) {
     rows: [
       new TableRow({
         children: [
-          new TableCell({ rowSpan: 2, width: { size: anchosDocx([29, 71])[0], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: logosCelda }),
+          new TableCell({ width: { size: anchosDocx([29, 71])[0], type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children: logosCelda }),
           new TableCell({
             width: { size: anchosDocx([29, 71])[1], type: WidthType.DXA },
             verticalAlign: VerticalAlign.CENTER,
@@ -166,15 +153,6 @@ export function encabezadoDocx(docx, formato, logosCargados) {
               new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 100 }, children: [negritas(formato.titulo, 22)] }),
               ...(formato.subtitulo ? [new Paragraph({ alignment: AlignmentType.CENTER, children: [negritas(formato.subtitulo, 22)] })] : []),
             ],
-          }),
-        ],
-      }),
-      new TableRow({
-        children: [
-          new TableCell({
-            verticalAlign: VerticalAlign.CENTER,
-            margins: { top: 100, bottom: 100, left: 160 },
-            children: [new Paragraph({ children: [negritas(`${NORMA} `, 20), new TextRun({ text: APARTADO, size: 20, font: 'Arial' })] })],
           }),
         ],
       }),

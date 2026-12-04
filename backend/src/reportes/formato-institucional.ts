@@ -6,14 +6,11 @@ import PDFDocument from 'pdfkit';
 /*
  * Formato institucional de los documentos que genera SICAT. Sigue el acta de
  * academia (F01PSA01.02): recuadro con los logotipos a la izquierda; a la
- * derecha el nombre del instituto, el del documento y la referencia a la
- * norma; tablas con borde negro, títulos de sección centrados y "PÁGINA n"
+ * derecha el nombre del instituto y el del documento; tablas con borde negro, títulos de sección centrados y "PÁGINA n"
  * al pie. El reporte parcial del semestre conserva su propio formato.
  */
 
 export const INSTITUCION = 'INSTITUTO TECNOLÓGICO SUPERIOR DE COSAMALOAPAN';
-const NORMA = 'Referencia a la Norma ISO 9001/2008:';
-const APARTADO = '8.2 Seguimiento y Medición.';
 
 export type Formato = {
   /** Nombre del documento, debajo del instituto. */
@@ -124,19 +121,13 @@ function encabezadoPdf(doc: Doc, formato: Formato) {
   const separacion = 7;
   const altoTextos =
     altos.reduce((a, b) => a + b, 0) + separacion * (lineas.length - 1);
-  const altoSuperior = Math.max(79, altoTextos + 22);
-  const altoReferencia = 31;
-  const alto = altoSuperior + altoReferencia;
+  const alto = Math.max(110, altoTextos + 22);
 
   doc.lineWidth(0.75).strokeColor(NEGRO);
   doc.rect(x, ARRIBA, ancho, alto).stroke();
   doc
     .moveTo(xDerecha, ARRIBA)
     .lineTo(xDerecha, ARRIBA + alto)
-    .stroke();
-  doc
-    .moveTo(xDerecha, ARRIBA + altoSuperior)
-    .lineTo(x + ancho, ARRIBA + altoSuperior)
     .stroke();
 
   // Logotipos lado a lado, centrados en su celda.
@@ -149,7 +140,7 @@ function encabezadoPdf(doc: Doc, formato: Formato) {
     width: anchoSev,
   });
 
-  let y = ARRIBA + (altoSuperior - altoTextos) / 2;
+  let y = ARRIBA + (alto - altoTextos) / 2;
   doc.fillColor(NEGRO);
   lineas.forEach(({ texto, tamano }, i) => {
     doc
@@ -158,17 +149,6 @@ function encabezadoPdf(doc: Doc, formato: Formato) {
       .text(texto, xDerecha + 8, y, { width: anchoTexto, align: 'center' });
     y += altos[i] + separacion;
   });
-
-  doc
-    .font('Helvetica-Bold')
-    .fontSize(10)
-    .text(`${NORMA} `, xDerecha + 10, ARRIBA + altoSuperior + 10, {
-      width: anchoDerecha - 20,
-      continued: true,
-      lineBreak: false,
-    })
-    .font('Helvetica')
-    .text(APARTADO, { lineBreak: false });
 
   let abajo = ARRIBA + alto;
   if (formato.codigo) {
@@ -462,7 +442,8 @@ export function encabezadoExcel(
     [3, formato.subtitulo ?? '', 11],
   ];
   for (const [fila, texto, tamano] of textos) {
-    hoja.mergeCells(fila, deLogos + 1, fila, columnas);
+    // El subtítulo ocupa también la fila 4, que era la de la norma.
+    hoja.mergeCells(fila, deLogos + 1, fila === 3 ? 4 : fila, columnas);
     const celda = hoja.getCell(fila, deLogos + 1);
     celda.value = texto;
     celda.font = { name: 'Arial', bold: true, size: tamano };
@@ -472,15 +453,6 @@ export function encabezadoExcel(
       wrapText: true,
     };
   }
-  hoja.mergeCells(4, deLogos + 1, 4, columnas);
-  const referencia = hoja.getCell(4, deLogos + 1);
-  referencia.value = {
-    richText: [
-      { text: `${NORMA} `, font: { name: 'Arial', bold: true, size: 10 } },
-      { text: APARTADO, font: { name: 'Arial', size: 10 } },
-    ],
-  };
-  referencia.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
 
   if (formato.codigo) {
     const codigo = hoja.getCell(5, columnas);
