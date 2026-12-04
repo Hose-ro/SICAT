@@ -259,6 +259,7 @@ function App() {
                 element={<TareaDetalleAlumno />}
               />
               <Route path="/alumno/horario" element={<MiHorarioAlumno />} />
+              <Route path="/alumno/tutoriales" element={<Tutoriales />} />
             </Route>
 
             <Route element={<RoleGate allowedRoles={["JEFE_CARRERA"]} />}>

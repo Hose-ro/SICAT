@@ -2,11 +2,10 @@ import { useSearchParams } from 'react-router-dom'
 import { PlayCircle } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/store/authStore'
 
-const BASE = '/tutoriales/docente'
-
-// Clips cortados del tutorial completo (public/tutoriales/docente/NN.mp4).
-const MODULOS = [
+// Clips cortados de cada tutorial completo (public/tutoriales/<rol>/NN.mp4).
+const DOCENTE = [
   { id: 'completo', titulo: 'Tutorial completo', detalle: 'Todos los módulos, de principio a fin', duracion: '14:25' },
   { id: '00', titulo: 'Introducción y acceso', detalle: 'Qué es SICAT e inicio de sesión', duracion: '0:34' },
   { id: '01', titulo: 'Cómo moverte en SICAT', detalle: 'Menú, búsqueda, notificaciones y ajustes', duracion: '0:53' },
@@ -25,9 +24,22 @@ const MODULOS = [
   { id: '14', titulo: 'Notificaciones y Mi perfil', detalle: 'Campana, perfil, modo oscuro y guía', duracion: '0:44' },
 ]
 
-/** Video tutoriales del docente: el completo y uno por módulo (?modulo=NN). */
+const ALUMNO = [
+  { id: 'completo', titulo: 'Tutorial completo', detalle: 'Todos los módulos, de principio a fin', duracion: '4:02' },
+  { id: '00', titulo: 'Introducción y acceso', detalle: 'Activar tu cuenta, entrar y aviso de privacidad', duracion: '0:50' },
+  { id: '01', titulo: 'Inicio', detalle: 'Clases de hoy, alertas, avisos y pase con código', duracion: '0:41' },
+  { id: '02', titulo: 'Mis materias', detalle: 'Asistencia por clase y justificar faltas', duracion: '0:57' },
+  { id: '03', titulo: 'Tareas', detalle: 'Consulta y entrega tus actividades', duracion: '0:32' },
+  { id: '04', titulo: 'Calificaciones y horario', detalle: 'Calificaciones por unidad, horario e historial', duracion: '0:27' },
+  { id: '05', titulo: 'Notificaciones y perfil', detalle: 'Campana, Mi perfil y avisos en tu teléfono', duracion: '0:35' },
+]
+
+/** Video tutoriales del docente o del alumno: el completo y uno por módulo (?modulo=NN). */
 export default function Tutoriales() {
   const [params, setParams] = useSearchParams()
+  const alumno = useAuthStore((s) => s.user?.rol) === 'ALUMNO'
+  const BASE = alumno ? '/tutoriales/alumno' : '/tutoriales/docente'
+  const MODULOS = alumno ? ALUMNO : DOCENTE
   const actual = MODULOS.find((m) => m.id === params.get('modulo')) ?? MODULOS[0]
 
   return (
