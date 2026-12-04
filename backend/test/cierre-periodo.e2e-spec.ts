@@ -260,7 +260,7 @@ describe('Cierre de periodo (PostgreSQL real)', () => {
     });
     const alumno = { id: ids.alumnoTercero, rol: 'ALUMNO' as const };
     const k = await ciclo.kardex(alumno, ids.alumnoTercero);
-    expect(k.periodos.map((p) => p.clave)).toEqual([clave]);
+    expect(k.periodos.map((p) => [p.clave, p.semestre])).toEqual([[clave, 3]]);
     expect(k.periodos[0].materias[0]).toMatchObject({
       materia: { nombre: 'Cálculo' },
       resultado: { estado: 'ACREDITADO', final: 85 },

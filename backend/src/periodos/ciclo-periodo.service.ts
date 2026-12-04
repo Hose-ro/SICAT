@@ -97,6 +97,23 @@ export function resumenActa(concentrado: Prisma.JsonValue) {
  * actas de cierre) ya va por `periodo` o por fecha, así que cerrar no borra
  * nada: archiva grupos y horarios y mueve a los alumnos.
  */
+/**
+ * Semestre que cursaba el alumno en un periodo: el de la mayoría de sus
+ * grupos (las materias fuera de su grupo base no lo mueven).
+ */
+export function semestreDelPeriodo(
+  materias: Array<{ grupo: { semestre?: number | null } | null }>,
+): number | null {
+  const cuenta = new Map<number, number>();
+  for (const { grupo } of materias)
+    if (grupo?.semestre)
+      cuenta.set(grupo.semestre, (cuenta.get(grupo.semestre) ?? 0) + 1);
+  let mejor: number | null = null;
+  for (const [semestre, n] of cuenta)
+    if (mejor == null || n > (cuenta.get(mejor) ?? 0)) mejor = semestre;
+  return mejor;
+}
+
 @Injectable()
 export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(CicloPeriodoService.name);
@@ -649,7 +666,12 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
           materias: await this.materiasDelAlumno(alumno.id, clave),
         })),
       )
-    ).filter((periodo) => periodo.materias.length);
+    )
+      .filter((periodo) => periodo.materias.length)
+      .map((periodo) => ({
+        ...periodo,
+        semestre: semestreDelPeriodo(periodo.materias),
+      }));
     const resultados = periodos.flatMap((p) =>
       p.materias.map((m) => m.resultado),
     );
@@ -694,7 +716,7 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
       where: { alumnoId, periodo: clave, estado: 'ACEPTADA' },
       select: {
         materia: { select: { id: true, nombre: true, clave: true } },
-        grupo: { select: { id: true, nombre: true } },
+        grupo: { select: { id: true, nombre: true, semestre: true } },
       },
       orderBy: { materia: { nombre: 'asc' } },
     });
@@ -708,7 +730,7 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
           materiaId: true,
           grupoId: true,
           concentrado: true,
-          grupo: { select: { nombre: true } },
+          grupo: { select: { nombre: true, semestre: true } },
         },
       }),
       this.prisma.asistencia.findMany({
@@ -767,7 +789,13 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
         cuenta('ASISTENCIA') + cuenta('RETARDO') + cuenta('JUSTIFICADA');
       return {
         materia,
-        grupo: acta ? { id: acta.grupoId, nombre: acta.grupo.nombre } : grupo,
+        grupo: acta
+          ? {
+              id: acta.grupoId,
+              nombre: acta.grupo.nombre,
+              semestre: acta.grupo.semestre,
+            }
+          : grupo,
         docente,
         resultado: fila
           ? { estado: fila.estado, final: fila.final, nivel: fila.nivel }

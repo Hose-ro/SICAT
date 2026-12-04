@@ -150,6 +150,8 @@ export default function PeriodosAnteriores() {
   const [clave, setClave] = useState(null)
   const [detalle, setDetalle] = useState({ clave: null, datos: null, error: '' })
   const [error, setError] = useState('')
+  // Semestre que cursó el alumno en cada periodo, para los botones (sale del kárdex).
+  const [semestres, setSemestres] = useState({})
 
   useEffect(() => {
     let vigente = true
@@ -167,7 +169,12 @@ export default function PeriodosAnteriores() {
     if (!clave) return undefined
     let vigente = true
     api.get(clave === KARDEX.clave ? '/periodos/kardex' : `/periodos/historial/${clave}`)
-      .then((res) => { if (vigente) setDetalle({ clave, datos: res.data, error: '' }) })
+      .then((res) => {
+        if (!vigente) return
+        setDetalle({ clave, datos: res.data, error: '' })
+        if (clave === KARDEX.clave)
+          setSemestres(Object.fromEntries((res.data.periodos ?? []).map((p) => [p.clave, p.semestre])))
+      })
       .catch((err) => { if (vigente) setDetalle({ clave, datos: null, error: err.response?.data?.message || 'No se pudo cargar el periodo.' }) })
     return () => { vigente = false }
   }, [clave])
@@ -183,7 +190,7 @@ export default function PeriodosAnteriores() {
             {(rol === 'ALUMNO' ? [KARDEX, ...periodos] : periodos).map((periodo) => (
               <button key={periodo.clave} type="button" aria-pressed={clave === periodo.clave} onClick={() => setClave(periodo.clave)}
                 className={`min-h-9 rounded-full border px-3 text-sm font-medium transition-colors ${clave === periodo.clave ? 'border-primary bg-primary/10 text-primary-ink' : 'border-border text-muted-foreground hover:text-foreground'}`}>
-                {periodo.etiqueta}
+                {semestres[periodo.clave] ? `${semestres[periodo.clave]}.º sem · ${periodo.etiqueta}` : periodo.etiqueta}
               </button>
             ))}
           </div>

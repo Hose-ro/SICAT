@@ -79,7 +79,10 @@ export default function Kardex({ datos, propio = true }) {
       <p className="-mt-3 text-xs text-muted-foreground">El promedio sólo cuenta materias acreditadas.</p>
       {periodos.map((periodo) => (
         <section key={periodo.clave} aria-labelledby={`kardex-${periodo.clave}`}>
-          <h2 id={`kardex-${periodo.clave}`} className="mb-3 text-sm font-semibold text-foreground">{periodo.etiqueta}</h2>
+          <h2 id={`kardex-${periodo.clave}`} className="mb-3 flex flex-wrap items-baseline gap-x-2 text-sm">
+            {periodo.semestre && <span className="font-semibold text-foreground">{periodo.semestre}.º semestre</span>}
+            <span className={periodo.semestre ? 'text-muted-foreground' : 'font-semibold text-foreground'}>{periodo.etiqueta}</span>
+          </h2>
           <MateriasAlumno materias={periodo.materias} />
         </section>
       ))}
