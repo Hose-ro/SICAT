@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import api from '@/api/axios'
-import Kardex, { DescargarKardex } from '@/components/Kardex'
+import { useMemo, useState } from 'react'
+import { KardexAlumno } from '@/components/Kardex'
 import { ListaCambios } from '@/components/HistorialCambios'
 import { Link } from 'react-router-dom'
 import Modal from '@/components/Modal'
@@ -101,39 +100,6 @@ export default function AlumnoExpediente({ j, alumno, ofertas = [], enRiesgo = f
         </>
       )}
     </Modal>
-  )
-}
-
-/** Historial académico de periodos cerrados; se carga sólo si jefatura lo pide. */
-function KardexAlumno({ alumnoId }) {
-  const [abierto, setAbierto] = useState(false)
-  const [estado, setEstado] = useState({ datos: null, error: '' })
-  useEffect(() => {
-    if (!abierto) return undefined
-    let vigente = true
-    api.get(`/periodos/kardex/${alumnoId}`)
-      .then((res) => { if (vigente) setEstado({ datos: res.data, error: '' }) })
-      .catch((err) => { if (vigente) setEstado({ datos: null, error: err.response?.data?.message || 'No se pudo cargar el historial académico.' }) })
-    return () => { vigente = false }
-  }, [abierto, alumnoId])
-
-  return (
-    <section aria-labelledby="kardex-alumno" className="border-t border-border pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 id="kardex-alumno" className="text-sm font-semibold text-foreground">Historial académico</h3>
-        <div className="flex flex-wrap gap-2">
-          {!abierto && <Button variant="outline" size="sm" onClick={() => setAbierto(true)}>Ver historial</Button>}
-          <DescargarKardex alumnoId={alumnoId} />
-        </div>
-      </div>
-      {abierto && (
-        <div className="mt-3">
-          {estado.error ? <p role="alert" className="text-sm text-destructive-foreground">{estado.error}</p>
-            : !estado.datos ? <div className="h-24 animate-pulse rounded-[var(--radius-item)] bg-muted" aria-busy="true" />
-            : <Kardex datos={estado.datos} propio={false} />}
-        </div>
-      )}
-    </section>
   )
 }
 

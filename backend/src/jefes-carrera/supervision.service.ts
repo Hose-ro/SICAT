@@ -206,6 +206,15 @@ export class SupervisionService {
     });
   }
 
+  /** El periodo anterior se cerró con «Cierre de periodo» y guardó sus horarios. */
+  private async horariosArchivados(periodo: string) {
+    if (periodo === getCurrentAcademicPeriod()) return false;
+    const archivados = await this.prisma.horarioMateria.count({
+      where: { periodoArchivado: periodo },
+    });
+    return archivados > 0;
+  }
+
   private async gruposDelPeriodo(carreraId: number, periodo: string) {
     const grupos = await this.prisma.grupo.findMany({
       where: { carreraId, ...filtroGrupoVigente(periodo) },
@@ -232,6 +241,7 @@ export class SupervisionService {
     const horariosDelPeriodo = horarioDelPeriodo(
       periodo,
       getCurrentAcademicPeriod(),
+      await this.horariosArchivados(periodo),
     );
     const materias = await this.prisma.materia.findMany({
       where: {
@@ -251,12 +261,7 @@ export class SupervisionService {
         },
         _count: {
           select: {
-            horarios: {
-              where:
-                periodo === getCurrentAcademicPeriod()
-                  ? { activo: true }
-                  : { OR: [{ activo: true }, { periodoArchivado: periodo }] },
-            },
+            horarios: { where: horariosDelPeriodo },
           },
         },
       },
@@ -571,6 +576,7 @@ export class SupervisionService {
     }));
     return {
       periodo,
+      horariosArchivados: await this.horariosArchivados(periodo),
       generadoEn: new Date().toISOString(),
       calendarios,
       ofertas: enriquecidas,
@@ -657,7 +663,11 @@ export class SupervisionService {
     ] = await Promise.all([
       this.prisma.horarioMateria.findMany({
         where: {
-          ...horarioDelPeriodo(periodo, getCurrentAcademicPeriod()),
+          ...horarioDelPeriodo(
+            periodo,
+            getCurrentAcademicPeriod(),
+            await this.horariosArchivados(periodo),
+          ),
           ...(filtros.docenteId ? { docenteId: filtros.docenteId } : {}),
           ...(filtros.grupoId ? { grupoId: filtros.grupoId } : {}),
           materia: { carreraId: consulta.carreraId },
@@ -945,16 +955,13 @@ export class SupervisionService {
         'Grupo fuera de la carrera o periodo seleccionado',
       );
     const { createdAt: _createdAt, ...grupo } = grupoEncontrado;
-    const alumnoBase = {
-      rol: 'ALUMNO' as const,
-      activo: true,
-      carreraId: consulta.carreraId,
-    };
+    // También los de otra carrera inscritos en una materia de este grupo.
     const alumnos = await this.prisma.usuario.findMany({
       where: {
-        ...alumnoBase,
+        rol: 'ALUMNO',
+        activo: true,
         OR: [
-          { grupoId },
+          { grupoId, carreraId: consulta.carreraId },
           {
             inscripcionesAlumno: {
               some: { periodo, estado: 'ACEPTADA', grupoId },
@@ -1008,22 +1015,45 @@ export class SupervisionService {
     await this.alcance(usuarioId, consulta.carreraId);
     const periodo = periodoSupervision(consulta.periodo);
     if (q.trim().length < 2) return [];
+    const inscritoEnLaCarrera = {
+      periodo,
+      estado: 'ACEPTADA' as const,
+      grupoId: { not: null },
+      materia: { carreraId: consulta.carreraId },
+    };
     const alumnos = await this.prisma.usuario.findMany({
       where: {
-        carreraId: consulta.carreraId,
         rol: 'ALUMNO',
         activo: true,
-        OR: [
-          { nombre: { contains: q.trim(), mode: 'insensitive' } },
-          { numeroControl: { contains: q.trim(), mode: 'insensitive' } },
+        // Para incorporar (con materia), sólo alumnos de la carrera; para
+        // consultar, también los de otra carrera inscritos en sus materias.
+        ...(materiaId
+          ? { carreraId: consulta.carreraId }
+          : {
+              OR: [
+                { carreraId: consulta.carreraId },
+                { inscripcionesAlumno: { some: inscritoEnLaCarrera } },
+              ],
+            }),
+        AND: [
+          {
+            OR: [
+              { nombre: { contains: q.trim(), mode: 'insensitive' } },
+              { numeroControl: { contains: q.trim(), mode: 'insensitive' } },
+            ],
+          },
         ],
       },
       select: {
         ...persona,
         grupo: { select: { id: true, nombre: true } },
         inscripcionesAlumno: {
-          where: { periodo, ...(materiaId ? { materiaId } : { id: -1 }) },
-          select: { estado: true, grupoId: true },
+          where: materiaId ? { periodo, materiaId } : inscritoEnLaCarrera,
+          select: {
+            estado: true,
+            grupoId: true,
+            grupo: { select: { id: true, nombre: true } },
+          },
         },
       },
       take: 30,
@@ -1031,7 +1061,16 @@ export class SupervisionService {
     });
     return alumnos.map(({ inscripcionesAlumno: inscripciones, ...a }) => ({
       ...a,
-      inscripcionMateria: inscripciones[0] ?? null,
+      inscripcionMateria:
+        materiaId && inscripciones[0]
+          ? {
+              estado: inscripciones[0].estado,
+              grupoId: inscripciones[0].grupoId,
+            }
+          : null,
+      // Grupo de la carrera donde cursa, para abrir su expediente si el
+      // grupo base es de otra carrera o no tiene.
+      grupoInscrito: materiaId ? null : (inscripciones[0]?.grupo ?? null),
     }));
   }
 

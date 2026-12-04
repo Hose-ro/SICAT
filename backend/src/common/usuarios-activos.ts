@@ -39,10 +39,16 @@ export const titularVigente = {
 export function horarioDelPeriodo(
   periodo: string,
   periodoActual: string,
+  archivado = false,
 ): Prisma.HorarioMateriaWhereInput {
   if (periodo === periodoActual) return horarioVigente;
+  // Cerrado con «Cierre de periodo»: sólo sus bloques archivados (los vigentes
+  // ya son del ciclo siguiente). Antes de esa función no hay archivo y se
+  // usan los vigentes.
   return {
     docente: usuarioActivo,
-    OR: [{ activo: true }, { periodoArchivado: periodo }],
+    ...(archivado
+      ? { periodoArchivado: periodo }
+      : { OR: [{ activo: true }, { periodoArchivado: periodo }] }),
   };
 }

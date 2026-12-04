@@ -208,3 +208,32 @@ test.describe('jefatura: pendientes y seguimiento', () => {
     expect(medida).toEqual({ touch: 'pan-x pan-y', desborda: true, movio: true })
   })
 })
+
+// F11: arrastre táctil real (gesto sintetizado por el compositor, que sí
+// respeta touch-action), no sólo scrollLeft programático.
+test.describe('jefatura: mapas con gesto táctil', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('el mapa semanal se desplaza en horizontal con el dedo', async ({ page }) => {
+    await mockApi(page, 'JEFE_CARRERA')
+    await mockJefatura(page)
+    await page.goto('/jefe-carrera/docentes?carrera=1&periodo=2026-B&vista=semanas')
+    const plot = page.locator('.viz-plot.overflow-x-auto').first()
+    await expect(plot).toBeVisible()
+    await plot.scrollIntoViewIfNeeded()
+    const caja = await plot.boundingBox()
+    const cdp = await page.context().newCDPSession(page)
+    const arrastrar = async () => {
+      await plot.evaluate((el) => { el.scrollLeft = 0 })
+      await cdp.send('Input.synthesizeScrollGesture', {
+        x: Math.round(caja.x + caja.width * 0.7), y: Math.round(caja.y + caja.height / 2),
+        xDistance: -150, yDistance: 0, gestureSourceType: 'touch', speed: 800,
+      })
+      return plot.evaluate((el) => el.scrollLeft)
+    }
+    expect(await arrastrar()).toBeGreaterThan(50)
+    // Control: con el pan-y anterior el mismo gesto no mueve el mapa.
+    await plot.evaluate((el) => { el.style.touchAction = 'pan-y' })
+    expect(await arrastrar()).toBe(0)
+  })
+})

@@ -46,13 +46,13 @@ Resultados en la sección «Resultados» al final de este archivo.
 | F02 | Resuelto | Orden de Inicio previo conservado y comprobado por E2E. | — |
 | F03 | Resuelto | Los cuatro indicadores abren su conjunto con `?tipo=`; E2E verifica destinos y suma = 15. | — |
 | F04 | Resuelto | Materia + grupo + sección; «Ver unidades» abre la tabla directamente. | — |
-| F05 | Parcial | «Grupos y alumnos», «Ver alumnos» por grupo y búsqueda por nombre/número de control. | La búsqueda solo encuentra alumnos registrados en la carrera. |
+| F05 | Resuelto (2026-12-04) | «Grupos y alumnos», «Ver alumnos» por grupo y búsqueda por nombre/número de control. La búsqueda también encuentra alumnos de otra carrera inscritos en materias de la carrera y abre el expediente del grupo donde cursan («inscrito»). | Incorporar a una materia sigue limitado a alumnos de la carrera. |
 | F06 | Resuelto | Oferta del periodo / Retícula, con «Agregar» y su alcance en la Retícula. | — |
 | F07 | Resuelto | «Alumnos del grupo», «Inscripciones a materias», «Registro de listas» con definición. | «Cobertura de captura» se conserva en el detalle de clase (otra métrica). |
 | F08 | Resuelto | Vista «Comparar» por defecto; tarjetas y semana como alternativa. | — |
 | F09 | Resuelto (fixtures) | Filtros plegados con resumen; primera clase visible a 390×844. | Sin dispositivo real. |
 | F10 | Resuelto | `?desde=` validado, «Volver a [origen]» + ubicación; fallback al listado. | — |
-| F11 | Parcial | `pan-x pan-y` en mapas con scroll; desplazamiento programático comprobado. | Gesto táctil real no probado. |
+| F11 | Resuelto (2026-12-04) | `pan-x pan-y` en mapas con scroll; E2E con arrastre táctil sintetizado por Chrome (`Input.synthesizeScrollGesture`, 390×844): el mapa se mueve y, con el `pan-y` anterior, el mismo gesto no lo mueve. | Sin dispositivo físico. |
 | F12 | Resuelto | Aviso accesible y texto seleccionable al denegar el portapapeles (E2E). | — |
 | F13 | Resuelto | Regla global sustituida: sin movimiento, con feedback de color/opacidad; `motion-reduce:` en lo nuevo. | No se auditaron uno a uno los componentes de otros roles. |
 | F14 | Resuelto | `--viz-*` en `index.css` (OKLCH, ambos temas, sin blanco puro); capturas claro/oscuro. | Contraste de la paleta no medido exhaustivamente fuera de axe. |

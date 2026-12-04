@@ -50,6 +50,7 @@ describe('SupervisionService - catálogos de jefatura', () => {
       periodoEscolar: {
         findMany: jest.fn().mockResolvedValue([{ clave: '2025-B' }]),
       },
+      horarioMateria: { count: jest.fn().mockResolvedValue(0) },
     };
     return {
       prisma,
@@ -208,7 +209,7 @@ describe('SupervisionService - catálogos de jefatura', () => {
     expect(contexto.periodos).toContain('2025-B');
   });
 
-  it('en un periodo cerrado cuenta los horarios archivados al cerrarlo', async () => {
+  it('en un periodo sin «Cierre de periodo» cuenta los horarios activos y archivados', async () => {
     const { prisma, service } = crearServicio();
 
     await (service as any).ofertas(1, [20], '2020-A');
@@ -216,6 +217,68 @@ describe('SupervisionService - catálogos de jefatura', () => {
     const consulta = prisma.materia.findMany.mock.calls[0][0];
     expect(consulta.include.horarios.where).toMatchObject({
       OR: [{ activo: true }, { periodoArchivado: '2020-A' }],
+    });
+  });
+
+  it('en un periodo cerrado con «Cierre de periodo» sólo cuenta sus horarios archivados', async () => {
+    const { prisma, service } = crearServicio();
+    prisma.horarioMateria.count.mockResolvedValue(3);
+
+    await (
+      service as unknown as { ofertas: (...a: unknown[]) => Promise<unknown> }
+    ).ofertas(1, [20], '2020-A');
+
+    const [[consulta]] = prisma.materia.findMany.mock.calls as [
+      [{ include: { horarios: { where: object } } }],
+    ];
+    const where = consulta.include.horarios.where;
+    expect(where).toMatchObject({ periodoArchivado: '2020-A' });
+    expect(where).not.toHaveProperty('OR');
+  });
+
+  it('la búsqueda encuentra alumnos de otra carrera inscritos en sus materias, con su grupo', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 7,
+        nombre: 'Luis',
+        grupo: { id: 90, nombre: 'IGE-3A' },
+        inscripcionesAlumno: [
+          {
+            estado: 'ACEPTADA',
+            grupoId: 20,
+            grupo: { id: 20, nombre: 'ISC-3A' },
+          },
+        ],
+      },
+    ]);
+    const prisma = {
+      jefeCarreraAsignacion: {
+        findFirst: jest.fn().mockResolvedValue({ id: 1 }),
+      },
+      usuario: { findMany },
+    };
+    const service = new SupervisionService(prisma as never, {} as never);
+
+    const [alumno] = await service.buscarAlumnos(
+      9,
+      { carreraId: 1, periodo: '2026-B' } as never,
+      'Lu',
+    );
+
+    const [[consulta]] = findMany.mock.calls as [[{ where: { OR: unknown } }]];
+    expect(consulta.where.OR).toEqual([
+      { carreraId: 1 },
+      {
+        inscripcionesAlumno: {
+          some: expect.objectContaining({
+            materia: { carreraId: 1 },
+          }) as unknown,
+        },
+      },
+    ]);
+    expect(alumno).toMatchObject({
+      grupoInscrito: { id: 20, nombre: 'ISC-3A' },
+      inscripcionMateria: null,
     });
   });
 });

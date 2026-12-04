@@ -6,7 +6,7 @@ import { linkClass } from './ui'
 
 /**
  * Alumnos que coinciden con la búsqueda. El expediente se abre en su grupo
- * base, que es donde vive con todas sus inscripciones del periodo.
+ * base; si no es de la carrera (o no tiene), en el grupo donde está inscrito.
  */
 export default function ResultadosAlumnos({ j, resumen, busqueda, hayGrupos }) {
   if (!busqueda.activa) return null
@@ -22,7 +22,8 @@ export default function ResultadosAlumnos({ j, resumen, busqueda, hayGrupos }) {
       ) : (
         <ul className="consulta-resultados" aria-label="Alumnos encontrados">
           {busqueda.items.map((a) => {
-            const grupo = a.grupo ? activos.get(a.grupo.id) : null
+            const base = a.grupo ? activos.get(a.grupo.id) : null
+            const grupo = base ?? (a.grupoInscrito ? activos.get(a.grupoInscrito.id) ?? a.grupoInscrito : null)
             return (
               <li key={a.id} className="consulta-alumno">
                 {a.sexo && <SexoBadge sexo={a.sexo} />}
@@ -30,7 +31,7 @@ export default function ResultadosAlumnos({ j, resumen, busqueda, hayGrupos }) {
                 <span className="consulta-tenue tabular-nums">{a.numeroControl ?? 'Sin número de control'}</span>
                 <span className="ml-auto">
                   {grupo ? (
-                    <Link className={cn(linkClass, 'text-xs')} to={j.toDesde(`/jefe-carrera/grupos/${grupo.id}`, { tab: 'alumnos', alumno: a.id })}>Expediente · grupo {grupo.nombre}</Link>
+                    <Link className={cn(linkClass, 'text-xs')} to={j.toDesde(`/jefe-carrera/grupos/${grupo.id}`, { tab: 'alumnos', alumno: a.id })}>Expediente · grupo {grupo.nombre}{base ? '' : ' (inscrito)'}</Link>
                   ) : (
                     <span className="consulta-tenue">{a.grupo ? `Grupo base ${a.grupo.nombre}, sin actividad en el periodo` : 'Sin grupo base asignado'}</span>
                   )}

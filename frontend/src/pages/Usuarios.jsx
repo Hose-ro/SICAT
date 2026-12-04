@@ -6,6 +6,7 @@ import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
 import SwipeableRow from '../components/SwipeableRow'
 import SexoBadge from '../components/SexoBadge'
+import { KardexAlumno } from '../components/Kardex'
 import ModalCodigoAcceso from '../components/auth/ModalCodigoAcceso'
 import api from '../api/axios'
 import { EMAIL_AUTH_ENABLED } from '../lib/authFeatures'
@@ -961,6 +962,7 @@ export default function Usuarios() {
                   <span className="text-foreground text-right">{value}</span>
                 </div>
               ))}
+              {u.rol === 'ALUMNO' && <div className="py-4"><KardexAlumno key={u.id} alumnoId={u.id} /></div>}
               <div className="space-y-3 py-4">
                 <h3 className="text-sm font-semibold text-foreground">Actividad de acceso</h3>
                 {authAudit.loading && <p className="text-sm text-muted-foreground">Cargando actividad...</p>}

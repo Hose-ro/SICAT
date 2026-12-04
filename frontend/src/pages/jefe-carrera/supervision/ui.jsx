@@ -125,7 +125,10 @@ function ContextoBar({ j, resumen, alcance }) {
       </div>
       {j.historico && alcance !== 'global' && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Consulta de un ciclo anterior con los grupos, asignaciones y unidades registrados hoy: si después cambió un horario o un docente, aquí se ve el cambio. Observaciones e incorporaciones solo se registran en el periodo actual.
+          {resumen?.data?.horariosArchivados
+            ? 'Consulta de un ciclo cerrado: horarios y docentes como quedaron al cerrar el periodo; las unidades son las registradas hoy.'
+            : 'Consulta de un ciclo anterior con los grupos, asignaciones y unidades registrados hoy: si después cambió un horario o un docente, aquí se ve el cambio.'}
+          {' '}Observaciones e incorporaciones solo se registran en el periodo actual.
         </p>
       )}
     </div>

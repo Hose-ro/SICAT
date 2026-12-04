@@ -549,10 +549,11 @@ export default function AsistenciaSesionPanel({
   return (
     <section aria-label={`Lista de ${sesion.materia?.nombre ?? 'la clase'}`} className={marco}>
       <header className="flex items-start justify-between gap-3 border-b border-border pb-3 sm:pb-4">
+        {/* En el teléfono, un renglón por dato: el espacio es para la lista (el texto completo queda en title). */}
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold leading-snug text-foreground sm:text-xl">{sesion.materia?.nombre}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{detalle}</p>
-          <p className="text-sm text-muted-foreground">{horario}</p>
+          <h2 title={sesion.materia?.nombre} className="text-lg font-semibold leading-snug text-foreground max-sm:truncate max-sm:text-base sm:text-xl">{sesion.materia?.nombre}</h2>
+          <p title={detalle} className="mt-1 text-sm text-muted-foreground max-sm:mt-0 max-sm:truncate">{detalle}</p>
+          <p title={horario} className="text-sm text-muted-foreground max-sm:truncate">{horario}</p>
         </div>
         {onClose && (
           <Button variant="outline" type="button" onClick={cerrar} className="shrink-0">
@@ -729,7 +730,7 @@ export default function AsistenciaSesionPanel({
       )}
 
       {/* Fija abajo: en un grupo de 40 el botón no debe quedar a ocho pantallas. */}
-      <div className="sticky bottom-[calc(var(--barra-inferior,0px)+env(safe-area-inset-bottom,0px)+0.75rem)] z-10 mt-4 rounded-[var(--radius-item)] border border-border bg-card p-3">
+      <div className="sticky bottom-[calc(var(--barra-inferior,0px)+env(safe-area-inset-bottom,0px)+0.75rem)] z-10 mt-4 rounded-[var(--radius-item)] border border-border bg-card p-3 max-sm:px-3 max-sm:py-2">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-muted-foreground">
@@ -757,7 +758,7 @@ export default function AsistenciaSesionPanel({
                 {resultado.mensaje}
               </p>
             ) : (
-              <p role="status" className="text-xs text-muted-foreground">
+              <p role="status" className={cn('text-xs text-muted-foreground', !guardando && !esperandoRed && !sinGuardar && 'max-sm:sr-only')}>
                 {guardando ? 'Guardando…' : esperandoRed ? 'Esperando señal para enviar' : sinGuardar ? 'Cambios sin guardar' : 'Lista al día'}
               </p>
             )}
