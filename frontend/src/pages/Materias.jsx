@@ -1,7 +1,10 @@
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarDays as CiCalendarDate, Clock as CiClock2, Pencil as CiEdit, BookOpen as CiRead, ListChecks as CiSelect, Pause, Play, Trash2 as CiTrash, UserRound as CiUser } from 'lucide-react'
+import { ArrowRight, CalendarDays as CiCalendarDate, Ellipsis, Pencil as CiEdit, ListChecks as CiSelect, Pause, Play, Trash2 as CiTrash } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
 import api from '../api/axios'
@@ -262,112 +265,110 @@ function MateriasGestion() {
     }
   }
 
-  // Se renderiza como función (no como componente) para que React no
-  // desmonte las tarjetas en cada cambio de estado y se pierda el foco.
+  const codigosCarrera = new Map(carreras.map(({ id, codigo }) => [id, codigo]))
+
   const renderMateria = (m) => {
     const seleccionada = seleccionActiva.includes(m.id)
-    const Contenedor = modoSeleccion ? 'label' : 'div'
+    const codigoCarrera = codigosCarrera.get(m.carrera?.id)
+    const horas = m.horaInicio && m.horaFin ? `${m.horaInicio} – ${m.horaFin}` : 'Horario por asignar'
+    const horario = [m.dias, horas].filter(Boolean).join(' · ')
+    const inscritos = m._count?.inscripciones ?? 0
+    const detalle = `/materias/${m.id}`
+    const PausaIcono = m.pausada ? Play : Pause
+
     return (
-    <Contenedor
-      key={m.id}
-      className={`bg-card rounded-2xl border shadow-sm p-5 flex cursor-pointer flex-col gap-3 transition hover:shadow-md ${
-        seleccionada ? 'border-primary ring-2 ring-primary/30' : 'border-border'
-      } ${m.pausada ? 'border-dashed' : ''}`}
-    >
-      <div className="flex items-start justify-between">
-        {modoSeleccion && (
-          <input
-            type="checkbox"
-            checked={seleccionada}
-            onChange={() => alternarSeleccion(m.id)}
-            aria-label={`Seleccionar ${m.nombre}`}
-            className="mr-3 mt-1 h-4 w-4 shrink-0"
-          />
-        )}
-        <div className="flex-1 min-w-0">
-          <span className="text-xs font-bold text-primary-ink bg-accent px-2 py-0.5 rounded-lg">{m.clave}</span>
-          {m.pausada && (
-            <span className="ml-2 rounded-lg bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">Pausada</span>
-          )}
-          <h2 className="font-semibold text-foreground mt-1">
-            {modoSeleccion
-              ? m.nombre
-              : <Link className="hover:underline" to={`/materias/${m.id}`}>{m.nombre}</Link>}
-          </h2>
-        </div>
-        <span className="ml-2 shrink-0 text-xs text-muted-foreground">{m._count?.inscripciones ?? 0} alumnos</span>
-      </div>
-      <div className={`text-xs text-muted-foreground space-y-1 ${m.pausada ? 'opacity-60' : ''}`}>
-        {m.pausada && (
-          <p className="text-foreground">No aparece en tu inicio, pasar lista, tareas ni calificaciones.</p>
-        )}
-        <p className="flex items-center gap-2">
-          <CiUser className="shrink-0" />
-          <span>{m.docente?.nombre ? m.docente.nombre : 'Por asignar desde horarios'}</span>
-        </p>
-        <p className="flex items-center gap-2">
-          <CiClock2 className="shrink-0" />
-          <span>{m.horaInicio && m.horaFin ? `${m.horaInicio} – ${m.horaFin}` : 'Horario por asignar'}</span>
-        </p>
-        <p className="flex items-center gap-2">
-          <CiCalendarDate className="shrink-0" />
-          <span>{m.dias || 'Días por asignar'}</span>
-        </p>
-        {m.carrera && (
-          <p className="flex items-center gap-2">
-            <CiRead className="shrink-0" />
-            <span>{m.carrera.nombre} {m.semestre ? `· Sem. ${m.semestre}` : ''}</span>
+      <article
+        key={m.id}
+        className={`relative flex min-w-0 flex-col rounded-2xl border bg-card px-[18px] pt-[18px] text-card-foreground
+          has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring has-[a:focus-visible]:ring-offset-2
+          ${seleccionada ? 'border-primary bg-accent/35 ring-2 ring-primary/30' : 'border-border'}`}
+      >
+        <header className={modoSeleccion || canManage || puedePausar ? 'pr-10' : undefined}>
+          <p className="flex min-h-5 flex-wrap items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <span className="tracking-wide break-all">{m.clave}</span>
+            {m.pausada && <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px]">Pausada</span>}
           </p>
+          <h2 className="mt-1 text-lg leading-tight font-semibold tracking-tight wrap-anywhere">
+            {modoSeleccion ? m.nombre : (
+              <Link
+                to={detalle}
+                className="outline-none after:absolute after:inset-0 after:rounded-2xl hover:text-primary-ink"
+              >
+                {m.nombre}
+              </Link>
+            )}
+          </h2>
+          {(m.carrera || m.semestre) && (
+            <p className="mt-1.5 text-xs text-muted-foreground wrap-anywhere">
+              {m.carrera && (codigoCarrera ? <abbr title={m.carrera.nombre} className="no-underline">{codigoCarrera}</abbr> : m.carrera.nombre)}
+              {m.carrera && m.semestre ? ' · ' : null}
+              {m.semestre ? `Sem. ${m.semestre}` : null}
+            </p>
+          )}
+        </header>
+
+        {modoSeleccion ? (
+          <label className="absolute inset-0 cursor-pointer rounded-2xl">
+            <input
+              type="checkbox"
+              checked={seleccionada}
+              onChange={() => alternarSeleccion(m.id)}
+              aria-label={`Seleccionar ${m.nombre}`}
+              className="absolute top-4 right-4 size-5 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            />
+          </label>
+        ) : (canManage || puedePausar) && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger
+              aria-label={`Acciones de ${m.nombre}`}
+              className="group absolute top-1.5 right-2 z-10 grid size-11 cursor-pointer place-items-center rounded-xl
+                outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span
+                aria-hidden="true"
+                className="grid size-8 place-items-center rounded-lg border border-border bg-muted text-foreground
+                  group-hover:bg-accent group-hover:text-primary-ink group-focus-visible:bg-accent
+                  group-aria-expanded:bg-accent group-aria-expanded:text-primary-ink"
+              >
+                <Ellipsis className="size-5" strokeWidth={2.5} />
+              </span>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-40">
+              {canManage && (
+                <DropdownMenuItem className="min-h-11 px-2.5" onClick={() => abrirEdicion(m)}>
+                  <CiEdit aria-hidden="true" /> Editar
+                </DropdownMenuItem>
+              )}
+              {puedePausar && (
+                <DropdownMenuItem className="min-h-11 px-2.5" disabled={pausandoId === m.id} onClick={() => cambiarPausa(m)}>
+                  <PausaIcono aria-hidden="true" /> {m.pausada ? 'Reanudar' : 'Pausar'}
+                </DropdownMenuItem>
+              )}
+              {canManage && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="min-h-11 px-2.5" variant="destructive" onClick={() => pedirEliminar(m)}>
+                    <CiTrash aria-hidden="true" /> Eliminar
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
-      </div>
-      {(canManage || puedePausar) && !modoSeleccion && (
-        <div className="flex flex-wrap gap-2">
-            {canManage && !modoSeleccion && (
-              <Button variant="outline"
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  abrirEdicion(m)
-                }}
-                className="inline-flex min-h-9 items-center gap-1.5 border border-input px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                aria-label={`Editar ${m.nombre}`}
-              >
-                <CiEdit className="h-4 w-4" aria-hidden="true" />
-                Editar
-              </Button>
-            )}
-            {canManage && !modoSeleccion && (
-              <Button variant="destructive"
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  pedirEliminar(m)
-                }}
-                className="inline-flex min-h-9 items-center gap-1.5 border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                aria-label={`Eliminar ${m.nombre}`}
-              >
-                <CiTrash className="h-4 w-4" aria-hidden="true" />
-                Eliminar
-              </Button>
-            )}
-            {puedePausar && !modoSeleccion && (
-              <Button variant="outline"
-                type="button"
-                disabled={pausandoId === m.id}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  cambiarPausa(m)
-                }}
-                className="inline-flex min-h-9 items-center gap-1.5 border border-input px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-                aria-label={`${m.pausada ? 'Reanudar' : 'Pausar'} ${m.nombre}`}
-              >
-                {m.pausada ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
-                {m.pausada ? 'Reanudar' : 'Pausar'}
-              </Button>
-            )}
-        </div>
-      )}
-    </Contenedor>
+
+        <p className="mt-auto flex items-start gap-2 pt-4 pb-3 text-sm tabular-nums">
+          <CiCalendarDate className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="wrap-anywhere">{horario}</span>
+        </p>
+        <footer className="flex min-h-12 items-center justify-between gap-2 border-t border-border text-xs text-muted-foreground">
+          <span>{inscritos} {inscritos === 1 ? 'alumno' : 'alumnos'}</span>
+          {!modoSeleccion && (
+            <span className="inline-flex items-center gap-1 font-semibold text-primary-ink" aria-hidden="true">
+              Ver materia <ArrowRight className="size-3.5" />
+            </span>
+          )}
+        </footer>
+      </article>
     )
   }
 

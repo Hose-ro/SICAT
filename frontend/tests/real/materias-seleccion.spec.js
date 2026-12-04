@@ -20,8 +20,12 @@ test('el docente edita y elimina sus materias, una por una o en lote', async ({ 
   const tres = await crearMateria(page, 'E2E-3', 'E2E Materia Tres')
 
   await page.goto('/materias')
-  await expect(page.getByRole('button', { name: 'Editar E2E Materia', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Eliminar E2E Materia', exact: true })).toBeVisible()
+  const acciones = page.getByRole('button', { name: 'Acciones de E2E Materia', exact: true })
+  await acciones.click()
+  await expect(page.getByRole('menuitem', { name: 'Editar' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Eliminar' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(acciones).toHaveAttribute('aria-expanded', 'false')
   await shot(page, '1-tarjetas-docente')
 
   // Varias seleccionadas: sólo se cambia lo que comparten (carrera/semestre).
