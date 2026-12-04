@@ -7,13 +7,16 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
+import type { Response } from 'express';
 import type { AuthenticatedRequest } from '../auth/auth.types';
+import { pdfKardex } from '../reportes/kardex-pdf';
 import { CicloPeriodoService } from './ciclo-periodo.service';
 import { CerrarPeriodoDto } from './dto/cerrar-periodo.dto';
 
@@ -57,6 +60,38 @@ export class CicloPeriodoController {
   })
   miKardex(@Req() req: AuthenticatedRequest) {
     return this.ciclo.kardex(req.user, req.user.id);
+  }
+
+  @Get('kardex/pdf')
+  @Roles('ALUMNO')
+  @ApiOperation({ summary: 'Kárdex del alumno en PDF (formato institucional)' })
+  async miKardexPdf(@Req() req: AuthenticatedRequest, @Res() res: Response) {
+    return this.enviarPdf(res, await this.ciclo.kardex(req.user, req.user.id));
+  }
+
+  @Get('kardex/:alumnoId/pdf')
+  @Roles('ADMIN', 'JEFE_CARRERA')
+  @ApiOperation({
+    summary: 'Kárdex de un alumno en PDF (jefatura: sólo de sus carreras)',
+  })
+  async kardexPdf(
+    @Req() req: AuthenticatedRequest,
+    @Param('alumnoId', ParseIntPipe) alumnoId: number,
+    @Res() res: Response,
+  ) {
+    return this.enviarPdf(res, await this.ciclo.kardex(req.user, alumnoId));
+  }
+
+  private async enviarPdf(
+    res: Response,
+    kardex: Awaited<ReturnType<CicloPeriodoService['kardex']>>,
+  ) {
+    const nombre = `kardex-${kardex.alumno.numeroControl ?? kardex.alumno.id}`
+      .replace(/[^\w-]+/g, '-')
+      .toLowerCase();
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename=${nombre}.pdf`);
+    return res.send(await pdfKardex(kardex));
   }
 
   @Get('kardex/:alumnoId')

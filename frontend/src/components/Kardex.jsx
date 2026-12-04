@@ -1,3 +1,10 @@
+import { useState } from 'react'
+import { Download } from 'lucide-react'
+import api from '@/api/axios'
+import { Button } from '@/components/ui/button'
+import { descargarArchivo, mensajeDeBlob } from '@/lib/descargas'
+import { notify } from '@/lib/feedback'
+
 const plural = (n, uno, varios = `${uno}s`) => `${n} ${n === 1 ? uno : varios}`
 
 const NIVEL = {
@@ -86,5 +93,27 @@ export default function Kardex({ datos, propio = true }) {
         </section>
       ))}
     </div>
+  )
+}
+
+/** Descarga el kárdex en PDF con el formato institucional (lo arma el backend). */
+export function DescargarKardex({ alumnoId, size = 'sm' }) {
+  const [descargando, setDescargando] = useState(false)
+  const descargar = async () => {
+    setDescargando(true)
+    try {
+      const { data } = await api.get(alumnoId ? `/periodos/kardex/${alumnoId}/pdf` : '/periodos/kardex/pdf', { responseType: 'blob' })
+      descargarArchivo(data, 'kardex.pdf')
+    } catch (error) {
+      notify((await mensajeDeBlob(error.response?.data)) || 'No se pudo descargar el kárdex.', 'error')
+    } finally {
+      setDescargando(false)
+    }
+  }
+  return (
+    <Button variant="outline" size={size} type="button" onClick={descargar} disabled={descargando}>
+      <Download aria-hidden="true" />
+      {descargando ? 'Preparando PDF…' : 'Descargar PDF'}
+    </Button>
   )
 }

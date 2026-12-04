@@ -3,7 +3,7 @@ import api from '@/api/axios'
 import Modal from '@/components/Modal'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/authStore'
-import Kardex, { MateriasAlumno, Resultado } from '@/components/Kardex'
+import Kardex, { DescargarKardex, MateriasAlumno, Resultado } from '@/components/Kardex'
 
 const KARDEX = { clave: 'KARDEX', etiqueta: 'Kárdex' }
 
@@ -184,7 +184,10 @@ export default function PeriodosAnteriores() {
   return (
     <div className="mx-auto max-w-[60rem]">
       <header className="mb-5 space-y-3">
-        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{rol === 'ALUMNO' ? 'Kárdex' : 'Periodos anteriores'}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{rol === 'ALUMNO' ? 'Kárdex' : 'Periodos anteriores'}</h1>
+          {rol === 'ALUMNO' && periodos?.length > 0 && <DescargarKardex />}
+        </div>
         {periodos?.length > 0 && (
           <div role="group" aria-label="Periodo" className="flex flex-wrap gap-2">
             {(rol === 'ALUMNO' ? [KARDEX, ...periodos] : periodos).map((periodo) => (

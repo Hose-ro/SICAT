@@ -46,7 +46,7 @@ export type DatosConcentrado = {
   }>;
 };
 
-const NIVEL: Record<string, string> = {
+export const NIVEL: Record<string, string> = {
   EXCELENTE: 'Excelente',
   NOTABLE: 'Notable',
   BUENO: 'Bueno',
@@ -59,7 +59,7 @@ const RESULTADO: Record<string, string> = {
   PENDIENTE: 'Pendiente',
 };
 
-function fechaHora(valor: Date | string) {
+export function fechaHora(valor: Date | string) {
   return new Date(valor).toLocaleString('es-MX', {
     timeZone: zonaHoraria(),
     dateStyle: 'long',

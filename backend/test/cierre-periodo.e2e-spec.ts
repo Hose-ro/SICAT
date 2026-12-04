@@ -7,10 +7,12 @@
  */
 import 'dotenv/config';
 import { execSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { ConflictException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaService } from '../src/prisma.service';
 import { CicloPeriodoService } from '../src/periodos/ciclo-periodo.service';
+import { pdfKardex } from '../src/reportes/kardex-pdf';
 import {
   fijarPeriodoVigente,
   getCurrentAcademicPeriod,
@@ -289,6 +291,13 @@ describe('Cierre de periodo (PostgreSQL real)', () => {
     expect(
       (await ciclo.kardex(admin, ids.alumnoTercero)).resumen.acreditadas,
     ).toBe(1);
+  });
+
+  it('el kárdex sale en PDF con el formato institucional', async () => {
+    const k = await ciclo.kardex(admin, ids.alumnoTercero);
+    const pdf = await pdfKardex(k);
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    if (process.env.KARDEX_PDF) writeFileSync(process.env.KARDEX_PDF, pdf);
   });
 
   it('el historial lista el periodo cerrado', async () => {

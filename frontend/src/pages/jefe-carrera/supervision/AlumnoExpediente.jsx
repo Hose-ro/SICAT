@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '@/api/axios'
-import Kardex from '@/components/Kardex'
+import Kardex, { DescargarKardex } from '@/components/Kardex'
 import { Link } from 'react-router-dom'
 import Modal from '@/components/Modal'
 import { Button } from '@/components/ui/button'
@@ -119,7 +119,10 @@ function KardexAlumno({ alumnoId }) {
     <section aria-labelledby="kardex-alumno" className="border-t border-border pt-4">
       <div className="flex items-center justify-between gap-3">
         <h3 id="kardex-alumno" className="text-sm font-semibold text-foreground">Kárdex</h3>
-        {!abierto && <Button variant="outline" size="sm" onClick={() => setAbierto(true)}>Ver kárdex</Button>}
+        <div className="flex flex-wrap gap-2">
+          {!abierto && <Button variant="outline" size="sm" onClick={() => setAbierto(true)}>Ver kárdex</Button>}
+          <DescargarKardex alumnoId={alumnoId} />
+        </div>
       </div>
       {abierto && (
         <div className="mt-3">
