@@ -296,6 +296,7 @@ function App() {
                 element={<Navigate to="/jefe-carrera/seguimientos" replace />}
               />
               <Route path="/jefe-carrera/reportes" element={<JefeReportes />} />
+              <Route path="/jefe-carrera/tutoriales" element={<Tutoriales />} />
               <Route path="/jefe-carrera/reuniones" element={<JefeReuniones />} />
             </Route>
 

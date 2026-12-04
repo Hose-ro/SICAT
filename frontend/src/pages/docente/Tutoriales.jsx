@@ -34,12 +34,27 @@ const ALUMNO = [
   { id: '05', titulo: 'Notificaciones y perfil', detalle: 'Campana, Mi perfil y avisos en tu teléfono', duracion: '0:35' },
 ]
 
-/** Video tutoriales del docente o del alumno: el completo y uno por módulo (?modulo=NN). */
+const JEFE = [
+  { id: 'completo', titulo: 'Tutorial completo', detalle: 'Todos los módulos, de principio a fin', duracion: '6:32' },
+  { id: '00', titulo: 'Introducción y acceso', detalle: 'Qué verás e inicio de sesión', duracion: '0:31' },
+  { id: '01', titulo: 'Inicio', detalle: 'Clases de hoy, riesgo y pendientes por docente', duracion: '1:09' },
+  { id: '02', titulo: 'Pendientes y seguimiento', detalle: 'Pendientes por tipo y observaciones', duracion: '0:48' },
+  { id: '03', titulo: 'Horarios', detalle: 'El día y la semana de la carrera', duracion: '0:30' },
+  { id: '04', titulo: 'Grupos y alumnos', detalle: 'Fichas por semestre y detalle del grupo', duracion: '0:30' },
+  { id: '05', titulo: 'Docentes', detalle: 'Registro de listas y carga académica', duracion: '0:44' },
+  { id: '06', titulo: 'Materias', detalle: 'Oferta del periodo y retícula', duracion: '0:34' },
+  { id: '07', titulo: 'Reuniones de academia', detalle: 'Programar, convocar y levantar el acta', duracion: '0:43' },
+  { id: '08', titulo: 'Informes', detalle: 'El informe del periodo en tres pasos', duracion: '0:32' },
+  { id: '09', titulo: 'Y además', detalle: 'Periodos anteriores y tu cuenta', duracion: '0:30' },
+]
+
+/** Video tutoriales del docente, del alumno o del jefe de carrera: el completo y uno por módulo (?modulo=NN). */
 export default function Tutoriales() {
   const [params, setParams] = useSearchParams()
-  const alumno = useAuthStore((s) => s.user?.rol) === 'ALUMNO'
-  const BASE = alumno ? '/tutoriales/alumno' : '/tutoriales/docente'
-  const MODULOS = alumno ? ALUMNO : DOCENTE
+  const rol = useAuthStore((s) => s.user?.rol)
+  const clave = rol === 'ALUMNO' ? 'alumno' : rol === 'JEFE_CARRERA' ? 'jefe' : 'docente'
+  const BASE = `/tutoriales/${clave}`
+  const MODULOS = { alumno: ALUMNO, jefe: JEFE, docente: DOCENTE }[clave]
   const actual = MODULOS.find((m) => m.id === params.get('modulo')) ?? MODULOS[0]
 
   return (
