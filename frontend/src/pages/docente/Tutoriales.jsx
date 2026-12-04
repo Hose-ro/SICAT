@@ -1,0 +1,71 @@
+import { useSearchParams } from 'react-router-dom'
+import { PlayCircle } from 'lucide-react'
+import PageHeader from '@/components/PageHeader'
+import { cn } from '@/lib/utils'
+
+const BASE = '/tutoriales/docente'
+
+// Clips cortados del tutorial completo (public/tutoriales/docente/NN.mp4).
+const MODULOS = [
+  { id: 'completo', titulo: 'Tutorial completo', detalle: 'Todos los módulos, de principio a fin', duracion: '14:25' },
+  { id: '00', titulo: 'Introducción y acceso', detalle: 'Qué es SICAT e inicio de sesión', duracion: '0:34' },
+  { id: '01', titulo: 'Cómo moverte en SICAT', detalle: 'Menú, búsqueda, notificaciones y ajustes', duracion: '0:53' },
+  { id: '02', titulo: 'Inicio', detalle: 'Tu día de un vistazo', duracion: '1:35' },
+  { id: '03', titulo: 'Pasar lista', detalle: 'Asistencia, participación y pase con código', duracion: '1:47' },
+  { id: '04', titulo: 'Asistencias', detalle: 'Clase de hoy, atrasadas, historial y reportes', duracion: '0:53' },
+  { id: '05', titulo: 'Materias', detalle: 'Resumen, avisos, temario, alumnos y actividad', duracion: '1:10' },
+  { id: '06', titulo: 'Tareas', detalle: 'Publicar, organizar y calificar actividades', duracion: '2:27' },
+  { id: '07', titulo: 'Calificaciones', detalle: 'Criterios de evaluación y captura por unidad', duracion: '0:44' },
+  { id: '08', titulo: 'Cierre de curso', detalle: 'Segunda oportunidad, concentrado y acta', duracion: '0:50' },
+  { id: '09', titulo: 'Mis grupos', detalle: 'Listas de alumnos y códigos de activación', duracion: '0:44' },
+  { id: '10', titulo: 'Horario', detalle: 'Tu semana, el periodo escolar y tu calendario', duracion: '0:40' },
+  { id: '11', titulo: 'Alumnos en riesgo', detalle: 'Detecta a tiempo a quien necesita apoyo', duracion: '0:22' },
+  { id: '12', titulo: 'Justificantes', detalle: 'Revisa las faltas que tus alumnos justifican', duracion: '0:22' },
+  { id: '13', titulo: 'Reuniones de academia', detalle: 'Convocatorias y actas', duracion: '0:24' },
+  { id: '14', titulo: 'Notificaciones y Mi perfil', detalle: 'Campana, perfil, modo oscuro y guía', duracion: '0:44' },
+]
+
+/** Video tutoriales del docente: el completo y uno por módulo (?modulo=NN). */
+export default function Tutoriales() {
+  const [params, setParams] = useSearchParams()
+  const actual = MODULOS.find((m) => m.id === params.get('modulo')) ?? MODULOS[0]
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader title="Video tutoriales" subtitle="¿Dudas con algún módulo? Elige sólo esa parte o mira el tutorial completo." />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section aria-labelledby="tutorial-actual" className="min-w-0">
+          {/* key: al cambiar de módulo el reproductor carga el nuevo video desde el inicio. */}
+          {/* Los subtítulos van grabados en el propio video. */}
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+          <video key={actual.id} controls autoPlay={params.has('modulo')} preload="metadata" playsInline
+            className="aspect-[16/10] w-full rounded-[var(--radius-card)] border border-border bg-black"
+            src={`${BASE}/${actual.id}.mp4`}>
+            Tu navegador no puede reproducir este video.
+          </video>
+          <h2 id="tutorial-actual" className="mt-3 text-lg font-semibold text-foreground">{actual.titulo}</h2>
+          <p className="text-sm text-muted-foreground">{actual.detalle} · {actual.duracion}</p>
+        </section>
+        <nav aria-label="Módulos del tutorial">
+          <ul className="space-y-1">
+            {MODULOS.map((m) => (
+              <li key={m.id}>
+                <button type="button" aria-current={m.id === actual.id ? 'true' : undefined}
+                  onClick={() => setParams({ modulo: m.id }, { replace: true })}
+                  className={cn('flex min-h-11 w-full items-start gap-3 rounded-[var(--radius-item)] px-3 py-2 text-left text-sm transition-colors',
+                    m.id === actual.id ? 'bg-accent text-foreground' : 'text-foreground [@media(hover:hover)]:hover:bg-muted')}>
+                  <PlayCircle className={cn('mt-0.5 size-4 shrink-0', m.id === actual.id ? 'text-primary-ink' : 'text-muted-foreground')} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">{m.titulo}</span>
+                    <span className="block text-xs text-muted-foreground">{m.detalle}</span>
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{m.duracion}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </div>
+  )
+}

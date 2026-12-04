@@ -68,6 +68,7 @@ const JefeSeguimientos = lazy(() => import("./pages/jefe-carrera/JefeSeguimiento
 const JefeReportes = lazy(() => import("./pages/jefe-carrera/JefeReportes"));
 const JefeReuniones = lazy(() => import("./pages/jefe-carrera/JefeReuniones"));
 const MisReuniones = lazy(() => import("./pages/docente/MisReuniones"));
+const Tutoriales = lazy(() => import("./pages/docente/Tutoriales"));
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import { EMAIL_AUTH_ENABLED, REGISTRO_PUBLICO_ENABLED } from "./lib/authFeatures";
 
@@ -241,6 +242,7 @@ function App() {
               <Route path="/docente/riesgo" element={<AlumnosRiesgo />} />
               <Route path="/docente/justificantes" element={<Justificantes />} />
               <Route path="/docente/reuniones" element={<MisReuniones />} />
+              <Route path="/docente/tutoriales" element={<Tutoriales />} />
               <Route
                 path="/docente/horario/editar"
                 element={<HorariosPage soloPropias />}

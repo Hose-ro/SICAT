@@ -17,6 +17,7 @@ import {
   MoreHorizontal,
   CalendarClock,
   CircleHelp,
+  PlayCircle,
   DoorOpen,
   Handshake,
   GraduationCap,
@@ -337,6 +338,17 @@ export function BaseLayout({ children }) {
             <CircleHelp className="sidebar__pw-icon" aria-hidden="true" />
             <span className="sidebar__pw-label">Cómo funciona SICAT</span>
           </Button>
+
+          {esDocente && (
+            <Button variant="ghost"
+              type="button"
+              className="sidebar__pw-btn" aria-label="Video tutoriales" title="Video tutoriales"
+              onClick={() => { setMobileOpen(false); navigate('/docente/tutoriales') }}
+            >
+              <PlayCircle className="sidebar__pw-icon" aria-hidden="true" />
+              <span className="sidebar__pw-label">Video tutoriales</span>
+            </Button>
+          )}
 
           {/* Change password button */}
           {!menuCorto && (
