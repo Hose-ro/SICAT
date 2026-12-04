@@ -7,6 +7,7 @@ import TaskNotice from '../../components/TaskNotice'
 import { plazoTarea, searchTasks, taskError, tipoActividad } from '../../lib/tareas'
 import { TONO, estadoTareaAlumno, tonoCalificacion } from '../../lib/estadosAlumno'
 import EstadoTareaChip from './components/EstadoTareaChip'
+import SuscripcionCalendario from '../../components/horario/SuscripcionCalendario'
 import { Segmentado } from '@/pages/docente/components/tareas/Controles'
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
@@ -99,12 +100,16 @@ export default function MisTareasAlumno() {
 
   return (
     <div className="mx-auto max-w-[60rem] space-y-5">
-      <header>
-        <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Mis tareas</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {loading && !studentTasks.length ? 'Revisando tus tareas…'
-            : `${plural(cuenta['por-hacer'], 'por hacer', 'por hacer')}${urgentes ? `, ${urgentes} ${urgentes === 1 ? 'urge' : 'urgen'}` : ''}`}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Mis tareas</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {loading && !studentTasks.length ? 'Revisando tus tareas…'
+              : `${plural(cuenta['por-hacer'], 'por hacer', 'por hacer')}${urgentes ? `, ${urgentes} ${urgentes === 1 ? 'urge' : 'urgen'}` : ''}`}
+          </p>
+        </div>
+        {/* Las fechas límite llegan al calendario del teléfono con el mismo enlace que el horario. */}
+        <SuscripcionCalendario />
       </header>
 
       <TaskNotice error={catalogError} />

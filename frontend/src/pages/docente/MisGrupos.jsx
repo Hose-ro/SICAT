@@ -16,6 +16,7 @@ import api from '../../api/axios'
 import Modal from '../../components/Modal'
 import SexoBadge from '../../components/SexoBadge'
 import SexoSelector from '../../components/SexoSelector'
+import { GruposTutorados } from './Tutoria'
 import { resumirDatosAlumnos } from '../../lib/datosAlumno'
 import AgregarAlumnosGrupoModal from './components/AgregarAlumnosGrupoModal'
 import EditarListaAlumnos from './components/EditarListaAlumnos'
@@ -139,6 +140,8 @@ export default function MisGrupos() {
           Agregar grupo
         </Button>
       </div>
+
+      <GruposTutorados />
 
       {error && (
         <div className="rounded-2xl border border-destructive/40 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">

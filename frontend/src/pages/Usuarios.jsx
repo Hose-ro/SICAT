@@ -9,6 +9,7 @@ import SexoBadge from '../components/SexoBadge'
 import { KardexAlumno } from '../components/Kardex'
 import ModalCodigoAcceso from '../components/auth/ModalCodigoAcceso'
 import api from '../api/axios'
+import { confirmAction, notify } from '../lib/feedback'
 import { EMAIL_AUTH_ENABLED } from '../lib/authFeatures'
 
 const ROL_COLORS = {
@@ -31,11 +32,31 @@ const AUTH_EVENT_LABELS = {
   CUENTA_DESACTIVADA: 'Cuenta desactivada',
   CUENTA_ACTIVADA: 'Cuenta activada',
   ROL_CAMBIADO: 'Rol modificado',
+  SESION_EXPULSADA: 'Sesión cerrada por otro dispositivo',
+  DOS_PASOS_ACTIVADO: 'Verificación en dos pasos activada',
+  DOS_PASOS_RESTABLECIDO: 'Verificación en dos pasos restablecida',
+  CODIGO_RECUPERACION_USADO: 'Entró con código de recuperación',
 }
 
 const getApiError = (error, fallback) => {
   const message = error.response?.data?.message
   return Array.isArray(message) ? message.join('. ') : (message ?? fallback)
+}
+
+/** Admin: quien perdió el teléfono y sus códigos de recuperación la vuelve a configurar al entrar. */
+async function restablecerDosPasos(usuario) {
+  const ok = await confirmAction({
+    title: 'Restablecer verificación en dos pasos',
+    description: `${usuario.nombre} saldrá de todos sus dispositivos y configurará la app de autenticación al volver a entrar. Hazlo sólo si confirmaste su identidad.`,
+    confirmLabel: 'Restablecer',
+  })
+  if (!ok) return
+  try {
+    const { data } = await api.post(`/auth/dos-pasos/restablecer/${usuario.id}`)
+    notify(data.message, 'success')
+  } catch (error) {
+    notify(getApiError(error, 'No se pudo restablecer la verificación en dos pasos.'))
+  }
 }
 
 /**
@@ -292,6 +313,8 @@ export default function Usuarios() {
   const pendiente = searchParams.get('pendiente')
   const filtrarPendientes = pendiente === 'aprobacion' || pendiente === 'activacion'
   const [usuarios, setUsuarios] = useState([])
+  // Sin esto, mientras carga o si falla la consulta se leería «No hay usuarios».
+  const [carga, setCarga] = useState({ cargando: true, error: '' })
   const [filtroRol, setFiltroRol] = useState('')
   const [filtroNombre, setFiltroNombre] = useState('')
   const [filtroCarrera, setFiltroCarrera] = useState('')
@@ -343,7 +366,9 @@ export default function Usuarios() {
 
   const fetchUsuarios = useCallback(() => {
     const q = rolConsultado ? `?rol=${rolConsultado}` : ''
-    api.get(`/usuarios${q}`).then((r) => setUsuarios(r.data))
+    return api.get(`/usuarios${q}`)
+      .then((r) => { setUsuarios(r.data); setCarga({ cargando: false, error: '' }) })
+      .catch((err) => setCarga({ cargando: false, error: getApiError(err, 'No se pudo cargar la lista de usuarios.') }))
   }, [rolConsultado])
 
   useEffect(() => {
@@ -665,6 +690,13 @@ export default function Usuarios() {
         )}
       </div>
 
+{carga.error && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-destructive/40 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
+          <span>{carga.error}</span>
+          <Button variant="link" type="button" className="px-0" onClick={fetchUsuarios}>Reintentar</Button>
+        </div>
+      )}
+
       {/* Lista móvil: desliza una fila hacia la izquierda para ver sus acciones
           (o, en modo selección, marca varios usuarios con checkbox) */}
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm sm:hidden">
@@ -714,8 +746,8 @@ export default function Usuarios() {
             </SwipeableRow>
           )
         ))}
-        {usuariosFiltrados.length === 0 && (
-          <p className="text-center text-muted-foreground py-10">No hay usuarios</p>
+        {usuariosFiltrados.length === 0 && !carga.error && (
+          <p role="status" className="text-center text-muted-foreground py-10">{carga.cargando ? 'Cargando usuarios…' : 'No hay usuarios'}</p>
         )}
         {usuariosFiltrados.length > 0 && !modoSeleccion && (
           <p className="border-t border-border px-4 py-2 text-center text-[11px] text-muted-foreground">
@@ -812,8 +844,8 @@ export default function Usuarios() {
                         </Button>
                       )}
 
-                    {/* Desactivar/Código/Contraseña/Eliminar: sólo aparecen con el mouse encima de la fila. */}
-                    <div className="hidden items-center gap-2 group-hover:flex">
+                    {/* Siempre visibles: con teclado o en tableta no hay hover. */}
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <Button variant="ghost"
                         onClick={() => solicitarConfirmacion(u, 'toggle')}
                         className={`text-xs px-3 py-1.5 rounded-lg font-medium transition ${
@@ -858,8 +890,8 @@ export default function Usuarios() {
             ))}
           </tbody>
         </table>
-        {usuariosFiltrados.length === 0 && (
-          <p className="text-center text-muted-foreground py-10">No hay usuarios</p>
+        {usuariosFiltrados.length === 0 && !carga.error && (
+          <p role="status" className="text-center text-muted-foreground py-10">{carga.cargando ? 'Cargando usuarios…' : 'No hay usuarios'}</p>
         )}
       </div>
 
@@ -963,6 +995,12 @@ export default function Usuarios() {
                 </div>
               ))}
               {u.rol === 'ALUMNO' && <div className="py-4"><KardexAlumno key={u.id} alumnoId={u.id} /></div>}
+              {(u.rol === 'ADMIN' || u.rol === 'JEFE_CARRERA') && (
+                <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+                  <p className="text-sm text-muted-foreground">Entra con contraseña y código de su app de autenticación.</p>
+                  <Button variant="outline" size="sm" type="button" onClick={() => restablecerDosPasos(u)}>Restablecer dos pasos</Button>
+                </div>
+              )}
               <div className="space-y-3 py-4">
                 <h3 className="text-sm font-semibold text-foreground">Actividad de acceso</h3>
                 {authAudit.loading && <p className="text-sm text-muted-foreground">Cargando actividad...</p>}

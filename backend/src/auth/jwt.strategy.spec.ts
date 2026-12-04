@@ -62,10 +62,25 @@ describe('JwtStrategy', () => {
     });
   });
 
+  it('acepta a la jefatura con dos pasos configurada', async () => {
+    findUnique.mockResolvedValue({
+      ...activeUser,
+      rol: Rol.JEFE_CARRERA,
+      totpActivadoAt: new Date(),
+    });
+    await expect(strategy.validate(payload)).resolves.toMatchObject({
+      rol: Rol.JEFE_CARRERA,
+    });
+  });
+
   it.each([
     ['sesión revocada', { ...activeUser, tokenVersion: 4 }],
     ['cuenta inactiva', { ...activeUser, activo: false }],
     ['registro pendiente', { ...activeUser, registroAprobado: false }],
+    [
+      'jefatura sin dos pasos',
+      { ...activeUser, rol: Rol.JEFE_CARRERA, totpActivadoAt: null },
+    ],
   ])('rechaza una %s', async (_case, user) => {
     findUnique.mockResolvedValue(user);
 

@@ -102,3 +102,19 @@ test('el menú del admin ofrece edición y eliminación', async () => {
   .toEqual(['Editar', 'Eliminar'])
  expect(api.get).toHaveBeenCalledWith('/materias', { params: undefined })
 })
+
+test('si la lista no carga, Administración ve el error y reintenta en lugar de «No hay materias»', async () => {
+ useAuthStore.setState({ user: { id: 1, rol: 'ADMIN' } })
+ api.get.mockImplementation((url) => (url === '/carreras'
+  ? Promise.resolve({ data: [] })
+  : Promise.reject({ response: { data: { message: 'Servidor no disponible' } } })))
+ const user = userEvent.setup()
+ renderPage()
+ expect(screen.getByRole('status').textContent).toBe('Cargando materias…')
+ expect((await screen.findByRole('alert')).textContent).toContain('Servidor no disponible')
+ expect(screen.queryByText(/No hay materias/)).toBeNull()
+ servir([calculo])
+ await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+ await screen.findByRole('link', { name: 'Cálculo Diferencial' })
+ expect(screen.queryByRole('alert')).toBeNull()
+})

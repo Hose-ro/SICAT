@@ -9,6 +9,7 @@ import {
   AUTH_JWT_AUDIENCE,
   AUTH_JWT_ISSUER,
 } from './auth-session.constants';
+import { requiereDosPasos } from './totp';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -60,6 +61,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         registroAprobado: true,
         emailVerificadoAt: true,
         tokenVersion: true,
+        totpActivadoAt: true,
       },
     });
 
@@ -70,7 +72,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       (this.requireVerifiedEmail &&
         Boolean(user.email) &&
         !user.emailVerificadoAt) ||
-      user.tokenVersion !== payload.ver
+      user.tokenVersion !== payload.ver ||
+      // Admin y jefatura sin dos pasos (sesiones de antes, o rol recién
+      // cambiado) vuelven a entrar para configurarla.
+      (requiereDosPasos(user.rol) && !user.totpActivadoAt)
     ) {
       throw new UnauthorizedException('La sesión ya no es válida');
     }

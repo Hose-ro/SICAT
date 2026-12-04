@@ -44,6 +44,7 @@ function resumirErrores(errores, materias) {
 function MateriasGestion() {
   const { user } = useAuthStore()
   const [materias, setMaterias] = useState([])
+  const [carga, setCarga] = useState({ cargando: true, error: '' })
   const [busqueda, setBusqueda] = useState('')
   const [filtroCarrera, setFiltroCarrera] = useState('')
   const [filtroSemestre, setFiltroSemestre] = useState('')
@@ -72,7 +73,9 @@ function MateriasGestion() {
     const endpoint = user?.rol === 'DOCENTE' ? '/materias/mis-materias' : '/materias'
     // Aquí el docente ve también las que pausó, para poder reanudarlas.
     const params = user?.rol === 'DOCENTE' ? { incluirPausadas: true } : undefined
-    return api.get(endpoint, { params }).then((r) => setMaterias(r.data))
+    return api.get(endpoint, { params })
+      .then((r) => { setMaterias(r.data); setCarga({ cargando: false, error: '' }) })
+      .catch((err) => setCarga({ cargando: false, error: mensajeError(err, 'No se pudo cargar la lista de materias.') }))
   }, [user?.rol])
 
   useEffect(() => {
@@ -489,11 +492,18 @@ function MateriasGestion() {
         </div>
       )}
 
+{carga.error && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-destructive/40 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
+          <span>{carga.error}</span>
+          <Button variant="link" type="button" className="px-0" onClick={fetchMaterias}>Reintentar</Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         {materiasFiltradas.map(renderMateria)}
-        {materiasFiltradas.length === 0 && (
-          <div className="col-span-full text-center py-16 text-muted-foreground">
-            {hayFiltros ? 'No hay materias que coincidan con los filtros.' : 'No hay materias registradas'}
+        {materiasFiltradas.length === 0 && !carga.error && (
+          <div role="status" className="col-span-full text-center py-16 text-muted-foreground">
+            {carga.cargando ? 'Cargando materias…' : hayFiltros ? 'No hay materias que coincidan con los filtros.' : 'No hay materias registradas'}
           </div>
         )}
       </div>

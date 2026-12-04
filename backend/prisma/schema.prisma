@@ -48,6 +48,9 @@ enum TipoEventoAuth {
   ROL_CAMBIADO
   CUENTA_ELIMINADA
   SESION_EXPULSADA
+  DOS_PASOS_ACTIVADO
+  DOS_PASOS_RESTABLECIDO
+  CODIGO_RECUPERACION_USADO
 }
 
 enum TipoAlertaCarrera {
@@ -264,6 +267,13 @@ model Usuario {
   avisoPrivacidadVersion    String?   @db.VarChar(20)
   avisoPrivacidadAceptadoAt DateTime?
   tokenVersion              Int       @default(0)
+  /// Verificación en dos pasos (Admin y jefatura): secreto TOTP cifrado,
+  /// cuándo se confirmó, último paso aceptado (contra reuso) y hashes de los
+  /// códigos de recuperación sin usar.
+  totpSecreto               String?   @db.VarChar(200)
+  totpActivadoAt            DateTime?
+  totpUltimoPaso            Int?
+  totpRecuperacion          String[]  @default([])
   failedLoginAttempts       Int       @default(0)
   lockedUntil               DateTime?
   createdAt                 DateTime  @default(now())
@@ -272,6 +282,7 @@ model Usuario {
   grupoId Int?
   grupo   Grupo? @relation("AlumnoGrupo", fields: [grupoId], references: [id])
 
+  gruposTutorados       Grupo[]                    @relation("TutorGrupo")
   docenteMaterias       Materia[]                  @relation("DocenteMateria")
   materiasPausadas      MateriaPausada[]
   gruposDocente         Grupo[]                    @relation("DocenteGrupo")
@@ -1209,8 +1220,53 @@ model Grupo {
   avisos               Aviso[]
   whatsapp             GrupoWhatsapp[]
   cierres              CierreCurso[]
+  /// Tutor del grupo (un docente), lo asigna la jefatura de carrera.
+  tutorId              Int?
+  tutor                Usuario?              @relation("TutorGrupo", fields: [tutorId], references: [id], onDelete: SetNull)
+  sesionesTutoria      SesionTutoria[]
 
   @@unique([semestre, seccion, carreraId, periodo, modalidad])
+}
+
+/// Bitácora de tutoría del grupo: qué se trató y a quién se atendió.
+model SesionTutoria {
+  id        Int      @id @default(autoincrement())
+  grupoId   Int
+  grupo     Grupo    @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  /// Quién la registró; sin relación para conservar la bitácora si la cuenta se elimina.
+  tutorId   Int?
+  fecha     DateTime @db.Date
+  tema      String   @db.VarChar(200)
+  notas     String?  @db.VarChar(2000)
+  /// Alumnos atendidos (vacío = sesión con todo el grupo).
+  alumnoIds Int[]    @default([])
+  creadaEn  DateTime @default(now())
+
+  @@index([grupoId, fecha])
+}
+
+/// Evaluación docente anónima de fin de semestre: una fila por respuesta, sin
+/// alumno ni fecha. Calificaciones 1–5 en el orden de PREGUNTAS_EVALUACION.
+model EvaluacionDocente {
+  id         Int    @id @default(autoincrement())
+  periodo    String
+  docenteId  Int
+  materiaId  Int
+  grupoId    Int
+  respuestas Int[]
+
+  @@index([periodo, docenteId])
+  @@index([periodo, materiaId, grupoId])
+}
+
+/// Quién ya evaluó cada materia, aparte de las respuestas y sin fecha, para
+/// que no se pueda ligar un alumno con lo que respondió.
+model EvaluacionParticipacion {
+  alumnoId  Int
+  periodo   String
+  materiaId Int
+
+  @@id([alumnoId, periodo, materiaId])
 }
 
 /// Historial inmutable de incorporaciones realizadas por jefatura.

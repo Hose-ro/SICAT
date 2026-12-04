@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/buttonVariants'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '../../store/authStore'
+import useEvaluacionDocente from '@/hooks/useEvaluacionDocente'
 import { RIESGO_FALTAS, textoMargenRiesgo } from '../../lib/estadosAlumno'
 import { clasesDeHoy, fechaDeClave, proximoDiaSinClases, tareasPorHacer } from '../../lib/inicioAlumno'
 import ClaseEnCursoAviso from './components/ClaseEnCursoAviso'
@@ -256,6 +257,8 @@ export default function DashboardAlumno() {
     }
   }, [cargarClasesActivas])
 
+  const [evaluacion] = useEvaluacionDocente()
+  const porEvaluar = evaluacion?.abierta ? evaluacion.materias.filter((m) => !m.respondida).length : 0
   const conPase = clasesActivas.filter((sesion) => sesion.pase && !sesion.miAsistencia)
   const tareas = useMemo(() => tareasPorHacer(datos.tareas ?? [], ahora), [datos.tareas, ahora])
   const clasesHoy = useMemo(() => clasesDeHoy(datos.horario?.horarios ?? [], ahora), [datos.horario, ahora])
@@ -280,6 +283,12 @@ export default function DashboardAlumno() {
       </header>
 
       <div className="mb-5 space-y-3 empty:hidden">
+        {porEvaluar > 0 && (
+          <Link to="/alumno/evaluacion-docente" className="flex min-h-11 items-center justify-between gap-3 rounded-[var(--radius-card)] border border-primary/40 bg-primary/10 px-4 py-3 text-sm font-medium text-foreground hover:bg-primary/15">
+            Evaluación docente: {plural(porEvaluar, 'materia por evaluar', 'materias por evaluar')}. Es anónima.
+            <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+          </Link>
+        )}
         <RegistrarAsistenciaCodigo sesiones={conPase} onDescartar={() => setRecienRegistrada(null)}
           onRegistrada={(marca) => { setRecienRegistrada(marca.sesionId); cargarClasesActivas() }} />
         {/* La clase con pase abierto (o recién registrada) ya se ve arriba: no se repite. */}

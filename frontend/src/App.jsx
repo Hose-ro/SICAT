@@ -69,6 +69,8 @@ const JefeReportes = lazy(() => import("./pages/jefe-carrera/JefeReportes"));
 const JefeReuniones = lazy(() => import("./pages/jefe-carrera/JefeReuniones"));
 const MisReuniones = lazy(() => import("./pages/docente/MisReuniones"));
 const Tutoriales = lazy(() => import("./pages/docente/Tutoriales"));
+const Tutoria = lazy(() => import("./pages/docente/Tutoria"));
+const EvaluacionDocente = lazy(() => import("./pages/alumno/EvaluacionDocente"));
 import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 import { EMAIL_AUTH_ENABLED, REGISTRO_PUBLICO_ENABLED } from "./lib/authFeatures";
 
@@ -243,6 +245,7 @@ function App() {
               <Route path="/docente/justificantes" element={<Justificantes />} />
               <Route path="/docente/reuniones" element={<MisReuniones />} />
               <Route path="/docente/tutoriales" element={<Tutoriales />} />
+              <Route path="/docente/tutoria/:grupoId" element={<Tutoria />} />
               <Route
                 path="/docente/horario/editar"
                 element={<HorariosPage soloPropias />}
@@ -260,6 +263,7 @@ function App() {
               />
               <Route path="/alumno/horario" element={<MiHorarioAlumno />} />
               <Route path="/alumno/tutoriales" element={<Tutoriales />} />
+              <Route path="/alumno/evaluacion-docente" element={<EvaluacionDocente />} />
             </Route>
 
             <Route element={<RoleGate allowedRoles={["JEFE_CARRERA"]} />}>

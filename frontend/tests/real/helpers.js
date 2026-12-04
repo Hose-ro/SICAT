@@ -1,8 +1,45 @@
+import { createHmac } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { API } from '../../playwright.real.config.js'
 
 export const PASSWORD = process.env.E2E_PASSWORD || 'Sicat-e2e-2026!'
 export const USERS = { docente: 'e2e.docente', colega: 'e2e.colega', ajeno: 'e2e.ajeno', admin: 'e2e.admin', alumno: 'E2E00001' }
+
+// Admin y jefatura piden un segundo paso (TOTP). El fixture los crea sin
+// configurar: el primer login lo configura y guarda aquí el secreto (workers: 1).
+const secretos = new Map()
+let ultimoPaso = 0
+const totp = (secreto, paso) => {
+  const bits = [...secreto].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
+  const clave = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)))
+  const contador = Buffer.alloc(8)
+  contador.writeBigUInt64BE(BigInt(paso))
+  const h = createHmac('sha1', clave).update(contador).digest()
+  return String((h.readUInt32BE(h[h.length - 1] & 15) & 0x7fffffff) % 1e6).padStart(6, '0')
+}
+
+async function segundoPaso(page, identifier) {
+  const configurar = page.getByRole('button', { name: 'Activar y entrar' })
+  if (await configurar.isVisible()) {
+    const clave = (await page.locator('.select-all.font-mono').textContent()).replace(/\s/g, '')
+    secretos.set(identifier, clave)
+  }
+  // Un código no se acepta dos veces: si ya se usó el de este paso, espera el siguiente.
+  let paso = Math.floor(Date.now() / 30000)
+  if (paso <= ultimoPaso) {
+    await page.waitForTimeout((ultimoPaso + 1) * 30000 - Date.now() + 200)
+    paso = ultimoPaso + 1
+  }
+  ultimoPaso = paso
+  await page.getByLabel('Código de verificación').fill(totp(secretos.get(identifier), paso))
+  await page.getByRole('button', { name: /Activar y entrar|^Entrar$/ }).click()
+  const continuar = page.getByRole('button', { name: 'Continuar' })
+  await expect(continuar.or(page.getByRole('complementary', { name: 'Menú principal' }))).toBeVisible()
+  if (await continuar.isVisible()) {
+    await page.getByLabel('Ya los guardé en un lugar seguro').check()
+    await continuar.click()
+  }
+}
 
 /** Login real por la interfaz; la cookie httpOnly queda en el contexto. */
 export async function login(page, identifier, password = PASSWORD) {
@@ -20,6 +57,9 @@ export async function login(page, identifier, password = PASSWORD) {
   const esAlumno = !identifier.includes('.')
   const consultaAviso = esAlumno && page.waitForResponse((res) => res.url().includes('/auth/aviso-privacidad'))
   await page.getByRole('button', { name: /iniciar sesión|entrar/i }).click()
+  const dosPasos = page.getByRole('heading', { name: 'Verificación en dos pasos' })
+  await expect(dosPasos.or(page.getByRole('complementary', { name: 'Menú principal' })).or(page.getByRole('alert')).first()).toBeVisible()
+  if (await dosPasos.isVisible()) await segundoPaso(page, identifier)
   // Cada rol aterriza en una ruta distinta (ALUMNO va a /materias); basta con salir de /login.
   await expect(page).not.toHaveURL(/\/login/)
   if (consultaAviso) {

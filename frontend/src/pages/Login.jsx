@@ -5,6 +5,8 @@ import { useAuthStore } from "../store/authStore";
 import api from "../api/axios";
 import AccessField from "../components/auth/AccessField";
 import AccessLayout from "../components/auth/AccessLayout";
+import DosPasos from "../components/auth/DosPasos";
+import { notify } from "../lib/feedback";
 import { EMAIL_AUTH_ENABLED, REGISTRO_PUBLICO_ENABLED } from "../lib/authFeatures";
 
 export default function Login() {
@@ -12,6 +14,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [dosPasos, setDosPasos] = useState(null);
   const setUser = useAuthStore((state) => state.setUser);
   const navigate = useNavigate();
   const location = useLocation();
@@ -20,14 +23,33 @@ export default function Login() {
   const emailSent = location.state?.emailSent;
   const redirectTo = location.state?.from || "/dashboard";
 
+  const entrar = (user, recuperacionRestantes) => {
+    setUser(user);
+    if (recuperacionRestantes !== undefined)
+      notify(`Entraste con un código de recuperación; te quedan ${recuperacionRestantes}.`, recuperacionRestantes > 2 ? "success" : "warning");
+    navigate(redirectTo, { replace: true });
+  };
+
+  if (dosPasos) {
+    return (
+      <AccessLayout title="Verificación en dos pasos" variant="login">
+        <DosPasos modo={dosPasos.modo} desafio={dosPasos.desafio} onListo={entrar} onCancelar={() => setDosPasos(null)} />
+      </AccessLayout>
+    );
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
       const res = await api.post("/auth/login", { identifier, password });
-      setUser(res.data.user);
-      navigate(redirectTo, { replace: true });
+      if (res.data.dosPasos) {
+        setPassword("");
+        setDosPasos({ modo: res.data.dosPasos, desafio: res.data.desafio });
+        return;
+      }
+      entrar(res.data.user);
     } catch (err) {
       setError(err.response?.data?.message ?? "No se pudo iniciar sesión");
     } finally {

@@ -4,6 +4,8 @@ import {
   Post,
   Body,
   Get,
+  Param,
+  ParseIntPipe,
   Req,
   Res,
   UseGuards,
@@ -36,6 +38,9 @@ import {
   getAuthCookieOptions,
 } from './auth-cookie';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { Roles } from './roles.decorator';
+import { RolesGuard } from './roles.guard';
+import { DesafioDosPasosDto, VerificarDosPasosDto } from './dto/dos-pasos.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -75,12 +80,57 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.auth.login(dto, this.getRequestContext(request));
+    if ('dosPasos' in result) return result;
     response.cookie(
       AUTH_COOKIE_NAME,
       result.accessToken,
       getAuthCookieOptions(this.config),
     );
     return { user: result.user };
+  }
+
+  @Post('dos-pasos/configurar')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Generar el secreto de la app de autenticación' })
+  configurarDosPasos(@Body() dto: DesafioDosPasosDto) {
+    return this.auth.configurarDosPasos(dto.desafio);
+  }
+
+  @Post('dos-pasos/verificar')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Segundo paso del login (Admin y jefatura)' })
+  async verificarDosPasos(
+    @Body() dto: VerificarDosPasosDto,
+    @Req() request: ExpressRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { accessToken, ...resto } = await this.auth.verificarDosPasos(
+      dto.desafio,
+      dto.codigo,
+      this.getRequestContext(request),
+    );
+    response.cookie(
+      AUTH_COOKIE_NAME,
+      accessToken,
+      getAuthCookieOptions(this.config),
+    );
+    return resto;
+  }
+
+  @Post('dos-pasos/restablecer/:usuarioId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Admin: restablecer la verificación en dos pasos' })
+  restablecerDosPasos(
+    @Param('usuarioId', ParseIntPipe) usuarioId: number,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.auth.restablecerDosPasos(
+      req.user.id,
+      usuarioId,
+      this.getRequestContext(req),
+    );
   }
 
   @Get('aviso-privacidad')

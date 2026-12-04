@@ -84,7 +84,8 @@ export default function MiHorarioAlumno() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-        {!loading && !error && grupo && <SuscripcionCalendario />}
+        {/* Sin grupo base igual tiene entregas de sus materias inscritas. */}
+        {!loading && !error && <SuscripcionCalendario />}
         {!loading && !error && grupo && horarios.length > 0 && (
           <Button variant="outline"
             type="button"

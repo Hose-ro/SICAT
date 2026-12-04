@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { Aviso, Esqueleto, JefaturaPage, SeccionTitulo, Vacio, selectClass } from './supervision/ui'
 import { mensajeError } from './supervision/useJefatura'
 import ReporteAcademico from './components/ReporteAcademico'
+import EvaluacionDocenteResultados from './components/EvaluacionDocenteResultados'
 
 const campoFecha =
   'h-11 rounded-[0.7rem] border border-border bg-card px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40'
@@ -62,12 +63,12 @@ export default function JefeReportes() {
 
 function TiposInforme({ j, resumen }) {
   const [params, setParams] = useSearchParams()
-  const vista = params.get('vista') === 'academico' ? 'academico' : 'periodo'
+  const vista = ['academico', 'evaluacion'].includes(params.get('vista')) ? params.get('vista') : 'periodo'
   return <>
-    <nav aria-label="Tipo de informe" className="mt-6 flex gap-3 border-b border-border">
-      {[['periodo', 'Informe del periodo'], ['academico', 'Calificaciones y asistencia']].map(([id, texto]) => <button key={id} type="button" aria-current={vista === id ? 'page' : undefined} className={cn('min-h-12 border-b-2 px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', vista === id ? 'border-primary font-semibold text-foreground' : 'border-transparent text-muted-foreground')} onClick={() => setParams((p) => { const n = new URLSearchParams(p); n.set('vista', id); return n }, { replace: true })}>{texto}</button>)}
+    <nav aria-label="Tipo de informe" className="mt-6 flex gap-3 overflow-x-auto border-b border-border">
+      {[['periodo', 'Informe del periodo'], ['academico', 'Calificaciones y asistencia'], ['evaluacion', 'Evaluación docente']].map(([id, texto]) => <button key={id} type="button" aria-current={vista === id ? 'page' : undefined} className={cn('min-h-12 shrink-0 whitespace-nowrap border-b-2 px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', vista === id ? 'border-primary font-semibold text-foreground' : 'border-transparent text-muted-foreground')} onClick={() => setParams((p) => { const n = new URLSearchParams(p); n.set('vista', id); return n }, { replace: true })}>{texto}</button>)}
     </nav>
-    {vista === 'academico' ? <ReporteAcademico j={j} resumen={resumen} /> : <Informe j={j} resumen={resumen} />}
+    {vista === 'academico' ? <ReporteAcademico j={j} resumen={resumen} /> : vista === 'evaluacion' ? <EvaluacionDocenteResultados j={j} /> : <Informe j={j} resumen={resumen} />}
   </>
 }
 

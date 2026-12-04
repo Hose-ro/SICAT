@@ -11,7 +11,11 @@ import { ReporteAcademicoService } from './reporte-academico.service';
 
 @Module({
   imports: [CalificacionesModule],
-  controllers: [SupervisionController, ReporteParcialController, ReporteAcademicoController],
+  controllers: [
+    SupervisionController,
+    ReporteParcialController,
+    ReporteAcademicoController,
+  ],
   providers: [
     SupervisionService,
     SeguimientosService,
@@ -19,5 +23,6 @@ import { ReporteAcademicoService } from './reporte-academico.service';
     ReporteParcialService,
     ReporteAcademicoService,
   ],
+  exports: [SupervisionService],
 })
 export class JefesCarreraModule {}

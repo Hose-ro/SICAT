@@ -33,6 +33,8 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { PeriodosModule } from './periodos/periodos.module';
 import { TemarioModule } from './temario/temario.module';
 import { BitacoraModule } from './bitacora/bitacora.module';
+import { EvaluacionDocenteModule } from './evaluacion-docente/evaluacion-docente.module';
+import { TutoriasModule } from './tutorias/tutorias.module';
 
 @Module({
   imports: [
@@ -121,6 +123,8 @@ import { BitacoraModule } from './bitacora/bitacora.module';
     PeriodosModule,
     TemarioModule,
     BitacoraModule,
+    EvaluacionDocenteModule,
+    TutoriasModule,
   ],
   controllers: [AppController],
   providers: [

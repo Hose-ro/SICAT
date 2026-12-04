@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, Rol, TipoEventoAuth, TipoTokenAuth } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma.service';
@@ -30,6 +31,16 @@ import {
   AUTH_SESSION_TTL_SECONDS,
   MAX_SESIONES_CONCURRENTES,
 } from './auth-session.constants';
+import {
+  cifrarSecreto,
+  codigosRecuperacion,
+  descifrarSecreto,
+  hashRecuperacion,
+  nuevoSecreto,
+  requiereDosPasos,
+  uriTotp,
+  verificarTotp,
+} from './totp';
 
 const DUMMY_PASSWORD_HASH =
   '$2b$12$uVYO5z6fujxGJDT3UpVGd.exDoCLdQodzlaGh/L27ja9Midx1/ete';
@@ -37,6 +48,7 @@ const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const ACCOUNT_LOCK_MS = 15 * 60 * 1000;
 const VERIFICATION_TOKEN_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TOKEN_MS = 30 * 60 * 1000;
+const AUDIENCIA_DOS_PASOS = 'sicat-dos-pasos';
 
 @Injectable()
 export class AuthService {
@@ -47,6 +59,7 @@ export class AuthService {
     private jwt: JwtService,
     private usuarios: UsuariosService,
     private mail: AuthMailService,
+    private config: ConfigService,
   ) {}
 
   async register(
@@ -177,6 +190,19 @@ export class AuthService {
       throw new ForbiddenException(
         'El registro aún está pendiente de aprobación administrativa',
       );
+    }
+
+    // Admin y jefatura: la contraseña sola no abre sesión; falta el código.
+    if (requiereDosPasos(user.rol)) {
+      return {
+        dosPasos: user.totpActivadoAt
+          ? ('verificar' as const)
+          : ('configurar' as const),
+        desafio: this.jwt.sign(
+          { sub: user.id, ver: user.tokenVersion },
+          { audience: AUDIENCIA_DOS_PASOS, expiresIn: 10 * 60 },
+        ),
+      };
     }
 
     await this.prisma.usuario.update({
@@ -555,11 +581,185 @@ export class AuthService {
     return { message: 'Contraseña restablecida correctamente' };
   }
 
+  /** Usuario del desafío de dos pasos, si sigue vigente y aplica a su rol. */
+  private async usuarioDelDesafio(desafio: string) {
+    let datos: { sub?: unknown; ver?: unknown };
+    try {
+      datos = this.jwt.verify(desafio, { audience: AUDIENCIA_DOS_PASOS });
+    } catch {
+      throw new UnauthorizedException(
+        'La verificación expiró. Vuelve a iniciar sesión.',
+      );
+    }
+    const user =
+      typeof datos.sub === 'number'
+        ? await this.prisma.usuario.findUnique({ where: { id: datos.sub } })
+        : null;
+    if (
+      !user ||
+      !user.activo ||
+      user.tokenVersion !== datos.ver ||
+      !requiereDosPasos(user.rol)
+    ) {
+      throw new UnauthorizedException(
+        'La verificación expiró. Vuelve a iniciar sesión.',
+      );
+    }
+    if (user.lockedUntil && user.lockedUntil > new Date()) {
+      throw new HttpException(
+        'Cuenta temporalmente bloqueada. Intenta nuevamente más tarde.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    return user;
+  }
+
+  private get jwtSecret() {
+    return this.config.getOrThrow<string>('JWT_SECRET');
+  }
+
+  /** Primer ingreso de Admin o jefatura: genera el secreto para la app de autenticación. */
+  async configurarDosPasos(desafio: string) {
+    const user = await this.usuarioDelDesafio(desafio);
+    if (user.totpActivadoAt) {
+      throw new BadRequestException(
+        'La verificación en dos pasos ya está configurada.',
+      );
+    }
+    const secreto = nuevoSecreto();
+    await this.prisma.usuario.update({
+      where: { id: user.id },
+      data: { totpSecreto: cifrarSecreto(secreto, this.jwtSecret) },
+    });
+    const cuenta = user.username ?? user.email ?? `usuario-${user.id}`;
+    return { secreto, uri: uriTotp(secreto, cuenta) };
+  }
+
+  /**
+   * Segundo paso del login: código de la app (o de recuperación, ya
+   * configurada). La primera vez confirma la configuración y entrega los
+   * códigos de recuperación, que sólo se muestran entonces.
+   */
+  async verificarDosPasos(
+    desafio: string,
+    codigo: string,
+    context: AuthRequestContext = {},
+  ) {
+    const user = await this.usuarioDelDesafio(desafio);
+    if (!user.totpSecreto) {
+      throw new BadRequestException(
+        'Primero configura la verificación en dos pasos.',
+      );
+    }
+    const identifier = user.username ?? user.email ?? String(user.id);
+    const paso = verificarTotp(
+      descifrarSecreto(user.totpSecreto, this.jwtSecret),
+      codigo.replace(/\s/g, ''),
+      user.totpUltimoPaso,
+    );
+    const recuperacion =
+      paso == null && user.totpActivadoAt ? hashRecuperacion(codigo) : null;
+    const usaRecuperacion = Boolean(
+      recuperacion && user.totpRecuperacion.includes(recuperacion),
+    );
+    if (paso == null && !usaRecuperacion) {
+      await this.recordFailedLogin(
+        user.id,
+        identifier,
+        context,
+        Boolean(user.lockedUntil),
+        'dos_pasos',
+      );
+      throw new UnauthorizedException('El código no es correcto.');
+    }
+
+    const primeraVez = !user.totpActivadoAt;
+    const nuevos = primeraVez ? codigosRecuperacion() : null;
+    const restantes = usaRecuperacion
+      ? user.totpRecuperacion.filter((h) => h !== recuperacion)
+      : user.totpRecuperacion;
+    // Condicionado al estado leído: dos envíos del mismo código no entran ambos.
+    const { count } = await this.prisma.usuario.updateMany({
+      where: {
+        id: user.id,
+        totpUltimoPaso: user.totpUltimoPaso,
+        totpRecuperacion: { equals: user.totpRecuperacion },
+      },
+      data: {
+        failedLoginAttempts: 0,
+        lockedUntil: null,
+        totpUltimoPaso: paso ?? user.totpUltimoPaso,
+        totpRecuperacion: nuevos ? nuevos.map(hashRecuperacion) : restantes,
+        ...(primeraVez ? { totpActivadoAt: new Date() } : {}),
+      },
+    });
+    if (!count) throw new UnauthorizedException('El código ya se usó.');
+
+    if (primeraVez)
+      await this.audit(TipoEventoAuth.DOS_PASOS_ACTIVADO, context, {
+        userId: user.id,
+      });
+    if (usaRecuperacion)
+      await this.audit(TipoEventoAuth.CODIGO_RECUPERACION_USADO, context, {
+        userId: user.id,
+        metadata: { restantes: restantes.length },
+      });
+    const sesion = await this.crearSesion(user.id, context);
+    await this.audit(TipoEventoAuth.LOGIN_EXITOSO, context, {
+      userId: user.id,
+      identifier,
+    });
+    return {
+      accessToken: this.signAccessToken(user, sesion.id),
+      user: this.toAuthUser(user),
+      codigosRecuperacion: nuevos,
+      recuperacionRestantes: usaRecuperacion ? restantes.length : undefined,
+    };
+  }
+
+  /** Admin: quien perdió el teléfono y sus códigos la vuelve a configurar al entrar. */
+  async restablecerDosPasos(
+    adminId: number,
+    usuarioId: number,
+    context: AuthRequestContext = {},
+  ) {
+    const user = await this.prisma.usuario.findUnique({
+      where: { id: usuarioId },
+      select: { id: true },
+    });
+    if (!user) throw new BadRequestException('Usuario no encontrado');
+    await this.prisma.$transaction([
+      this.prisma.usuario.update({
+        where: { id: usuarioId },
+        data: {
+          totpSecreto: null,
+          totpActivadoAt: null,
+          totpUltimoPaso: null,
+          totpRecuperacion: [],
+          tokenVersion: { increment: 1 },
+        },
+      }),
+      this.prisma.sesion.updateMany({
+        where: { usuarioId, revocadaEn: null },
+        data: { revocadaEn: new Date() },
+      }),
+    ]);
+    await this.audit(TipoEventoAuth.DOS_PASOS_RESTABLECIDO, context, {
+      userId: usuarioId,
+      metadata: { adminId },
+    });
+    return {
+      message:
+        'Verificación en dos pasos restablecida: la configurará al volver a entrar.',
+    };
+  }
+
   private async recordFailedLogin(
     userId: number,
     identifier: string,
     context: AuthRequestContext,
     resetExpiredLock: boolean,
+    reason?: string,
   ) {
     const account = await this.prisma.usuario.update({
       where: { id: userId },
@@ -579,7 +779,7 @@ export class AuthService {
     await this.audit(TipoEventoAuth.LOGIN_FALLIDO, context, {
       userId,
       identifier,
-      metadata: { attempts },
+      metadata: reason ? { attempts, reason } : { attempts },
     });
   }
 

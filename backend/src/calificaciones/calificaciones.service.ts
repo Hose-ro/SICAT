@@ -164,7 +164,13 @@ export class CalificacionesService {
       where: { usuarioId, carreraId, activa: true },
       select: { id: true },
     });
-    if (!asignacion)
+    // El tutor del grupo ve el mismo reporte que la jefatura, sólo de su grupo.
+    const tutor =
+      !asignacion &&
+      (await this.prisma.grupo.count({
+        where: { id: grupoId, carreraId, tutorId: usuarioId },
+      }));
+    if (!asignacion && !tutor)
       throw new ForbiddenException('Carrera fuera de tu alcance');
     const oferta = await this.prisma.materia.findFirst({
       where: {

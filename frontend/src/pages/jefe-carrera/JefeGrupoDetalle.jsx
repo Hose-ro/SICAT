@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import SexoBadge from '@/components/SexoBadge'
 import { cn } from '@/lib/utils'
 import MapaRiesgoGrupo from './graficas/MapaRiesgoGrupo'
+import TutoriaGrupo from '@/components/tutorias/TutoriaGrupo'
 import AlumnoExpediente from './supervision/AlumnoExpediente'
 import HorarioCarrera from './supervision/HorarioCarrera'
 import { CRITERIO_RIESGO, MOTIVOS_RIESGO } from './supervision/estados'
@@ -24,6 +25,7 @@ const TABS = [
   { value: 'alumnos', label: 'Alumnos' },
   { value: 'materias', label: 'Materias y unidades' },
   { value: 'horario', label: 'Horario' },
+  { value: 'tutoria', label: 'Tutoría' },
 ]
 
 function useExpediente(j, grupoId) {
@@ -78,6 +80,13 @@ function Contenido({ j, resumen, grupoId }) {
   const cerrarAlumno = () => { const next = new URLSearchParams(params); next.delete('alumno'); setParams(next, { replace: true }) }
   const alumnos = expediente.data?.alumnos ?? []
   const alumnoAbierto = alumnoId ? alumnos.find((a) => String(a.id) === alumnoId) ?? null : null
+  // Mismo criterio que el mapa de riesgo, para cruzarlo con la bitácora de tutoría.
+  const riesgosDelGrupo = resumen.riesgos
+    .filter((a) => a.causas.some((c) => c.grupo.id === grupoId))
+    .map((a) => {
+      const causas = a.causas.filter((c) => c.grupo.id === grupoId)
+      return { id: a.id, nombre: a.nombre, motivos: [...new Set(causas.flatMap((c) => c.motivos))], materias: [...new Set(causas.map((c) => c.materia.nombre))] }
+    })
 
   return (
     <>
@@ -94,7 +103,13 @@ function Contenido({ j, resumen, grupoId }) {
       )}
 
       {tab === 'resumen' && <Resumen j={j} resumen={resumen} grupo={grupo} ofertas={ofertas} reportes={reportes} expediente={expediente} abrirAlumno={abrirAlumno} mapaTo={tabTo('riesgo')} />}
-      {tab === 'riesgo' && <MapaRiesgoGrupo j={j} grupo={grupo} ofertas={ofertas} reportes={reportes} expediente={expediente} abrirAlumno={abrirAlumno} alumnoActivo={alumnoAbierto?.id} />}
+      {tab === 'riesgo' && (
+        <>
+          <MapaRiesgoGrupo j={j} grupo={grupo} ofertas={ofertas} reportes={reportes} expediente={expediente} abrirAlumno={abrirAlumno} alumnoActivo={alumnoAbierto?.id} />
+          <p className="text-sm text-muted-foreground">¿Quién da seguimiento? <Link className={linkClass} to={tabTo('tutoria')}>Tutoría del grupo</Link></p>
+        </>
+      )}
+      {tab === 'tutoria' && <TutoriaGrupo grupoId={grupoId} riesgos={riesgosDelGrupo} />}
       {tab === 'alumnos' && <Alumnos grupo={grupo} ofertas={ofertas} reportes={reportes} expediente={expediente} abrirAlumno={abrirAlumno} />}
       {tab === 'materias' && <MateriasUnidades j={j} ofertas={ofertas} reportes={reportes} />}
       {tab === 'horario' && <HorarioCarrera j={j} resumen={resumen} fijo={{ grupoId }} titulo={`Horario de ${grupo.nombre}`} descripcion={null} />}

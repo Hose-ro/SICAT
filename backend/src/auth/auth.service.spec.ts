@@ -54,7 +54,9 @@ describe('AuthService', () => {
     isEmailEnabled,
     sendVerification,
   } as unknown as AuthMailService;
-  const service = new AuthService(prisma, jwt, usuarios, mail);
+  const service = new AuthService(prisma, jwt, usuarios, mail, {
+    getOrThrow: () => 'secreto-de-prueba',
+  } as never);
 
   beforeEach(() => {
     jest.clearAllMocks();

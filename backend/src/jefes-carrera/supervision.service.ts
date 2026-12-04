@@ -105,14 +105,25 @@ export class SupervisionService {
     private calificaciones: CalificacionesService,
   ) {}
 
-  private async alcance(usuarioId: number, carreraId: number) {
+  /** Jefatura de la carrera; con `grupoId`, también el tutor de ese grupo. */
+  private async alcance(
+    usuarioId: number,
+    carreraId: number,
+    grupoId?: number,
+  ) {
     if (!Number.isInteger(carreraId) || carreraId < 1)
       throw new BadRequestException('Selecciona una carrera');
     const asignacion = await this.prisma.jefeCarreraAsignacion.findFirst({
       where: { usuarioId, carreraId, activa: true },
       select: { id: true },
     });
-    if (!asignacion)
+    const tutor =
+      !asignacion &&
+      grupoId != null &&
+      (await this.prisma.grupo.count({
+        where: { id: grupoId, carreraId, tutorId: usuarioId },
+      }));
+    if (!asignacion && !tutor)
       throw new ForbiddenException('Carrera fuera de tu alcance');
   }
 
@@ -306,7 +317,7 @@ export class SupervisionService {
     grupoId: number,
     corteActual = false,
   ) {
-    await this.alcance(usuarioId, consulta.carreraId);
+    await this.alcance(usuarioId, consulta.carreraId, grupoId);
     const periodo = periodoSupervision(consulta.periodo);
     const grupoEncontrado = await this.prisma.grupo.findFirst({
       where: {
