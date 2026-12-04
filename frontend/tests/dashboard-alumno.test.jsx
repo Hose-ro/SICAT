@@ -77,8 +77,8 @@ test('las clases de hoy se ordenan y marcan la que está en curso y la que sigue
 test('el inicio dice qué urge, qué hay por hacer y qué clases hay hoy', async () => {
  render(<MemoryRouter><DashboardAlumno /></MemoryRouter>)
 
- expect(await screen.findByText('Miércoles, 16 de septiembre · 4 tareas por hacer, 3 urgen')).toBeTruthy()
- expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hola, Ana')
+ expect(await screen.findByText('Hola, Ana. 4 tareas por hacer, 3 urgen.')).toBeTruthy()
+ expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Miércoles 16 de septiembre')
 
  const enCurso = (await screen.findByText('Clase en curso: Cálculo')).closest('a')
  // El aviso vive en un role="status"; el enlace conserva su nombre accesible.
@@ -99,11 +99,16 @@ test('el inicio dice qué urge, qué hay por hacer y qué clases hay hoy', async
  expect(pendientes.getByRole('link', { name: 'Entregar Ensayo' })).toBeTruthy()
  expect(pendientes.queryByText('Ya entregada')).toBeNull()
 
- const hoy = within(screen.getByRole('region', { name: 'Hoy' }))
- expect(hoy.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+ const regionHoy = screen.getByRole('region', { name: 'Clases de hoy' })
+ const hoy = within(regionHoy)
+ const clases = hoy.getAllByRole('listitem')
+ expect(clases.map((li) => li.textContent)).toEqual([
   expect.stringContaining('Física'), expect.stringContaining('CálculoAula 3'), expect.stringContaining('Redes'),
  ])
- expect(screen.getByRole('region', { name: 'Hoy' }).textContent).toContain('Sin clases el viernes, 18 de septiembre · Redes (Congreso)')
+ expect(within(clases[1]).getByText('Ahora')).toBeTruthy()
+ expect(within(clases[2]).getByText('Sigue')).toBeTruthy()
+ expect(hoy.getByRole('link', { name: 'Ver la semana' }).getAttribute('href')).toBe('/alumno/horario')
+ expect(regionHoy.textContent).toContain('Sin clases el viernes, 18 de septiembre · Redes (Congreso)')
 
  // Lo que ya vive en otras páginas no se repite aquí.
  expect(screen.queryByRole('navigation', { name: 'Acciones rápidas' })).toBeNull()
