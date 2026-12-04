@@ -1,6 +1,7 @@
 import { fechaHora, NIVEL } from './concentrado-cierre';
 import {
   crearPdfInstitucional,
+  firmas,
   observaciones,
   tabla,
   tablaDatos,
@@ -31,6 +32,7 @@ export type DatosKardex = {
       asistencia: { clases: number; faltas: number };
     }>;
   }>;
+  jefeCarrera?: string | null;
   resumen: {
     cursadas: number;
     acreditadas: number;
@@ -50,10 +52,10 @@ function resultado(r: ResultadoMateria) {
   return 'Pendiente de segunda oportunidad';
 }
 
-/** Kárdex en el formato institucional: datos del alumno, resumen y una tabla por periodo. */
+/** Historial académico en el formato institucional: datos del alumno, resumen y una tabla por periodo. */
 export function pdfKardex(k: DatosKardex): Promise<Buffer> {
   const { doc, terminar } = crearPdfInstitucional({
-    titulo: 'KÁRDEX DEL ALUMNO',
+    titulo: 'HISTORIAL ACADÉMICO DEL ALUMNO',
     subtitulo: k.alumno.carrera ?? undefined,
   });
   tablaDatos(doc, [
@@ -115,6 +117,11 @@ export function pdfKardex(k: DatosKardex): Promise<Buffer> {
       filas: [],
       vacio: 'Sin materias en periodos cerrados.',
     });
+
+  firmas(doc, [
+    { cargo: 'Alumno', nombre: k.alumno.nombre },
+    { cargo: 'Jefe de carrera', nombre: k.jefeCarrera },
+  ]);
 
   observaciones(doc, [
     'El promedio sólo considera las materias acreditadas.',

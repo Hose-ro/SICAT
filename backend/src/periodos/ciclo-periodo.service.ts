@@ -631,13 +631,15 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Kárdex: todas las materias del alumno en los periodos cerrados, con su
+   * Historial académico: todas las materias del alumno en los periodos cerrados, con su
    * resultado del acta. El alumno ve el suyo; la jefatura, los de sus
    * carreras; administración, cualquiera.
    */
   async kardex(actor: Actor, alumnoId: number) {
     if (actor.rol === 'ALUMNO' && actor.id !== alumnoId)
-      throw new ForbiddenException('Sólo puedes ver tu propio kárdex');
+      throw new ForbiddenException(
+        'Sólo puedes ver tu propio historial académico',
+      );
     if (actor.rol === 'DOCENTE')
       throw new ForbiddenException('No tienes acceso a esta consulta');
     const alumno = await this.prisma.usuario.findFirst({
@@ -672,6 +674,17 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
         ...periodo,
         semestre: semestreDelPeriodo(periodo.materias),
       }));
+    const jefe = alumno.carreraId
+      ? await this.prisma.jefeCarreraAsignacion.findFirst({
+          where: {
+            carreraId: alumno.carreraId,
+            activa: true,
+            usuario: { activo: true },
+          },
+          select: { usuario: { select: { nombre: true } } },
+          orderBy: { createdAt: 'asc' },
+        })
+      : null;
     const resultados = periodos.flatMap((p) =>
       p.materias.map((m) => m.resultado),
     );
@@ -686,6 +699,7 @@ export class CicloPeriodoService implements OnModuleInit, OnModuleDestroy {
         semestre: alumno.semestre,
         carrera: alumno.carrera?.nombre ?? null,
       },
+      jefeCarrera: jefe?.usuario.nombre ?? null,
       periodos,
       resumen: {
         cursadas: resultados.length,

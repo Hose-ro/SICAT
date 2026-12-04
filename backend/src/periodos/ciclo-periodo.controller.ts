@@ -56,7 +56,8 @@ export class CicloPeriodoController {
   @Get('kardex')
   @Roles('ALUMNO')
   @ApiOperation({
-    summary: 'Kárdex del alumno: sus materias de todos los periodos cerrados',
+    summary:
+      'Historial académico del alumno: sus materias de todos los periodos cerrados',
   })
   miKardex(@Req() req: AuthenticatedRequest) {
     return this.ciclo.kardex(req.user, req.user.id);
@@ -64,7 +65,9 @@ export class CicloPeriodoController {
 
   @Get('kardex/pdf')
   @Roles('ALUMNO')
-  @ApiOperation({ summary: 'Kárdex del alumno en PDF (formato institucional)' })
+  @ApiOperation({
+    summary: 'Historial académico del alumno en PDF (formato institucional)',
+  })
   async miKardexPdf(@Req() req: AuthenticatedRequest, @Res() res: Response) {
     return this.enviarPdf(res, await this.ciclo.kardex(req.user, req.user.id));
   }
@@ -72,7 +75,8 @@ export class CicloPeriodoController {
   @Get('kardex/:alumnoId/pdf')
   @Roles('ADMIN', 'JEFE_CARRERA')
   @ApiOperation({
-    summary: 'Kárdex de un alumno en PDF (jefatura: sólo de sus carreras)',
+    summary:
+      'Historial académico de un alumno en PDF (jefatura: sólo de sus carreras)',
   })
   async kardexPdf(
     @Req() req: AuthenticatedRequest,
@@ -86,9 +90,10 @@ export class CicloPeriodoController {
     res: Response,
     kardex: Awaited<ReturnType<CicloPeriodoService['kardex']>>,
   ) {
-    const nombre = `kardex-${kardex.alumno.numeroControl ?? kardex.alumno.id}`
-      .replace(/[^\w-]+/g, '-')
-      .toLowerCase();
+    const nombre =
+      `historial-academico-${kardex.alumno.numeroControl ?? kardex.alumno.id}`
+        .replace(/[^\w-]+/g, '-')
+        .toLowerCase();
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename=${nombre}.pdf`);
     return res.send(await pdfKardex(kardex));
@@ -97,7 +102,8 @@ export class CicloPeriodoController {
   @Get('kardex/:alumnoId')
   @Roles('ADMIN', 'JEFE_CARRERA')
   @ApiOperation({
-    summary: 'Kárdex de un alumno (jefatura: sólo de sus carreras)',
+    summary:
+      'Historial académico de un alumno (jefatura: sólo de sus carreras)',
   })
   kardex(
     @Req() req: AuthenticatedRequest,

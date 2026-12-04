@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/store/authStore'
 import Kardex, { DescargarKardex, MateriasAlumno, Resultado } from '@/components/Kardex'
 
-const KARDEX = { clave: 'KARDEX', etiqueta: 'Kárdex' }
+const KARDEX = { clave: 'KARDEX', etiqueta: 'Todos' }
 
 const plural = (n, uno, varios = `${uno}s`) => `${n} ${n === 1 ? uno : varios}`
 
@@ -150,7 +150,7 @@ export default function PeriodosAnteriores() {
   const [clave, setClave] = useState(null)
   const [detalle, setDetalle] = useState({ clave: null, datos: null, error: '' })
   const [error, setError] = useState('')
-  // Semestre que cursó el alumno en cada periodo, para los botones (sale del kárdex).
+  // Semestre que cursó el alumno en cada periodo, para los botones (sale del historial académico).
   const [semestres, setSemestres] = useState({})
 
   useEffect(() => {
@@ -185,7 +185,7 @@ export default function PeriodosAnteriores() {
     <div className="mx-auto max-w-[60rem]">
       <header className="mb-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{rol === 'ALUMNO' ? 'Kárdex' : 'Periodos anteriores'}</h1>
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{rol === 'ALUMNO' ? 'Historial académico' : 'Periodos anteriores'}</h1>
           {rol === 'ALUMNO' && periodos?.length > 0 && <DescargarKardex />}
         </div>
         {periodos?.length > 0 && (

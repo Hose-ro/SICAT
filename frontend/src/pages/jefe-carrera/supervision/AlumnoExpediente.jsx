@@ -102,7 +102,7 @@ export default function AlumnoExpediente({ j, alumno, ofertas = [], enRiesgo = f
   )
 }
 
-/** Kárdex de periodos cerrados; se carga sólo si jefatura lo pide. */
+/** Historial académico de periodos cerrados; se carga sólo si jefatura lo pide. */
 function KardexAlumno({ alumnoId }) {
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState({ datos: null, error: '' })
@@ -111,16 +111,16 @@ function KardexAlumno({ alumnoId }) {
     let vigente = true
     api.get(`/periodos/kardex/${alumnoId}`)
       .then((res) => { if (vigente) setEstado({ datos: res.data, error: '' }) })
-      .catch((err) => { if (vigente) setEstado({ datos: null, error: err.response?.data?.message || 'No se pudo cargar el kárdex.' }) })
+      .catch((err) => { if (vigente) setEstado({ datos: null, error: err.response?.data?.message || 'No se pudo cargar el historial académico.' }) })
     return () => { vigente = false }
   }, [abierto, alumnoId])
 
   return (
     <section aria-labelledby="kardex-alumno" className="border-t border-border pt-4">
       <div className="flex items-center justify-between gap-3">
-        <h3 id="kardex-alumno" className="text-sm font-semibold text-foreground">Kárdex</h3>
+        <h3 id="kardex-alumno" className="text-sm font-semibold text-foreground">Historial académico</h3>
         <div className="flex flex-wrap gap-2">
-          {!abierto && <Button variant="outline" size="sm" onClick={() => setAbierto(true)}>Ver kárdex</Button>}
+          {!abierto && <Button variant="outline" size="sm" onClick={() => setAbierto(true)}>Ver historial</Button>}
           <DescargarKardex alumnoId={alumnoId} />
         </div>
       </div>

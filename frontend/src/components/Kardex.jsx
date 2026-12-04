@@ -57,7 +57,7 @@ export function MateriasAlumno({ materias, vacio = 'No tuviste materias inscrita
   )
 }
 
-/** Kárdex: resumen y todas las materias de los periodos cerrados, del más reciente al más antiguo. */
+/** Historial académico: resumen y todas las materias de los periodos cerrados, del más reciente al más antiguo. */
 export default function Kardex({ datos, propio = true }) {
   const { resumen, periodos } = datos
   if (!periodos.length)
@@ -96,16 +96,16 @@ export default function Kardex({ datos, propio = true }) {
   )
 }
 
-/** Descarga el kárdex en PDF con el formato institucional (lo arma el backend). */
+/** Descarga el historial académico en PDF con el formato institucional (lo arma el backend). */
 export function DescargarKardex({ alumnoId, size = 'sm' }) {
   const [descargando, setDescargando] = useState(false)
   const descargar = async () => {
     setDescargando(true)
     try {
       const { data } = await api.get(alumnoId ? `/periodos/kardex/${alumnoId}/pdf` : '/periodos/kardex/pdf', { responseType: 'blob' })
-      descargarArchivo(data, 'kardex.pdf')
+      descargarArchivo(data, 'historial-academico.pdf')
     } catch (error) {
-      notify((await mensajeDeBlob(error.response?.data)) || 'No se pudo descargar el kárdex.', 'error')
+      notify((await mensajeDeBlob(error.response?.data)) || 'No se pudo descargar el historial académico.', 'error')
     } finally {
       setDescargando(false)
     }
