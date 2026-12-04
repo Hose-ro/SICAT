@@ -48,14 +48,17 @@ async function bootstrap() {
   // sirven sólo desde GET /api/uploads/tareas/:filename, tras sesión y
   // pertenencia.
 
-  const config = new DocumentBuilder()
-    .setTitle('SICAT API')
-    .setDescription('Sistema de Control de Asistencias y Tareas')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  // Swagger sólo en desarrollo: en producción no se publica el mapa de la API.
+  if (process.env.NODE_ENV !== 'production') {
+    const config = new DocumentBuilder()
+      .setTitle('SICAT API')
+      .setDescription('Sistema de Control de Asistencias y Tareas')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = process.env.PORT || 3000;
   await app.listen(port);
