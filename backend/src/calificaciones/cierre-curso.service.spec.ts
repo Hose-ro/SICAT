@@ -52,7 +52,9 @@ describe('CierreCursoService', () => {
   const findUnique = jest.fn();
   const create = jest.fn();
   const deleteMany = jest.fn();
+  const bitacora = jest.fn((args: unknown) => args);
   const prisma = {
+    bitacoraCambio: { createMany: bitacora },
     calificacionUnidad: { findMany, upsert },
     cierreCurso: { findUnique, create, deleteMany },
     $transaction: jest.fn((ops: unknown[]) => Promise.resolve(ops)),
@@ -183,6 +185,23 @@ describe('CierreCursoService', () => {
     expect(args.update).toMatchObject({
       calificacionSegunda: null,
       segundaNoPresento: true,
+    });
+    expect(bitacora).toHaveBeenCalledWith({
+      data: [
+        {
+          entidad: 'CALIFICACION',
+          registroId: undefined,
+          alumnoId: 2,
+          materiaId: 4,
+          grupoId: 3,
+          contexto: 'Unidad 1',
+          usuarioId: 7,
+          motivo: 'Segunda oportunidad',
+          campo: 'segundaNoPresento',
+          antes: null,
+          despues: 'true',
+        },
+      ],
     });
   });
 

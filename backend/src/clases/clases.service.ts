@@ -1,3 +1,4 @@
+import { cambios, contextoClase, opsBitacora } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -206,15 +207,36 @@ export class ClasesService {
       (alumnoId) => !idsConAsistencia.has(alumnoId),
     );
     if (faltantes.length > 0) {
-      await this.prisma.asistencia.createMany({
-        data: faltantes.map((alumnoId) => ({
-          claseSesionId: sesionId,
-          alumnoId,
-          estado: 'FALTA',
-          editadaPorId: docenteId,
-        })),
-        skipDuplicates: true,
-      });
+      await this.prisma.$transaction([
+        this.prisma.asistencia.createMany({
+          data: faltantes.map((alumnoId) => ({
+            claseSesionId: sesionId,
+            alumnoId,
+            estado: 'FALTA',
+            editadaPorId: docenteId,
+          })),
+          skipDuplicates: true,
+        }),
+        ...opsBitacora(
+          this.prisma,
+          faltantes.flatMap((alumnoId) =>
+            cambios(
+              {
+                entidad: 'ASISTENCIA',
+                alumnoId,
+                materiaId: sesion.materiaId,
+                grupoId: sesion.grupoId,
+                contexto: contextoClase(sesion.fecha),
+                usuarioId: docenteId,
+                motivo: 'Falta automática al finalizar la clase',
+              },
+              null,
+              { estado: 'FALTA' },
+              ['estado'],
+            ),
+          ),
+        ),
+      ]);
     }
 
     const actualizada = await this.prisma.claseSesion.update({
@@ -960,21 +982,51 @@ export class ClasesService {
           sesionExistente ??
           (await this.crearSesionAtrasada(docenteId, horario, fecha, unidad));
 
+        const previas = new Map(
+          (
+            await this.prisma.asistencia.findMany({
+              where: { claseSesionId: sesion.id, alumnoId: { in: alumnoIds } },
+              select: { id: true, alumnoId: true, estado: true },
+            })
+          ).map((a) => [a.alumnoId, a]),
+        );
         // createMany + updateMany deja el lote en dos consultas por sesión y es
         // idempotente: repetir la acción no duplica ni deja estados a medias.
-        await this.prisma.asistencia.createMany({
-          data: alumnoIds.map((alumnoId) => ({
-            claseSesionId: sesion.id,
-            alumnoId,
-            estado,
-            editadaPorId: docenteId,
-          })),
-          skipDuplicates: true,
-        });
-        await this.prisma.asistencia.updateMany({
-          where: { claseSesionId: sesion.id, alumnoId: { in: alumnoIds } },
-          data: { estado, editadaPorId: docenteId },
-        });
+        await this.prisma.$transaction([
+          this.prisma.asistencia.createMany({
+            data: alumnoIds.map((alumnoId) => ({
+              claseSesionId: sesion.id,
+              alumnoId,
+              estado,
+              editadaPorId: docenteId,
+            })),
+            skipDuplicates: true,
+          }),
+          this.prisma.asistencia.updateMany({
+            where: { claseSesionId: sesion.id, alumnoId: { in: alumnoIds } },
+            data: { estado, editadaPorId: docenteId },
+          }),
+          ...opsBitacora(
+            this.prisma,
+            alumnoIds.flatMap((alumnoId) =>
+              cambios(
+                {
+                  entidad: 'ASISTENCIA',
+                  registroId: previas.get(alumnoId)?.id,
+                  alumnoId,
+                  materiaId: horario.materiaId,
+                  grupoId: horario.grupoId,
+                  contexto: contextoClase(fecha),
+                  usuarioId: docenteId,
+                  motivo: 'Clase atrasada marcada en bloque',
+                },
+                previas.get(alumnoId) ?? null,
+                { estado },
+                ['estado'],
+              ),
+            ),
+          ),
+        ]);
 
         alumnosMarcados += alumnoIds.length;
         procesadas.push({

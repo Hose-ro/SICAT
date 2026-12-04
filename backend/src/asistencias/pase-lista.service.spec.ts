@@ -163,6 +163,16 @@ describe('PaseListaService', () => {
       yaRegistrada: false,
       materia: { nombre: 'Matemáticas' },
     });
+    // La bitácora entra en la misma sentencia que la marca.
+    const [partes, ...valores] = queryRaw.mock.calls[1] as [
+      string[],
+      ...unknown[],
+    ];
+    const sql = partes.join('?');
+    expect(sql).toContain('INSERT INTO "BitacoraCambio"');
+    expect(sql).toContain("'Pase con código'");
+    expect(sql).toContain('FROM nueva');
+    expect(valores).toContain(50);
   });
 
   it('si el docente lo marcó a la vez, devuelve la marca del docente', async () => {

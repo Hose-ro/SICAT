@@ -32,6 +32,7 @@ import { CalificacionesModule } from './calificaciones/calificaciones.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { PeriodosModule } from './periodos/periodos.module';
 import { TemarioModule } from './temario/temario.module';
+import { BitacoraModule } from './bitacora/bitacora.module';
 
 @Module({
   imports: [
@@ -119,6 +120,7 @@ import { TemarioModule } from './temario/temario.module';
     DashboardModule,
     PeriodosModule,
     TemarioModule,
+    BitacoraModule,
   ],
   controllers: [AppController],
   providers: [

@@ -1368,3 +1368,37 @@ model ReunionDocumento {
 
   @@unique([reunionId, formato])
 }
+
+enum EntidadBitacora {
+  CALIFICACION
+  ASISTENCIA
+  JUSTIFICANTE
+  AJUSTE_UNIDAD
+}
+
+/// Bitácora de altas, cambios y borrados de calificaciones, asistencias,
+/// justificantes y ajustes por unidad; la escriben los servicios en la misma
+/// transacción que el cambio. Sin relaciones a propósito: sobrevive al borrado
+/// de la cuenta, la materia o el registro. Alta = `antes` vacío; borrado =
+/// `despues` vacío.
+model BitacoraCambio {
+  id         Int             @id @default(autoincrement())
+  entidad    EntidadBitacora
+  /// CalificacionUnidad.id o Asistencia.id (también para su justificante);
+  /// vacío en altas por lote y en ajustes por unidad.
+  registroId Int?
+  alumnoId   Int?
+  materiaId  Int?
+  grupoId    Int?
+  /// "Unidad 2: Modelado", "Clase del 03/12/2026"…, para leerlo sin cruces.
+  contexto   String?         @db.VarChar(200)
+  campo      String          @db.VarChar(40)
+  antes      String?         @db.VarChar(300)
+  despues    String?         @db.VarChar(300)
+  usuarioId  Int?
+  motivo     String?         @db.VarChar(500)
+  fecha      DateTime        @default(now())
+
+  @@index([alumnoId, fecha])
+  @@index([materiaId, grupoId, fecha])
+}

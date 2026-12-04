@@ -1,3 +1,4 @@
+import { registrarBorrados } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -1043,7 +1044,11 @@ export class UsuariosService {
 
           await this.ensureActiveAdminRemains(tx, current, { activo: false });
 
-          const historial = await this.purgarHistorialAcademico(tx, id);
+          const historial = await this.purgarHistorialAcademico(
+            tx,
+            id,
+            adminUserId,
+          );
 
           // Las materias, asistencias de terceros y alertas se conservan: sólo
           // pierden la referencia a la cuenta eliminada.
@@ -1125,7 +1130,19 @@ export class UsuariosService {
   private async purgarHistorialAcademico(
     tx: Prisma.TransactionClient,
     id: number,
+    adminUserId: number,
   ) {
+    await registrarBorrados(
+      tx,
+      {
+        asistencias: {
+          OR: [{ alumnoId: id }, { claseSesion: { docenteId: id } }],
+        },
+        calificaciones: { alumnoId: id },
+      },
+      adminUserId,
+      'Se eliminó la cuenta',
+    );
     const asistenciasAlumno = await tx.asistencia.deleteMany({
       where: { alumnoId: id },
     });

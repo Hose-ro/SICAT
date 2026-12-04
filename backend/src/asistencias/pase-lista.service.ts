@@ -1,3 +1,4 @@
+import { contextoClase } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -258,16 +259,24 @@ export class PaseListaService {
     // Las columnas son timestamp sin zona en UTC (como las escribe Prisma);
     // sin la conversión, Postgres usaría la zona de la sesión.
     const utc = Prisma.sql`(${ahora.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
+    // La bitácora entra en la misma sentencia (CTE), sólo si hubo marca.
     const creadas = await this.prisma.$queryRaw<
       { estado: EstadoAsistencia; createdAt: Date }[]
     >`
-      INSERT INTO "Asistencia" ("claseSesionId", "alumnoId", "estado", "editadaPorId", "createdAt", "updatedAt")
-      SELECT s."id", ${alumnoId}, 'ASISTENCIA'::"EstadoAsistencia", ${alumnoId}, ${utc}, ${utc}
-      FROM "ClaseSesion" s
-      WHERE s."id" = ${sesionId} AND s."activa"
-        AND s."paseCodigo" = ${codigo} AND s."paseExpiraEn" > ${utc}
-      ON CONFLICT ("claseSesionId", "alumnoId") DO NOTHING
-      RETURNING "estado", "createdAt"`;
+      WITH nueva AS (
+        INSERT INTO "Asistencia" ("claseSesionId", "alumnoId", "estado", "editadaPorId", "createdAt", "updatedAt")
+        SELECT s."id", ${alumnoId}, 'ASISTENCIA'::"EstadoAsistencia", ${alumnoId}, ${utc}, ${utc}
+        FROM "ClaseSesion" s
+        WHERE s."id" = ${sesionId} AND s."activa"
+          AND s."paseCodigo" = ${codigo} AND s."paseExpiraEn" > ${utc}
+        ON CONFLICT ("claseSesionId", "alumnoId") DO NOTHING
+        RETURNING "id", "estado", "createdAt"
+      ), bitacora AS (
+        INSERT INTO "BitacoraCambio" ("entidad", "registroId", "alumnoId", "materiaId", "grupoId", "contexto", "campo", "despues", "usuarioId", "motivo", "fecha")
+        SELECT 'ASISTENCIA'::"EntidadBitacora", n."id", ${alumnoId}, ${sesion.materiaId}, ${sesion.grupoId}, ${contextoClase(sesion.fecha)}, 'estado', 'ASISTENCIA', ${alumnoId}, 'Pase con código', ${utc}
+        FROM nueva n
+      )
+      SELECT "estado", "createdAt" FROM nueva`;
     if (creadas.length) return respuesta(creadas[0], false);
 
     const ganadora = await marcaActual();

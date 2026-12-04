@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import api from '@/api/axios'
 import Kardex, { DescargarKardex } from '@/components/Kardex'
+import { ListaCambios } from '@/components/HistorialCambios'
 import { Link } from 'react-router-dom'
 import Modal from '@/components/Modal'
 import { Button } from '@/components/ui/button'
@@ -89,6 +90,7 @@ export default function AlumnoExpediente({ j, alumno, ofertas = [], enRiesgo = f
           </section>
 
           <KardexAlumno key={alumno.id} alumnoId={alumno.id} />
+          <CambiosAlumno key={`cambios-${alumno.id}`} alumnoId={alumno.id} />
 
           {(enRiesgo || conSeguimiento) && (
             <section aria-labelledby="seguimiento-alumno" className="border-t border-border pt-4">
@@ -131,6 +133,20 @@ function KardexAlumno({ alumnoId }) {
             : <Kardex datos={estado.datos} propio={false} />}
         </div>
       )}
+    </section>
+  )
+}
+
+/** Historial de cambios de calificaciones y asistencias del alumno; se carga sólo si jefatura lo pide. */
+function CambiosAlumno({ alumnoId }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <section aria-labelledby="cambios-alumno" className="border-t border-border pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id="cambios-alumno" className="text-sm font-semibold text-foreground">Historial de cambios</h3>
+        {!abierto && <Button variant="outline" size="sm" onClick={() => setAbierto(true)}>Ver cambios</Button>}
+      </div>
+      {abierto && <div className="mt-3"><ListaCambios alumnoId={alumnoId} /></div>}
     </section>
   )
 }

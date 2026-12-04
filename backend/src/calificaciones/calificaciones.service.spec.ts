@@ -21,7 +21,9 @@ describe('CalificacionesService: política docente–materia–grupo', () => {
   const participacionFindMany = jest.fn();
   const cierreCursoFindFirst = jest.fn();
   const cierreCursoFindMany = jest.fn();
+  const bitacoraCreateMany = jest.fn((args: unknown) => args);
   const prisma = {
+    bitacoraCambio: { createMany: bitacoraCreateMany },
     materia: {
       findUnique: materiaFindUnique,
       count: materiaCount,
@@ -598,6 +600,16 @@ describe('CalificacionesService: política docente–materia–grupo', () => {
       const reporte = jest
         .spyOn(service as never, 'construirReporte')
         .mockResolvedValue('reporte' as never);
+      calificacionFindMany.mockResolvedValue([
+        {
+          id: 70,
+          alumnoId: 501,
+          unidadId: 5,
+          calificacionManual: 80,
+          puntosExtra: null,
+          observacion: null,
+        },
+      ]);
 
       await expect(
         service.guardarManualLote(
@@ -618,7 +630,44 @@ describe('CalificacionesService: política docente–materia–grupo', () => {
       expect(transaction).toHaveBeenCalledWith([
         expect.anything(),
         expect.anything(),
+        expect.anything(),
       ]);
+      // Bitácora en la misma transacción: alta de Ana; cambio de Beto.
+      const base = {
+        entidad: 'CALIFICACION',
+        materiaId: 12,
+        grupoId: 3,
+        contexto: 'Unidad 1',
+        usuarioId: docente.id,
+      };
+      expect(bitacoraCreateMany).toHaveBeenCalledWith({
+        data: [
+          {
+            ...base,
+            registroId: undefined,
+            alumnoId: 500,
+            campo: 'calificacionManual',
+            antes: null,
+            despues: '90',
+          },
+          {
+            ...base,
+            registroId: 70,
+            alumnoId: 501,
+            campo: 'calificacionManual',
+            antes: '80',
+            despues: null,
+          },
+          {
+            ...base,
+            registroId: 70,
+            alumnoId: 501,
+            campo: 'observacion',
+            antes: null,
+            despues: 'ok',
+          },
+        ],
+      });
       expect(calificacionUpsert).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({

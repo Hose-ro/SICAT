@@ -1,3 +1,4 @@
+import { cambios, contextoClase, opsBitacora } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -90,10 +91,34 @@ export class AsistenciasService {
       (
         await this.prisma.asistencia.findMany({
           where: { claseSesionId: dto.claseSesionId },
-          select: { alumnoId: true, estado: true, observacion: true },
+          select: { id: true, alumnoId: true, estado: true, observacion: true },
         })
       ).map((item) => [item.alumnoId, item]),
     );
+    const bitacora = (
+      previa:
+        | { id: number; estado: EstadoAsistencia; observacion: string | null }
+        | undefined,
+      alumnoId: number,
+      despues: { estado: EstadoAsistencia; observacion?: string | null },
+    ) =>
+      opsBitacora(
+        this.prisma,
+        cambios(
+          {
+            entidad: 'ASISTENCIA',
+            registroId: previa?.id,
+            alumnoId,
+            materiaId: sesion.materiaId,
+            grupoId: sesion.grupoId,
+            contexto: contextoClase(sesion.fecha),
+            usuarioId: actor.id,
+          },
+          previa ?? null,
+          despues,
+          ['estado', 'observacion'],
+        ),
+      );
     let asistencias = 0;
     let faltas = 0;
     let retardos = 0;
@@ -114,14 +139,20 @@ export class AsistenciasService {
         if (previa) estado = previa.estado;
         else {
           try {
-            await this.prisma.asistencia.create({
-              data: {
-                ...clave,
+            await this.prisma.$transaction([
+              this.prisma.asistencia.create({
+                data: {
+                  ...clave,
+                  estado,
+                  observacion: registro.observacion,
+                  editadaPorId: actor.id,
+                },
+              }),
+              ...bitacora(undefined, registro.alumnoId, {
                 estado,
                 observacion: registro.observacion,
-                editadaPorId: actor.id,
-              },
-            });
+              }),
+            ]);
           } catch (error) {
             if (
               !(error instanceof Prisma.PrismaClientKnownRequestError) ||
@@ -142,20 +173,26 @@ export class AsistenciasService {
           registro.observacion !== previa.observacion)
       ) {
         // Sin cambios no se reescribe: la marca conserva su autor y su hora.
-        await this.prisma.asistencia.upsert({
-          where: { claseSesionId_alumnoId: clave },
-          create: {
-            ...clave,
+        await this.prisma.$transaction([
+          this.prisma.asistencia.upsert({
+            where: { claseSesionId_alumnoId: clave },
+            create: {
+              ...clave,
+              estado,
+              observacion: registro.observacion,
+              editadaPorId: actor.id,
+            },
+            update: {
+              estado,
+              observacion: registro.observacion,
+              editadaPorId: actor.id,
+            },
+          }),
+          ...bitacora(previa, registro.alumnoId, {
             estado,
             observacion: registro.observacion,
-            editadaPorId: actor.id,
-          },
-          update: {
-            estado,
-            observacion: registro.observacion,
-            editadaPorId: actor.id,
-          },
-        });
+          }),
+        ]);
       }
 
       finales.push({ alumnoId: registro.alumnoId, estado });
@@ -1038,6 +1075,8 @@ export class AsistenciasService {
             docenteId: true,
             fecha: true,
             horarioMateriaId: true,
+            materiaId: true,
+            grupoId: true,
           },
         },
       },
@@ -1049,19 +1088,39 @@ export class AsistenciasService {
       asistencia.claseSesion.fecha,
     );
 
-    return this.prisma.asistencia.update({
-      where: { id: asistenciaId },
-      data: {
-        estado: dto.estado,
-        observacion: dto.observacion,
-        editadaPorId: actor.id,
-      },
-      include: {
-        alumno: {
-          select: { id: true, nombre: true, numeroControl: true, sexo: true },
+    const [actualizada] = await this.prisma.$transaction([
+      this.prisma.asistencia.update({
+        where: { id: asistenciaId },
+        data: {
+          estado: dto.estado,
+          observacion: dto.observacion,
+          editadaPorId: actor.id,
         },
-      },
-    });
+        include: {
+          alumno: {
+            select: { id: true, nombre: true, numeroControl: true, sexo: true },
+          },
+        },
+      }),
+      ...opsBitacora(
+        this.prisma,
+        cambios(
+          {
+            entidad: 'ASISTENCIA',
+            registroId: asistencia.id,
+            alumnoId: asistencia.alumnoId,
+            materiaId: asistencia.claseSesion.materiaId,
+            grupoId: asistencia.claseSesion.grupoId,
+            contexto: contextoClase(asistencia.claseSesion.fecha),
+            usuarioId: actor.id,
+          },
+          asistencia,
+          { estado: dto.estado, observacion: dto.observacion },
+          ['estado', 'observacion'],
+        ),
+      ),
+    ]);
+    return actualizada;
   }
 
   async obtenerDatosReporte(

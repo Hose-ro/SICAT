@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import api from '../api/axios'
 import SexoBadge from '../components/SexoBadge'
+import { BotonHistorialCambios } from '@/components/HistorialCambios'
 import useUnsavedChangesGuard from '@/hooks/useUnsavedChangesGuard'
 import useAnimarCambio from '@/hooks/useAnimarCambio'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -887,6 +888,7 @@ function DocenteCalificaciones() {
               className="inline-flex min-h-9 items-center rounded-[10px] border border-border bg-background px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted">
               Cierre de curso
             </Link>
+            <BotonHistorialCambios materiaId={filters.materiaId} grupoId={filters.grupoId} />
             <Button variant="outline"
               type="button"
               disabled={!canExport || downloading !== null}

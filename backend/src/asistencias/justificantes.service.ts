@@ -1,3 +1,4 @@
+import { cambios, contextoClase, opsBitacora } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -128,6 +129,8 @@ export class JustificantesService {
           select: {
             docenteId: true,
             fecha: true,
+            materiaId: true,
+            grupoId: true,
             materia: { select: { nombre: true } },
           },
         },
@@ -163,14 +166,34 @@ export class JustificantesService {
             archivo: null,
           }),
     };
-    const justificante = await this.prisma.justificante.upsert({
-      where: { asistenciaId },
-      create: { asistenciaId, ...datos },
-      update: { ...datos, createdAt: new Date() },
-      select: RESUMEN,
-    });
-
     const { claseSesion } = asistencia;
+    const [justificante] = await this.prisma.$transaction([
+      this.prisma.justificante.upsert({
+        where: { asistenciaId },
+        create: { asistenciaId, ...datos },
+        update: { ...datos, createdAt: new Date() },
+        select: RESUMEN,
+      }),
+      ...opsBitacora(
+        this.prisma,
+        cambios(
+          {
+            entidad: 'JUSTIFICANTE',
+            registroId: asistenciaId,
+            alumnoId,
+            materiaId: claseSesion.materiaId,
+            grupoId: claseSesion.grupoId,
+            contexto: contextoClase(claseSesion.fecha),
+            usuarioId: alumnoId,
+            motivo: datos.motivo.slice(0, 500),
+          },
+          { estado: asistencia.justificante?.estado },
+          { estado: 'PENDIENTE' },
+          ['estado'],
+        ),
+      ),
+    ]);
+
     await this.notificaciones.crear({
       usuarioId: claseSesion.docenteId,
       tipo: TipoNotificacion.JUSTIFICANTE_NUEVO,
@@ -223,6 +246,14 @@ export class JustificantesService {
       );
     }
     const texto = respuesta?.trim() ? respuesta.trim().slice(0, 500) : null;
+    const sesionRevisada = actual.asistencia.claseSesion;
+    const base = {
+      registroId: actual.asistencia.id,
+      alumnoId: actual.asistencia.alumno.id,
+      materiaId: sesionRevisada.materia.id,
+      contexto: contextoClase(sesionRevisada.fecha),
+      usuarioId: actor.id,
+    };
     const [revisado] = await this.prisma.$transaction([
       this.prisma.justificante.update({
         where: { id },
@@ -242,6 +273,26 @@ export class JustificantesService {
             }),
           ]
         : []),
+      ...opsBitacora(this.prisma, [
+        ...cambios(
+          { ...base, entidad: 'JUSTIFICANTE', motivo: texto },
+          { estado: 'PENDIENTE' },
+          { estado: aceptar ? 'ACEPTADO' : 'RECHAZADO' },
+          ['estado'],
+        ),
+        ...(aceptar
+          ? cambios(
+              {
+                ...base,
+                entidad: 'ASISTENCIA',
+                motivo: 'Justificante aceptado',
+              },
+              { estado: 'FALTA' },
+              { estado: 'JUSTIFICADA' },
+              ['estado'],
+            )
+          : []),
+      ]),
     ]);
 
     const sesion = actual.asistencia.claseSesion;

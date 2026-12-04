@@ -1,3 +1,4 @@
+import { registrarBorrados } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -479,7 +480,7 @@ export class MateriasService {
     await this.prisma.$transaction(
       async (tx) => {
         await tx.materia.update({ where: { id }, data });
-        await this.aplicarUnidades(tx, id, plan);
+        await this.aplicarUnidades(tx, id, plan, actor?.id);
       },
       { maxWait: 10_000, timeout: 30_000 },
     );
@@ -539,10 +540,13 @@ export class MateriasService {
     if (!materia) throw new NotFoundException('Materia no encontrada');
 
     const plan = await this.planUnidades(id, dto.numUnidades, dto.forzar);
-    await this.prisma.$transaction((tx) => this.aplicarUnidades(tx, id, plan), {
-      maxWait: 10_000,
-      timeout: 30_000,
-    });
+    await this.prisma.$transaction(
+      (tx) => this.aplicarUnidades(tx, id, plan, actor?.id),
+      {
+        maxWait: 10_000,
+        timeout: 30_000,
+      },
+    );
 
     return this.findOne(id, actor);
   }
@@ -582,9 +586,10 @@ export class MateriasService {
       unidades,
       sobrantes,
     }: Awaited<ReturnType<MateriasService['planUnidades']>>,
+    usuarioId?: number,
   ) {
     if (sobrantes.length) {
-      await this.borrarUnidades(tx, id, sobrantes);
+      await this.borrarUnidades(tx, id, sobrantes, usuarioId);
     }
 
     // Se completan los órdenes que falten hasta el objetivo, por si la
@@ -657,6 +662,7 @@ export class MateriasService {
     tx: Prisma.TransactionClient,
     materiaId: number,
     unidades: { id: number; orden: number }[],
+    usuarioId?: number,
   ) {
     const ids = unidades.map((unidad) => unidad.id);
     const ordenes = unidades.map((unidad) => unidad.orden);
@@ -664,6 +670,15 @@ export class MateriasService {
       OR: [{ unidadId: { in: ids } }, { materiaId, unidad: { in: ordenes } }],
     };
 
+    await registrarBorrados(
+      tx,
+      {
+        asistencias: { claseSesion: porUnidad },
+        calificaciones: { unidadId: { in: ids } },
+      },
+      usuarioId,
+      'Se quitó la unidad de la materia',
+    );
     await tx.asistencia.deleteMany({ where: { claseSesion: porUnidad } });
     await tx.claseSesion.deleteMany({ where: porUnidad });
     await tx.entregaTarea.deleteMany({ where: { tarea: porUnidad } });
@@ -708,6 +723,15 @@ export class MateriasService {
 
     return this.prisma.$transaction(
       async (tx) => {
+        await registrarBorrados(
+          tx,
+          {
+            asistencias: { claseSesion: { materiaId: id } },
+            calificaciones: { materiaId: id },
+          },
+          actor?.id,
+          'Se eliminó la materia',
+        );
         const asistencias = await tx.asistencia.deleteMany({
           where: { claseSesion: { materiaId: id } },
         });

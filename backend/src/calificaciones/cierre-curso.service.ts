@@ -1,3 +1,4 @@
+import { cambios, contextoUnidad, opsBitacora } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -268,8 +269,48 @@ export class CierreCursoService {
       return { ...captura, calificacion };
     });
 
-    await this.prisma.$transaction(
-      capturas.map((captura) =>
+    const previas = await this.prisma.calificacionUnidad.findMany({
+      where: {
+        materiaId: dto.materiaId,
+        periodo,
+        OR: capturas.map(({ alumnoId, unidadId }) => ({ alumnoId, unidadId })),
+      },
+      select: {
+        id: true,
+        alumnoId: true,
+        unidadId: true,
+        calificacionSegunda: true,
+        segundaNoPresento: true,
+      },
+    });
+    const bitacora = capturas.flatMap((captura) => {
+      const previa = previas.find(
+        (p) =>
+          p.alumnoId === captura.alumnoId && p.unidadId === captura.unidadId,
+      );
+      return cambios(
+        {
+          entidad: 'CALIFICACION',
+          registroId: previa?.id,
+          alumnoId: captura.alumnoId,
+          materiaId: dto.materiaId,
+          grupoId: dto.grupoId,
+          contexto: contextoUnidad(
+            actual.unidades.find((u) => u.id === captura.unidadId),
+          ),
+          usuarioId: actor.id,
+          motivo: 'Segunda oportunidad',
+        },
+        previa ?? null,
+        {
+          calificacionSegunda: captura.calificacion,
+          segundaNoPresento: Boolean(captura.noPresento),
+        },
+        ['calificacionSegunda', 'segundaNoPresento'],
+      );
+    });
+    await this.prisma.$transaction([
+      ...capturas.map((captura) =>
         this.prisma.calificacionUnidad.upsert({
           where: {
             alumnoId_materiaId_unidadId_periodo: {
@@ -296,7 +337,8 @@ export class CierreCursoService {
           },
         }),
       ),
-    );
+      ...opsBitacora(this.prisma, bitacora),
+    ]);
     return this.obtener(actor, dto.materiaId, dto.grupoId);
   }
 

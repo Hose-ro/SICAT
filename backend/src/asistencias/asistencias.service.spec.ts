@@ -477,7 +477,10 @@ describe('AsistenciasService clase justificada por reunión con sesión', () => 
   const obtenerSuspension = jest.fn();
   const obtenerSuspensionDeClase = jest.fn();
   const clasesJustificadas = jest.fn();
+  const bitacora = jest.fn();
   const prisma = {
+    bitacoraCambio: { createMany: bitacora },
+    $transaction: (ops: unknown[]) => Promise.all(ops),
     claseSesion: {
       findMany: claseSesionFindMany,
       findUnique: claseSesionFindUnique,
@@ -600,13 +603,29 @@ describe('AsistenciasService clase justificada por reunión con sesión', () => 
     ]);
     expect(asistenciaCreate).toHaveBeenCalledTimes(1);
     expect(asistenciaUpsert).not.toHaveBeenCalled();
+    // Sólo la falta nueva deja renglón; la marca del alumno no cambió.
+    expect(bitacora).toHaveBeenCalledTimes(1);
+    expect(bitacora).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          entidad: 'ASISTENCIA',
+          alumnoId: 51,
+          materiaId: 12,
+          grupoId: 3,
+          usuarioId: 9,
+          campo: 'estado',
+          antes: null,
+          despues: 'FALTA',
+        }),
+      ],
+    });
   });
 
   it('la corrección explícita del docente sí reemplaza la marca; sin cambio no reescribe', async () => {
     usuarioFindMany.mockResolvedValue([{ id: 50 }, { id: 51 }]);
     asistenciaFindMany.mockResolvedValue([
-      { alumnoId: 50, estado: 'ASISTENCIA', observacion: null },
-      { alumnoId: 51, estado: 'ASISTENCIA', observacion: null },
+      { id: 80, alumnoId: 50, estado: 'ASISTENCIA', observacion: null },
+      { id: 81, alumnoId: 51, estado: 'ASISTENCIA', observacion: null },
     ]);
 
     const resultado = await service.pasarLista(
@@ -627,6 +646,18 @@ describe('AsistenciasService clase justificada por reunión con sesión', () => 
         update: expect.objectContaining({ estado: 'RETARDO' }),
       }),
     );
+    expect(bitacora).toHaveBeenCalledTimes(1);
+    expect(bitacora).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          entidad: 'ASISTENCIA',
+          registroId: 80,
+          alumnoId: 50,
+          antes: 'ASISTENCIA',
+          despues: 'RETARDO',
+        }),
+      ],
+    });
   });
 
   it('un festivo sigue bloqueando aunque la sesión exista', async () => {

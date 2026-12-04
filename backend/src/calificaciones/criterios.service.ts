@@ -1,3 +1,4 @@
+import { fotoAjustes, registrarAjustes } from '../bitacora/bitacora';
 import {
   BadRequestException,
   ConflictException,
@@ -123,6 +124,7 @@ export class CriteriosService {
 
     const reasignadas = await this.prisma.$transaction(
       async (tx) => {
+        const ajustesAntes = await fotoAjustes(tx, materiaId, grupoId);
         const [items, usos, ponderacion] = await Promise.all([
           tx.categoriaEvaluacion.findMany({
             where: { materiaId },
@@ -281,6 +283,11 @@ export class CriteriosService {
         }
 
         await this.borrarHuerfanos(tx, materiaId);
+        await registrarAjustes(tx, ajustesAntes, {
+          materiaId,
+          grupoId,
+          usuarioId: actor.id,
+        });
         return reasignadasTx;
       },
       { timeout: 20_000 },
@@ -298,6 +305,7 @@ export class CriteriosService {
     await asegurarAccesoMateria(this.prisma, actor, materiaId, grupoId);
     await this.cargarMateria(materiaId, grupoId);
     await this.prisma.$transaction(async (tx) => {
+      const ajustesAntes = await fotoAjustes(tx, materiaId, grupoId);
       await tx.categoriaPesoUnidad.deleteMany({
         where: { grupoId, categoria: { materiaId } },
       });
@@ -305,6 +313,11 @@ export class CriteriosService {
         where: { grupoId, categoria: { materiaId } },
       });
       await this.borrarHuerfanos(tx, materiaId);
+      await registrarAjustes(tx, ajustesAntes, {
+        materiaId,
+        grupoId,
+        usuarioId: actor.id,
+      });
     });
     return this.obtener(actor, materiaId, grupoId);
   }
@@ -324,10 +337,16 @@ export class CriteriosService {
       );
     }
     await this.prisma.$transaction(async (tx) => {
+      const ajustesAntes = await fotoAjustes(tx, materiaId, grupoId);
       await tx.categoriaPesoUnidad.deleteMany({
         where: { grupoId, unidadId, categoria: { materiaId } },
       });
       await this.borrarHuerfanos(tx, materiaId);
+      await registrarAjustes(tx, ajustesAntes, {
+        materiaId,
+        grupoId,
+        usuarioId: actor.id,
+      });
     });
     return this.obtener(actor, materiaId, grupoId);
   }

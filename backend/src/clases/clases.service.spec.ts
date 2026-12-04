@@ -427,7 +427,11 @@ describe('ClasesService marcado masivo de clases atrasadas', () => {
   const asistenciaCreateMany = jest.fn();
   const asistenciaUpdateMany = jest.fn();
   const crearParaAdmins = jest.fn();
+  const asistenciaFindMany = jest.fn();
+  const bitacora = jest.fn();
   const prisma = {
+    bitacoraCambio: { createMany: bitacora },
+    $transaction: (ops: unknown[]) => Promise.all(ops),
     horarioMateria: { findUnique: horarioFindUnique },
     claseSesion: {
       findFirst: claseSesionFindFirst,
@@ -437,6 +441,7 @@ describe('ClasesService marcado masivo de clases atrasadas', () => {
     asistencia: {
       createMany: asistenciaCreateMany,
       updateMany: asistenciaUpdateMany,
+      findMany: asistenciaFindMany,
     },
   } as unknown as PrismaService;
   const service = new ClasesService(
@@ -487,6 +492,7 @@ describe('ClasesService marcado masivo de clases atrasadas', () => {
     ]);
     asistenciaCreateMany.mockResolvedValue({ count: 3 });
     asistenciaUpdateMany.mockResolvedValue({ count: 3 });
+    asistenciaFindMany.mockResolvedValue([]);
   });
 
   afterAll(() => {
@@ -579,6 +585,39 @@ describe('ClasesService marcado masivo de clases atrasadas', () => {
     expect(resultado.estado).toBe('FALTA');
     expect(asistenciaUpdateMany.mock.calls[0][0].data).toMatchObject({
       estado: 'FALTA',
+    });
+  });
+
+  it('deja en la bitácora las altas y sólo los cambios reales', async () => {
+    claseSesionFindFirst.mockResolvedValue({ id: 71 });
+    asistenciaFindMany.mockResolvedValue([
+      { id: 500, alumnoId: 101, estado: 'ASISTENCIA' },
+      { id: 501, alumnoId: 102, estado: 'RETARDO' },
+    ]);
+
+    await service.marcarAsistenciaClasesAtrasadas(9, {
+      clases: [{ horarioId: 3, fecha: '2026-09-01' }],
+    });
+
+    const base = {
+      entidad: 'ASISTENCIA',
+      materiaId: 12,
+      grupoId: 4,
+      usuarioId: 9,
+      motivo: 'Clase atrasada marcada en bloque',
+      campo: 'estado',
+      despues: 'ASISTENCIA',
+    };
+    expect(bitacora).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          ...base,
+          registroId: 501,
+          alumnoId: 102,
+          antes: 'RETARDO',
+        }),
+        expect.objectContaining({ ...base, alumnoId: 103, antes: null }),
+      ],
     });
   });
 

@@ -7,6 +7,8 @@ const sesion = {
   id: 9,
   fecha: new Date('2026-11-03T15:00:00Z'),
   docenteId: 2,
+  materiaId: 4,
+  grupoId: 1,
   unidadRef: { nombre: 'Unidad 2' },
   unidad: 2,
   materia: { id: 4, nombre: 'Cálculo Integral' },
@@ -32,7 +34,9 @@ describe('JustificantesService', () => {
   const justificanteFindUnique = jest.fn();
   const justificanteUpdate = jest.fn();
   const crear = jest.fn();
+  const bitacora = jest.fn();
   const prisma = {
+    bitacoraCambio: { createMany: bitacora },
     asistencia: { findUnique: asistenciaFindUnique, update: asistenciaUpdate },
     justificante: {
       upsert: justificanteUpsert,
@@ -76,6 +80,23 @@ describe('JustificantesService', () => {
       archivoTamano: 4,
     });
     expect(asistenciaUpdate).not.toHaveBeenCalled();
+    expect(bitacora).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          entidad: 'JUSTIFICANTE',
+          registroId: 30,
+          alumnoId: 5,
+          materiaId: 4,
+          grupoId: 1,
+          usuarioId: 5,
+          motivo: 'Cita médica',
+          campo: 'estado',
+          antes: null,
+          despues: 'PENDIENTE',
+          contexto: expect.stringMatching(/^Clase del /) as string,
+        }),
+      ],
+    });
     expect(crear).toHaveBeenCalledWith(
       expect.objectContaining({ usuarioId: 2, tipo: 'JUSTIFICANTE_NUEVO' }),
     );
@@ -125,6 +146,24 @@ describe('JustificantesService', () => {
     expect(asistenciaUpdate).toHaveBeenCalledWith({
       where: { id: 30 },
       data: { estado: 'JUSTIFICADA', editadaPorId: 2 },
+    });
+    const renglon = { registroId: 30, alumnoId: 5, materiaId: 4, usuarioId: 2 };
+    expect(bitacora).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          ...renglon,
+          entidad: 'JUSTIFICANTE',
+          antes: 'PENDIENTE',
+          despues: 'ACEPTADO',
+        }),
+        expect.objectContaining({
+          ...renglon,
+          entidad: 'ASISTENCIA',
+          antes: 'FALTA',
+          despues: 'JUSTIFICADA',
+          motivo: 'Justificante aceptado',
+        }),
+      ],
     });
     expect(crear).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -1,4 +1,5 @@
 import useAsyncAction from '@/hooks/useAsyncAction'
+import { BotonHistorialCambios } from '@/components/HistorialCambios'
 import { Button } from '@/components/ui/button'
 import { confirmAction, notify } from '@/lib/feedback'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
@@ -1605,8 +1606,11 @@ function DocenteAsistenciasView() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Asistencias</h1>
-        <Segmentado label="Vista de asistencias" value={vista} onChange={cambiarVista}
-          options={[{ value: 'hoy', label: 'Hoy' }, { value: 'historial', label: 'Historial y reportes' }]} />
+        <div className="flex flex-wrap items-center gap-2">
+          {vista === 'historial' && <BotonHistorialCambios materiaId={filters.materiaId} grupoId={filters.grupoId} />}
+          <Segmentado label="Vista de asistencias" value={vista} onChange={cambiarVista}
+            options={[{ value: 'hoy', label: 'Hoy' }, { value: 'historial', label: 'Historial y reportes' }]} />
+        </div>
       </header>
 
       {mensaje && (

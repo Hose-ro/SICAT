@@ -583,13 +583,29 @@ describe('UsuariosService', () => {
         .fn()
         .mockResolvedValue({ id: 20, nombre: 'Ana López', rol: Rol.ALUMNO }),
     },
-    asistencia: { deleteMany: contador(4), updateMany: contador(1) },
+    asistencia: {
+      deleteMany: contador(4),
+      updateMany: contador(1),
+      findMany: jest.fn().mockResolvedValue([
+        {
+          id: 300,
+          alumnoId: 20,
+          estado: 'RETARDO',
+          observacion: null,
+          claseSesion: { materiaId: 7, grupoId: 2, fecha: new Date() },
+        },
+      ]),
+    },
+    bitacoraCambio: { createMany: jest.fn() },
     entregaTarea: { deleteMany: contador(2) },
     tarea: { deleteMany: contador(1) },
     claseSesion: { deleteMany: contador(3) },
     horarioMateria: { deleteMany: contador(1) },
     inscripcion: { deleteMany: contador(5) },
-    calificacionUnidad: { deleteMany: contador(6) },
+    calificacionUnidad: {
+      deleteMany: contador(6),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     importacionHorario: { deleteMany: contador(1) },
     notificacion: { deleteMany: contador(7) },
     materia: { updateMany: contador(2) },
@@ -649,6 +665,24 @@ describe('UsuariosService', () => {
 
     await service.removePermanently(20, 1);
 
+    expect(tx.asistencia.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { OR: [{ alumnoId: 20 }, { claseSesion: { docenteId: 20 } }] },
+      }),
+    );
+    expect(tx.bitacoraCambio.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          entidad: 'ASISTENCIA',
+          registroId: 300,
+          alumnoId: 20,
+          usuarioId: 1,
+          motivo: 'Se eliminó la cuenta',
+          antes: 'RETARDO',
+          despues: null,
+        }),
+      ],
+    });
     expect(tx.authAudit.create).toHaveBeenCalledWith({
       data: {
         tipo: TipoEventoAuth.CUENTA_ELIMINADA,

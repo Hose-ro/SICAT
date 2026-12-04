@@ -254,13 +254,18 @@ describe('MateriasService', () => {
         count: jest.fn().mockResolvedValue(5),
       },
       materia: { update: jest.fn().mockResolvedValue({ id: 7 }) },
-      asistencia: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      asistencia: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       claseSesion: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       entregaTarea: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       tarea: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       calificacionUnidad: {
         deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
+      bitacoraCambio: { createMany: jest.fn() },
     };
 
     beforeEach(() => {
@@ -390,12 +395,44 @@ describe('MateriasService', () => {
   it('elimina la materia con todo lo que cuelga de ella', async () => {
     const contador = (count: number) => jest.fn().mockResolvedValue({ count });
     const tx = {
-      asistencia: { deleteMany: contador(40) },
+      asistencia: {
+        deleteMany: contador(40),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 300,
+            alumnoId: 50,
+            estado: 'FALTA',
+            observacion: null,
+            claseSesion: {
+              materiaId: 7,
+              grupoId: 2,
+              fecha: new Date('2026-10-05T15:00:00Z'),
+            },
+          },
+        ]),
+      },
+      bitacoraCambio: { createMany: jest.fn() },
       entregaTarea: { deleteMany: contador(12) },
       tarea: { deleteMany: contador(3) },
       claseSesion: { deleteMany: contador(15) },
       inscripcion: { deleteMany: contador(28) },
-      calificacionUnidad: { deleteMany: contador(9) },
+      calificacionUnidad: {
+        deleteMany: contador(9),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 400,
+            alumnoId: 50,
+            materiaId: 7,
+            grupoId: 2,
+            unidad: { orden: 2, nombre: 'Derivadas' },
+            calificacionManual: 85,
+            puntosExtra: 5,
+            observacion: null,
+            calificacionSegunda: null,
+            segundaNoPresento: false,
+          },
+        ]),
+      },
       horarioMateria: { deleteMany: contador(2) },
       unidad: { deleteMany: contador(3) },
       materia: {
@@ -411,7 +448,40 @@ describe('MateriasService', () => {
         Promise.resolve(callback(tx)) as unknown,
     );
 
-    const resultado = await service.remove(7);
+    const resultado = await service.remove(7, { id: 1, rol: 'ADMIN' });
+
+    // Antes de borrar, la bitácora guarda lo que se va.
+    const base = {
+      usuarioId: 1,
+      motivo: 'Se eliminó la materia',
+      despues: null,
+    };
+    expect(tx.bitacoraCambio.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({
+          ...base,
+          entidad: 'ASISTENCIA',
+          registroId: 300,
+          alumnoId: 50,
+          campo: 'estado',
+          antes: 'FALTA',
+        }),
+        expect.objectContaining({
+          ...base,
+          entidad: 'CALIFICACION',
+          registroId: 400,
+          contexto: 'Unidad 2: Derivadas',
+          campo: 'calificacionManual',
+          antes: '85',
+        }),
+        expect.objectContaining({
+          ...base,
+          entidad: 'CALIFICACION',
+          campo: 'puntosExtra',
+          antes: '5',
+        }),
+      ],
+    });
 
     // Las asistencias y entregas se borran antes que sus sesiones y tareas.
     expect(tx.asistencia.deleteMany).toHaveBeenCalledWith({
