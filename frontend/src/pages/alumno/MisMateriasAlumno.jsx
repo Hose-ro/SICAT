@@ -3,91 +3,71 @@ import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import api from '../../api/axios'
 import { proximaClase, tareasPorHacer } from '../../lib/inicioAlumno'
-import MargenRiesgo from './components/MargenRiesgo'
+import { RIESGO_FALTAS } from '../../lib/estadosAlumno'
 
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 
-function Fila({ etiqueta, children }) {
-  return (
-    <div className="flex gap-3 py-2 text-sm">
-      <dt className="w-28 shrink-0 text-muted-foreground">{etiqueta}</dt>
-      <dd className="min-w-0 flex-1 text-foreground">{children}</dd>
-    </div>
-  )
-}
+function FichaMateria({ materia, resumen, tareas, urgente, clase, avisos, asistenciaDisponible, horarioDisponible }) {
+  const titulo = `materia-alumno-${materia.id}`
+  const referencia = [materia.docente?.nombre, materia.clave].filter(Boolean).join(' · ')
+  const horario = clase
+    ? [clase.cuando, clase.horaInicio, clase.aula].filter(Boolean).join(' · ')
+    : horarioDisponible ? 'Sin horario asignado' : 'Horario no disponible'
+  const asistencia = resumen?.total > 0
+    ? `${resumen.porcentaje} % de asistencia`
+    : asistenciaDisponible ? 'Sin listas de asistencia' : 'Asistencia no disponible'
+  const pendientes = tareas?.length
+    ? plural(tareas.length, 'tarea pendiente', 'tareas pendientes')
+    : tareas ? 'Sin pendientes' : 'Tareas no disponibles'
 
-/** Una materia en una tarjeta: cómo va y qué sigue. Toda la tarjeta abre el detalle. */
-function FichaMateria({ materia, resumen, tareas, clase, avisos }) {
-  const urgentes = tareas.filter((t) => t.motivo !== 'pendiente').length
-  const conAsistencia = (resumen?.total ?? 0) > 0
+  let aviso = null
+  if (resumen?.enRiesgo) aviso = RIESGO_FALTAS
+  else if (urgente) aviso = `Tarea · ${urgente.estado.etiqueta}`
+  else if (avisos.some((a) => a.alumnoId)) aviso = 'Aviso personal'
+  else if (avisos.length) aviso = plural(avisos.length, 'aviso reciente', 'avisos recientes')
+
   return (
-    <li>
-      <Link to={`/alumno/materias/${materia.id}`}
-        className="group flex h-full flex-col rounded-[var(--radius-card)] border border-border bg-card p-5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="text-base font-semibold leading-snug text-foreground">{materia.nombre}</h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {[materia.clave, materia.docente?.nombre ?? 'Docente por asignar'].filter(Boolean).join(' · ')}
-            </p>
+    <li className="min-w-0">
+      <Link to={`/alumno/materias/${materia.id}`} aria-labelledby={titulo}
+        className="block h-full rounded-2xl border border-border bg-card p-4 transition-colors hover:bg-muted/40
+          focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-[18px]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id={titulo} className="text-base leading-snug font-semibold tracking-tight text-foreground wrap-anywhere">
+              {materia.nombre}
+            </h2>
+            {referencia && <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">{referencia}</p>}
           </div>
-          <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </div>
-        <dl className="mt-3 divide-y divide-border border-t border-border">
-          <Fila etiqueta="Asistencia">
-            {conAsistencia ? (
-              <>
-                <span className={resumen.enRiesgo ? 'font-medium text-destructive-foreground' : ''}>
-                  {resumen.porcentaje} % · {plural(resumen.faltas, 'falta', 'faltas')}
-                  {resumen.retardos > 0 && ` · ${plural(resumen.retardos, 'retardo', 'retardos')}`}
-                </span>
-                <span role="meter" aria-label={`Asistencia en ${materia.nombre}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={resumen.porcentaje}
-                  className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <span className={`block h-full rounded-full ${resumen.enRiesgo ? 'bg-destructive' : 'bg-success'}`} style={{ width: `${resumen.porcentaje}%` }} />
-                </span>
-                {resumen.sinRegistro > 0 && (
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {plural(resumen.sinRegistro, 'clase sin lista de asistencia', 'clases sin lista de asistencia')}
-                  </span>
-                )}
-              </>
-            ) : <span className="text-muted-foreground">Sin listas de asistencia aún</span>}
-          </Fila>
-          <Fila etiqueta="Por hacer">
-            {tareas.length
-              ? <>{plural(tareas.length, 'tarea', 'tareas')}{urgentes > 0 && <span className="font-medium text-warning-foreground"> · {urgentes} {urgentes === 1 ? 'urge' : 'urgen'}</span>}</>
-              : <span className="text-muted-foreground">Nada pendiente</span>}
-          </Fila>
-          {avisos.length > 0 && (
-            <Fila etiqueta="Avisos">
-              <span className="font-medium">{avisos.some((a) => a.alumnoId) ? 'Uno es sólo para ti' : plural(avisos.length, 'aviso nuevo', 'avisos nuevos')}</span>
-              <span className="block truncate text-muted-foreground">{avisos[0].titulo}</span>
-            </Fila>
-          )}
-          <Fila etiqueta="Próxima clase">
-            {clase
-              ? `${clase.cuando} ${clase.horaInicio}${clase.aula ? ` · ${clase.aula}` : ''}`
-              : <span className="text-muted-foreground">Sin horario</span>}
-          </Fila>
-        </dl>
-        <MargenRiesgo resumen={resumen} className="mt-3" />
+
+        <p className="mt-3 text-sm text-foreground tabular-nums wrap-anywhere">
+          {clase && <span className="sr-only">Próxima clase </span>}
+          {horario}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+          <span>{asistencia}</span> <span aria-hidden="true">·</span> <span>{pendientes}</span>
+        </p>
+        {aviso && (
+          <p className={`mt-2 text-xs font-medium ${resumen?.enRiesgo ? 'text-destructive-foreground' : 'text-muted-foreground'}`}>
+            {aviso}
+          </p>
+        )}
       </Link>
     </li>
   )
 }
 
-/** Lo que antes decía Asistencias: el porcentaje general y dónde hay riesgo. */
 function ResumenGeneral({ fichas }) {
-  const total = fichas.reduce((acc, { resumen }) => {
-    for (const clave of ['asistencias', 'faltas', 'retardos', 'total']) acc[clave] += resumen?.[clave] ?? 0
-    return acc
-  }, { asistencias: 0, faltas: 0, retardos: 0, total: 0 })
-  const enRiesgo = fichas.filter((f) => f.resumen?.enRiesgo).length
+  const { asistencias, total } = fichas.reduce((acc, { resumen }) => ({
+    asistencias: acc.asistencias + (resumen?.asistencias ?? 0),
+    total: acc.total + (resumen?.total ?? 0),
+  }), { asistencias: 0, total: 0 })
+
   return (
     <p className="mt-1 text-sm text-muted-foreground">
       {plural(fichas.length, 'materia', 'materias')}
-      {total.total > 0 && <> · <span className="font-semibold text-foreground">{Math.round((total.asistencias / total.total) * 100)} %</span> de asistencia · {plural(total.faltas, 'falta', 'faltas')} · {plural(total.retardos, 'retardo', 'retardos')}</>}
-      {enRiesgo > 0 && <span className="font-medium text-destructive-foreground"> · en riesgo en {plural(enRiesgo, 'materia', 'materias')}</span>}
+      {total > 0 && ` · ${Math.round((asistencias / total) * 100)} % de asistencia general`}
     </p>
   )
 }
@@ -116,9 +96,9 @@ export default function MisMateriasAlumno() {
       const valor = (r, fallback) => (r.status === 'fulfilled' ? r.value.data ?? fallback : fallback)
       setDatos({
         materias: materias.value.data ?? [],
-        asistencias: valor(asistencias, []),
-        tareas: valor(tareas, []),
-        horarios: valor(horario, {}).horarios ?? [],
+        asistencias: valor(asistencias, null),
+        tareas: valor(tareas, null),
+        horarios: horario.status === 'fulfilled' ? horario.value.data?.horarios ?? [] : null,
         avisos: valor(avisos, []),
       })
     })
@@ -127,17 +107,27 @@ export default function MisMateriasAlumno() {
 
   const fichas = useMemo(() => {
     if (!datos) return []
-    const pendientes = tareasPorHacer(datos.tareas, ahora)
-    return [...datos.materias]
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-      .map((materia) => ({
-        materia,
-        resumen: datos.asistencias.find((a) => a.materia?.id === materia.id)?.resumen ?? null,
-        tareas: pendientes.filter((t) => (t.tarea.materiaId ?? t.tarea.materia?.id) === materia.id),
-        clase: proximaClase(datos.horarios, materia.id, ahora),
-        // Los de la última semana; el servidor ya los trae del más reciente al más viejo.
-        avisos: datos.avisos.filter((a) => a.materia?.id === materia.id && ahora - new Date(a.createdAt) <= 7 * 86400000),
-      }))
+    const pendientes = datos.tareas && tareasPorHacer(datos.tareas, ahora)
+    return datos.materias
+      .map((materia) => {
+        const tareas = pendientes?.filter((t) => (t.tarea.materiaId ?? t.tarea.materia?.id) === materia.id) ?? null
+        return {
+          materia,
+          resumen: datos.asistencias?.find((a) => a.materia?.id === materia.id)?.resumen ?? null,
+          asistenciaDisponible: datos.asistencias !== null,
+          tareas,
+          urgente: tareas?.find((t) => t.motivo !== 'pendiente'),
+          clase: datos.horarios && proximaClase(datos.horarios, materia.id, ahora),
+          horarioDisponible: datos.horarios !== null,
+          // Los de la última semana; el servidor ya los trae del más reciente al más viejo.
+          avisos: datos.avisos.filter((a) => a.materia?.id === materia.id && ahora - new Date(a.createdAt) <= 7 * 86400000),
+        }
+      })
+      .sort((a, b) =>
+        Number(Boolean(b.resumen?.enRiesgo)) - Number(Boolean(a.resumen?.enRiesgo)) ||
+        Number(Boolean(b.urgente)) - Number(Boolean(a.urgente)) ||
+        a.materia.nombre.localeCompare(b.materia.nombre, 'es'),
+      )
   }, [datos, ahora])
 
   return (
@@ -150,7 +140,7 @@ export default function MisMateriasAlumno() {
         <p role="alert" className="text-sm text-destructive-foreground">{error}</p>
       ) : !datos ? (
         <div role="status" aria-label="Cargando tus materias" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-52 animate-pulse rounded-[var(--radius-card)] border border-border bg-card" />)}
+          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-36 rounded-2xl border border-border bg-card motion-safe:animate-pulse" />)}
         </div>
       ) : fichas.length === 0 ? (
         <p className="rounded-[var(--radius-card)] border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">

@@ -22,9 +22,14 @@ test('el riesgo se dice en clases: cuántas faltas para entrar y cuántas asiste
   // POO: 30 registros, 10 ausencias (33 %): 4 asistencias seguidas la sacan (10 de 34 = 29 %).
   await expect(page.getByRole('region', { name: 'Alertas' })).toContainText('Para salir: 4 asistencias seguidas, sin retardo')
   await page.goto('/materias')
-  await expect(page.getByRole('link', { name: /Programación Orientada a Objetos/ })).toContainText('Para salir del riesgo: 4 asistencias seguidas')
-  await expect(page.getByRole('link', { name: /Programación Orientada a Objetos/ })).toContainText('Uno es sólo para ti')
+  const materia = page.getByRole('listitem').filter({
+    has: page.getByRole('heading', { level: 2, name: 'Programación Orientada a Objetos' }),
+  })
+  await expect(materia).toContainText('En riesgo por faltas y retardos')
   if (OUT) await page.screenshot({ path: `${OUT}/mis-materias.png`, fullPage: true })
+  await materia.getByRole('link', { name: 'Programación Orientada a Objetos' }).click()
+  await expect(page.getByRole('main').getByText('Llevas 7 faltas', { exact: true })).toBeVisible()
+  await expect(page.getByRole('tabpanel').getByText(/Para salir del riesgo:/)).toBeVisible()
 })
 
 test('el aviso de clase en curso dice si ya te pasaron lista', async ({ page }) => {

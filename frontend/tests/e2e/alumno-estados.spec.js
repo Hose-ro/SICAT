@@ -2,6 +2,9 @@ import { expect, test } from '@playwright/test'
 import { prepararAlumno } from './alumno-fixture.js'
 
 const OUT = process.env.CAPTURAS_DIR
+const ficha = (page, nombre) => page.getByRole('listitem').filter({
+  has: page.getByRole('heading', { level: 2, name: nombre, exact: true }),
+})
 
 test('una materia en riesgo se ve en riesgo en Inicio, Mis materias y su detalle', async ({ page }) => {
   await prepararAlumno(page)
@@ -11,11 +14,10 @@ test('una materia en riesgo se ve en riesgo en Inicio, Mis materias y su detalle
   // Asistencias ya no es una página aparte para el alumno: vive en Mis materias.
   await page.goto('/asistencias')
   await expect(page).toHaveURL(/\/materias$/)
-  const poo = page.getByRole('link', { name: /Programación Orientada a Objetos/ })
+  const poo = ficha(page, 'Programación Orientada a Objetos')
   await expect(poo.getByText('En riesgo por faltas y retardos')).toBeVisible()
-  await expect(page.getByRole('link', { name: /Matemáticas Discretas/ }).getByText(/riesgo/)).toHaveCount(0)
-  await expect(page.getByText('· en riesgo en 1 materia')).toBeVisible()
-  await expect(page.getByRole('meter', { name: 'Asistencia en Programación Orientada a Objetos' })).toHaveAttribute('aria-valuenow', '67')
+  await expect(ficha(page, 'Matemáticas Discretas').getByText(/riesgo/)).toHaveCount(0)
+  await expect(poo.getByText('67 % de asistencia', { exact: true })).toBeVisible()
 
   await page.goto('/alumno/materias/2')
   await expect(page.getByText('En riesgo por faltas y retardos')).toBeVisible()
@@ -104,13 +106,24 @@ test('Mis materias: una ficha por materia con asistencia, pendientes y próxima 
   await expect(page.getByText(/alumnos$/)).toHaveCount(0)
   await expect(page.getByText('Por asignar desde horarios')).toHaveCount(0)
 
-  const poo = page.getByRole('link', { name: /Programación Orientada a Objetos/ })
-  await expect(poo).toHaveAttribute('href', '/alumno/materias/2')
-  await expect(poo.getByText('67 % · 7 faltas')).toBeVisible()
+  const poo = ficha(page, 'Programación Orientada a Objetos')
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('Programación Orientada a Objetos')
+  const enlace = poo.getByRole('link', { name: 'Programación Orientada a Objetos', exact: true })
+  await expect(poo.getByRole('link')).toHaveCount(1)
+  await expect(enlace).toHaveAttribute('href', '/alumno/materias/2')
+  await expect(poo.getByText('67 % de asistencia', { exact: true })).toBeVisible()
+  await expect(poo.getByText(/08:00 · Lab. Cómputo 2/)).toBeVisible()
   await expect(poo.getByText('En riesgo por faltas y retardos')).toBeVisible()
-  await expect(poo.getByText(/2 tareas/)).toBeVisible()
-  await expect(page.getByRole('link', { name: /Taller de Ética/ }).getByText('Nada pendiente')).toBeVisible()
+  await expect(poo.getByText('2 tareas pendientes', { exact: true })).toBeVisible()
+  await expect(ficha(page, 'Taller de Ética').getByText('Sin pendientes', { exact: true })).toBeVisible()
   if (OUT) await page.screenshot({ path: `${OUT}/mis-materias-${page.viewportSize().width}.png`, fullPage: true })
+
+  await enlace.click()
+  await expect(page.getByRole('tab', { name: 'Asistencias' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('tab', { name: 'Tareas' }).click()
+  await expect(page.getByRole('tab', { name: 'Tareas' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByRole('tab', { name: 'Calificaciones' }).click()
+  await expect(page.getByRole('tab', { name: 'Calificaciones' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('Mis tareas: tres vistas en lugar de cuatro filtros, y sin «Sin calificar» en lo no entregado', async ({ page }) => {
