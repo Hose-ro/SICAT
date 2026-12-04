@@ -1,0 +1,79 @@
+# Respaldo nocturno de la base de Neon: pg_dump cifrado con gpg, copia en
+# Cloudflare R2 (retención por regla de ciclo de vida del bucket) y como
+# artefacto de GitHub (30 días). El repo es público: nada sale sin cifrar.
+# Restauración: docs/operacion/respaldos.md
+name: Respaldo de la base
+
+on:
+  schedule:
+    - cron: '0 8 * * *' # 02:00 hora del centro de México
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo-bd
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash # activa -eo pipefail: si pg_dump falla, falla el paso
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PG_MAJOR: '17' # igual o mayor que la versión de Postgres en Neon
+    steps:
+      - name: Instalar cliente de PostgreSQL
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y "postgresql-client-${PG_MAJOR}"
+
+      - name: Respaldar y cifrar
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$NEON_DIRECT_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Faltan los secretos NEON_DIRECT_URL o BACKUP_PASSPHRASE"; exit 1
+          fi
+          # pg_dump necesita la conexión directa: el pooler (pgbouncer) no la soporta.
+          case "$NEON_DIRECT_URL" in
+            *-pooler*|*pgbouncer=true*)
+              echo "::error::NEON_DIRECT_URL apunta al pooler; usa la URL directa"; exit 1;;
+          esac
+          archivo="sicat-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg"
+          "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump" --format=custom --no-owner --no-privileges \
+            --dbname="$NEON_DIRECT_URL" \
+            | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+                --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") -o "$archivo"
+          # Comprueba que el respaldo se descifra y es un archivo de pg_restore válido.
+          gpg --batch --quiet --pinentry-mode loopback --decrypt \
+              --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") "$archivo" \
+            | "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_restore" --list > /dev/null
+          echo "ARCHIVO=$archivo" >> "$GITHUB_ENV"
+          ls -lh "$archivo"
+
+      - name: Subir a Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          aws s3 cp "$ARCHIVO" "s3://${R2_BUCKET}/respaldos/$ARCHIVO" \
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" --only-show-errors
+
+      - name: Guardar como artefacto (30 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVO }}
+          path: ${{ env.ARCHIVO }}
+          retention-days: 30
+          compression-level: 0 # ya va comprimido y cifrado

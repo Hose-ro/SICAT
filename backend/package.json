@@ -38,6 +38,7 @@
     "@nestjs/swagger": "^11.2.6",
     "@nestjs/throttler": "^6.5.0",
     "@prisma/client": "^6.19.3",
+    "@sentry/nestjs": "^11.23.0",
     "bcrypt": "^6.0.0",
     "cfb": "^1.2.2",
     "class-transformer": "^0.5.1",

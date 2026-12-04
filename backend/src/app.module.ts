@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
@@ -34,6 +35,7 @@ import { TemarioModule } from './temario/temario.module';
 
 @Module({
   imports: [
+    SentryModule.forRoot(),
     ConfigModule.forRoot({
       isGlobal: true,
       validate: (config: Record<string, unknown>) => {
@@ -121,6 +123,8 @@ import { TemarioModule } from './temario/temario.module';
   controllers: [AppController],
   providers: [
     AppService,
+    // Sin SENTRY_DSN no hay cliente y el filtro sólo delega al de Nest.
+    { provide: APP_FILTER, useClass: SentryGlobalFilter },
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
