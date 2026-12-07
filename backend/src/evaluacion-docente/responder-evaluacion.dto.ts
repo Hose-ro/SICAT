@@ -4,12 +4,14 @@ import {
   ArrayMinSize,
   IsArray,
   IsInt,
+  IsOptional,
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
-import { PREGUNTAS_EVALUACION } from './evaluacion-docente.service';
+import { MAXIMO_PREGUNTAS } from './evaluacion-docente.service';
 
 export class ResponderEvaluacionDto {
   @ApiProperty()
@@ -22,8 +24,8 @@ export class ResponderEvaluacionDto {
     description: 'Una calificación 1–5 por pregunta',
   })
   @IsArray()
-  @ArrayMinSize(PREGUNTAS_EVALUACION.length)
-  @ArrayMaxSize(PREGUNTAS_EVALUACION.length)
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAXIMO_PREGUNTAS)
   @IsInt({ each: true })
   @Min(1, { each: true })
   @Max(5, { each: true })
@@ -54,4 +56,17 @@ export class AplicarEvaluacionDto {
   })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   cierra: string;
+
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'Preguntas de la evaluación; sin ellas se conservan las actuales',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAXIMO_PREGUNTAS)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  preguntas?: string[];
 }

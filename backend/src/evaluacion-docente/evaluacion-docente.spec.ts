@@ -21,10 +21,19 @@ describe('EvaluacionDocenteService', () => {
   const evaluacionFindMany = jest.fn();
   const asignacionCount = jest.fn();
   const aplicacionUpsert = jest.fn();
-  let aplicacion: { abre: Date; cierra: Date } | null = null;
-  const activa = () => ({
+  const evaluacionCount = jest.fn();
+  type Aplicacion = {
+    abre: Date;
+    cierra: Date;
+    activa: boolean;
+    preguntas: string[];
+  };
+  let aplicacion: Aplicacion | null = null;
+  const activa = (): Aplicacion => ({
     abre: new Date(Date.now() - DIA),
     cierra: new Date(Date.now() + 10 * DIA),
+    activa: true,
+    preguntas: [],
   });
   const prisma = {
     usuario: {
@@ -58,12 +67,13 @@ describe('EvaluacionDocenteService', () => {
     evaluacionDocente: {
       create: evaluacionCreate,
       findMany: evaluacionFindMany,
+      count: evaluacionCount,
     },
     jefeCarreraAsignacion: { count: asignacionCount },
     evaluacionDocenteAplicacion: {
       findUnique: jest.fn(() => Promise.resolve(aplicacion)),
       upsert: aplicacionUpsert,
-      deleteMany: jest.fn(),
+      updateMany: jest.fn(),
     },
     carrera: {
       findUnique: jest.fn().mockResolvedValue({ nombre: 'Sistemas' }),
@@ -110,7 +120,9 @@ describe('EvaluacionDocenteService', () => {
     });
     for (const sinAbrir of [
       null,
+      { ...activa(), activa: false },
       {
+        ...activa(),
         abre: new Date(Date.now() + DIA),
         cierra: new Date(Date.now() + 9 * DIA),
       },
@@ -133,6 +145,7 @@ describe('EvaluacionDocenteService', () => {
       docenteId: 9,
       materiaId: 12,
       grupoId: 3,
+      carreraId: 1,
       respuestas: cinco,
     });
     expect(participacionCreate).toHaveBeenCalledWith({
@@ -214,5 +227,78 @@ describe('EvaluacionDocenteService', () => {
     // Ciudad de México: UTC-6 todo el año.
     expect(create.abre.toISOString()).toBe('2026-11-23T06:00:00.000Z');
     expect(create.cierra.toISOString()).toBe('2026-12-12T05:59:59.999Z');
+  });
+
+  it('el alumno contesta las preguntas que eligió su jefatura', async () => {
+    aplicacion = { ...activa(), preguntas: ['¿Explica bien?', '¿Es puntual?'] };
+    await expect(service.pendientes(50)).resolves.toMatchObject({
+      preguntas: ['¿Explica bien?', '¿Es puntual?'],
+    });
+    await expect(service.responder(50, 12, cinco)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await service.responder(50, 12, [4, 5]);
+    expect(evaluacionCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ respuestas: [4, 5] }) as unknown,
+    });
+  });
+
+  it('la jefatura edita las preguntas hasta que llega la primera respuesta', async () => {
+    asignacionCount.mockResolvedValue(1);
+    aplicacion = null;
+    evaluacionCount.mockResolvedValue(0);
+    const dto = {
+      carreraId: 1,
+      periodo: '2026-B',
+      abre: '2026-11-23',
+      cierra: '2026-12-11',
+    };
+    await expect(
+      service.aplicar(7, { ...dto, preguntas: ['Uno', ' uno '] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.aplicar(7, { ...dto, preguntas: ['  '] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.aplicar(7, {
+        ...dto,
+        preguntas: [' ¿Explica  bien? ', 'Es puntual'],
+      }),
+    ).resolves.toMatchObject({ preguntas: ['¿Explica bien?', 'Es puntual'] });
+
+    aplicacion = { ...activa(), preguntas: ['¿Explica bien?', 'Es puntual'] };
+    evaluacionCount.mockResolvedValue(4);
+    await expect(
+      service.aplicar(7, { ...dto, preguntas: ['Otra'] }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    // Con respuestas sí se pueden mover las fechas.
+    await expect(service.aplicar(7, dto)).resolves.toMatchObject({
+      preguntas: ['¿Explica bien?', 'Es puntual'],
+      conRespuestas: true,
+    });
+  });
+
+  it('los resultados usan las preguntas de la carrera', async () => {
+    asignacionCount.mockResolvedValue(1);
+    aplicacion = { ...activa(), preguntas: ['A', 'B'] };
+    evaluacionFindMany.mockResolvedValue(
+      [
+        [5, 3],
+        [4, 4],
+        [3, 5],
+      ].map((respuestas) => ({
+        docenteId: 9,
+        materiaId: 12,
+        grupoId: 3,
+        respuestas,
+      })),
+    );
+    const r = await service.resultados(7, 1, '2026-B');
+    expect(evaluacionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { periodo: '2026-B', carreraId: 1 } }),
+    );
+    expect(r.preguntas).toEqual(['A', 'B']);
+    expect(r.docentes[0].porPregunta).toEqual([4, 4]);
+    await expect(pdfEvaluacionDocente(r)).resolves.toBeInstanceOf(Buffer);
   });
 });

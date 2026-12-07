@@ -17,7 +17,7 @@ import {
   tablaDatos,
 } from '../reportes/formato-institucional';
 
-/** Escala 1 (totalmente en desacuerdo) a 5 (totalmente de acuerdo). */
+/** Preguntas con que empieza cada jefatura; escala 1 (totalmente en desacuerdo) a 5. */
 export const PREGUNTAS_EVALUACION = [
   'Explica los temas con claridad.',
   'Domina los contenidos de la materia.',
@@ -31,16 +31,43 @@ export const PREGUNTAS_EVALUACION = [
 
 /** Con menos respuestas no se muestra el promedio: se podría adivinar quién respondió. */
 export const MINIMO_RESPUESTAS = 3;
+export const MAXIMO_PREGUNTAS = 15;
+const MAXIMO_CARACTERES = 200;
+
+const preguntasDe = (aplicacion?: { preguntas: string[] } | null) =>
+  aplicacion?.preguntas?.length
+    ? aplicacion.preguntas
+    : [...PREGUNTAS_EVALUACION];
+
+function limpiarPreguntas(preguntas: string[]) {
+  const limpias = preguntas
+    .map((p) => p.trim().replace(/\s+/g, ' '))
+    .filter(Boolean);
+  if (!limpias.length || limpias.length > MAXIMO_PREGUNTAS)
+    throw new BadRequestException(
+      `Escribe de 1 a ${MAXIMO_PREGUNTAS} preguntas.`,
+    );
+  if (limpias.some((p) => p.length > MAXIMO_CARACTERES))
+    throw new BadRequestException(
+      `Cada pregunta puede tener hasta ${MAXIMO_CARACTERES} caracteres.`,
+    );
+  if (
+    new Set(limpias.map((p) => p.toLocaleLowerCase('es'))).size !==
+    limpias.length
+  )
+    throw new BadRequestException('Hay preguntas repetidas.');
+  return limpias;
+}
 
 const promedio = (valores: number[]) =>
   valores.length
     ? Number((valores.reduce((a, b) => a + b, 0) / valores.length).toFixed(2))
     : null;
 
-function resumir(filas: { respuestas: number[] }[]) {
+function resumir(filas: { respuestas: number[] }[], preguntas: string[]) {
   if (filas.length < MINIMO_RESPUESTAS)
     return { respuestas: filas.length, promedio: null, porPregunta: null };
-  const porPregunta = PREGUNTAS_EVALUACION.map((_, i) =>
+  const porPregunta = preguntas.map((_, i) =>
     promedio(filas.map((f) => f.respuestas[i])),
   );
   return {
@@ -83,24 +110,51 @@ export class EvaluacionDocenteService {
       : null;
     return {
       periodo: rango.clave,
+      carreraId: carreraId ?? null,
+      preguntas: preguntasDe(aplicacion),
       cierra: aplicacion?.cierra ?? null,
       abierta:
-        !!aplicacion && ahora >= aplicacion.abre && ahora <= aplicacion.cierra,
+        !!aplicacion?.activa &&
+        ahora >= aplicacion.abre &&
+        ahora <= aplicacion.cierra,
       grupoBase: alumno?.grupoId ?? null,
+    };
+  }
+
+  private async estadoAplicacion(carreraId: number, periodo: string) {
+    const [aplicacion, respuestas] = await Promise.all([
+      this.prisma.evaluacionDocenteAplicacion.findUnique({
+        where: { carreraId_periodo: { carreraId, periodo } },
+      }),
+      this.prisma.evaluacionDocente.count({ where: { carreraId, periodo } }),
+    ]);
+    return {
+      aplicacion,
+      vista: {
+        activa: aplicacion?.activa
+          ? { abre: aplicacion.abre, cierra: aplicacion.cierra }
+          : null,
+        preguntas: preguntasDe(aplicacion),
+        /** Con respuestas, las preguntas ya no se pueden cambiar. */
+        conRespuestas: respuestas > 0,
+      },
     };
   }
 
   async aplicacion(jefeId: number, carreraId: number, periodo: string) {
     await asegurarCarreraDeJefe(this.prisma, jefeId, carreraId);
-    return this.prisma.evaluacionDocenteAplicacion.findUnique({
-      where: { carreraId_periodo: { carreraId, periodo } },
-      select: { abre: true, cierra: true },
-    });
+    return (await this.estadoAplicacion(carreraId, periodo)).vista;
   }
 
   async aplicar(
     jefeId: number,
-    dto: { carreraId: number; periodo: string; abre: string; cierra: string },
+    dto: {
+      carreraId: number;
+      periodo: string;
+      abre: string;
+      cierra: string;
+      preguntas?: string[];
+    },
   ) {
     await asegurarCarreraDeJefe(this.prisma, jefeId, dto.carreraId);
     const abre = rangoDiaEnZona(dto.abre)?.inicio;
@@ -109,20 +163,37 @@ export class EvaluacionDocenteService {
       throw new BadRequestException(
         'Revisa las fechas: el cierre no puede ser antes de la apertura.',
       );
+    const { vista } = await this.estadoAplicacion(dto.carreraId, dto.periodo);
+    const preguntas = dto.preguntas
+      ? limpiarPreguntas(dto.preguntas)
+      : vista.preguntas;
+    // Cambiarlas con respuestas mezclaría preguntas distintas en un mismo promedio.
+    if (
+      vista.conRespuestas &&
+      JSON.stringify(preguntas) !== JSON.stringify(vista.preguntas)
+    )
+      throw new ConflictException(
+        'Ya hay respuestas en este periodo: las preguntas no se pueden cambiar.',
+      );
     const llave = { carreraId: dto.carreraId, periodo: dto.periodo };
-    return this.prisma.evaluacionDocenteAplicacion.upsert({
+    await this.prisma.evaluacionDocenteAplicacion.upsert({
       where: { carreraId_periodo: llave },
-      create: { ...llave, abre, cierra },
-      update: { abre, cierra },
-      select: { abre: true, cierra: true },
+      create: { ...llave, abre, cierra, preguntas },
+      update: { abre, cierra, preguntas, activa: true },
     });
+    return {
+      activa: { abre, cierra },
+      preguntas,
+      conRespuestas: vista.conRespuestas,
+    };
   }
 
-  /** Las respuestas ya recibidas se conservan. */
+  /** Conserva las preguntas y las respuestas ya recibidas. */
   async desactivar(jefeId: number, carreraId: number, periodo: string) {
     await asegurarCarreraDeJefe(this.prisma, jefeId, carreraId);
-    await this.prisma.evaluacionDocenteAplicacion.deleteMany({
+    await this.prisma.evaluacionDocenteAplicacion.updateMany({
       where: { carreraId, periodo },
+      data: { activa: false },
     });
     return { message: 'Evaluación docente desactivada.' };
   }
@@ -189,7 +260,7 @@ export class EvaluacionDocenteService {
     return {
       abierta: v.abierta,
       cierra: v.abierta ? v.cierra : null,
-      preguntas: PREGUNTAS_EVALUACION,
+      preguntas: v.abierta ? v.preguntas : [],
       materias: materias.map((m) => ({
         materiaId: m.materiaId,
         materia: m.materia,
@@ -201,14 +272,14 @@ export class EvaluacionDocenteService {
   }
 
   async responder(alumnoId: number, materiaId: number, respuestas: number[]) {
-    if (
-      respuestas.length !== PREGUNTAS_EVALUACION.length ||
-      respuestas.some((r) => !Number.isInteger(r) || r < 1 || r > 5)
-    )
-      throw new BadRequestException('Responde todas las preguntas del 1 al 5.');
     const v = await this.ventana(alumnoId);
     if (!v.abierta)
       throw new BadRequestException('La evaluación docente no está abierta.');
+    if (
+      respuestas.length !== v.preguntas.length ||
+      respuestas.some((r) => !Number.isInteger(r) || r < 1 || r > 5)
+    )
+      throw new BadRequestException('Responde todas las preguntas del 1 al 5.');
     const [materia] = await this.materiasDelAlumno(
       alumnoId,
       v.periodo,
@@ -231,6 +302,7 @@ export class EvaluacionDocenteService {
             docenteId: materia.docente.id,
             materiaId,
             grupoId: materia.grupoId,
+            carreraId: v.carreraId,
             respuestas,
           },
         }),
@@ -246,39 +318,47 @@ export class EvaluacionDocenteService {
     return { message: 'Gracias. Tu evaluación es anónima.' };
   }
 
-  /** Sólo agregados y sólo con al menos MINIMO_RESPUESTAS por renglón. */
+  /**
+   * Respuestas de los alumnos de la carrera, con las preguntas de su jefatura.
+   * Sólo agregados y sólo con al menos MINIMO_RESPUESTAS por renglón.
+   */
   async resultados(jefeId: number, carreraId: number, periodo?: string) {
     await asegurarCarreraDeJefe(this.prisma, jefeId, carreraId);
     const clave = periodo || getCurrentAcademicPeriod();
-    const [carrera, materias] = await Promise.all([
+    const [carrera, aplicacion, filas] = await Promise.all([
       this.prisma.carrera.findUnique({
         where: { id: carreraId },
         select: { nombre: true },
       }),
-      this.prisma.materia.findMany({
-        where: { carreraId },
-        select: { id: true, nombre: true },
+      this.prisma.evaluacionDocenteAplicacion.findUnique({
+        where: { carreraId_periodo: { carreraId, periodo: clave } },
+        select: { preguntas: true },
+      }),
+      this.prisma.evaluacionDocente.findMany({
+        where: { periodo: clave, carreraId },
+        select: {
+          docenteId: true,
+          materiaId: true,
+          grupoId: true,
+          respuestas: true,
+        },
       }),
     ]);
-    const filas = await this.prisma.evaluacionDocente.findMany({
-      where: { periodo: clave, materiaId: { in: materias.map((m) => m.id) } },
-      select: {
-        docenteId: true,
-        materiaId: true,
-        grupoId: true,
-        respuestas: true,
-      },
-    });
-    const ids = (k: 'docenteId' | 'grupoId') => [
+    const preguntas = preguntasDe(aplicacion);
+    const ids = (k: 'docenteId' | 'grupoId' | 'materiaId') => [
       ...new Set(filas.map((f) => f[k])),
     ];
-    const [docentes, grupos] = await Promise.all([
+    const [docentes, grupos, materias] = await Promise.all([
       this.prisma.usuario.findMany({
         where: { id: { in: ids('docenteId') } },
         select: { id: true, nombre: true },
       }),
       this.prisma.grupo.findMany({
         where: { id: { in: ids('grupoId') } },
+        select: { id: true, nombre: true },
+      }),
+      this.prisma.materia.findMany({
+        where: { id: { in: ids('materiaId') } },
         select: { id: true, nombre: true },
       }),
     ]);
@@ -288,7 +368,7 @@ export class EvaluacionDocenteService {
       periodo: clave,
       carrera: carrera?.nombre ?? '',
       minimo: MINIMO_RESPUESTAS,
-      preguntas: PREGUNTAS_EVALUACION,
+      preguntas,
       docentes: ids('docenteId')
         .map((docenteId) => {
           const propias = filas.filter((f) => f.docenteId === docenteId);
@@ -297,7 +377,7 @@ export class EvaluacionDocenteService {
           ];
           return {
             docente: { id: docenteId, nombre: nombre(docentes, docenteId) },
-            ...resumir(propias),
+            ...resumir(propias, preguntas),
             grupos: claves.map((c) => {
               const [materiaId, grupoId] = c.split('-').map(Number);
               return {
@@ -307,6 +387,7 @@ export class EvaluacionDocenteService {
                   propias.filter(
                     (f) => f.materiaId === materiaId && f.grupoId === grupoId,
                   ),
+                  preguntas,
                 ),
               };
             }),

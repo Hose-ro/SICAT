@@ -1254,20 +1254,26 @@ model EvaluacionDocente {
   docenteId  Int
   materiaId  Int
   grupoId    Int
+  /// Carrera del alumno: sus respuestas siguen las preguntas de esa jefatura.
+  carreraId  Int?
   respuestas Int[]
 
+  @@index([periodo, carreraId])
   @@index([periodo, docenteId])
   @@index([periodo, materiaId, grupoId])
 }
 
-/// Fechas en que la jefatura abre la evaluación docente de su carrera en un
-/// periodo. Sin fila no hay evaluación ni aviso para nadie.
+/// Fechas y preguntas con que la jefatura aplica la evaluación docente de su
+/// carrera en un periodo. Sin fila, o con `activa` en falso, no hay evaluación
+/// ni aviso para nadie. Las preguntas se congelan con la primera respuesta.
 model EvaluacionDocenteAplicacion {
   carreraId Int
   carrera   Carrera  @relation(fields: [carreraId], references: [id], onDelete: Cascade)
   periodo   String
   abre      DateTime
   cierra    DateTime
+  activa    Boolean  @default(true)
+  preguntas String[]
 
   @@id([carreraId, periodo])
 }
