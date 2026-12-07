@@ -223,11 +223,11 @@ model Academia {
 }
 
 model Carrera {
-  id                   Int                     @id @default(autoincrement())
-  nombre               String                  @unique
-  codigo               String                  @unique
+  id                   Int                           @id @default(autoincrement())
+  nombre               String                        @unique
+  codigo               String                        @unique
   planEstudios         String?
-  createdAt            DateTime                @default(now())
+  createdAt            DateTime                      @default(now())
   usuarios             Usuario[]
   materias             Materia[]
   grupos               Grupo[]
@@ -236,6 +236,7 @@ model Carrera {
   alertas              AlertaCarrera[]
   reuniones            ReunionAcademica[]
   importacionesHorario ImportacionHorario[]
+  evaluacionDocente    EvaluacionDocenteAplicacion[]
 }
 
 model Usuario {
@@ -1257,6 +1258,18 @@ model EvaluacionDocente {
 
   @@index([periodo, docenteId])
   @@index([periodo, materiaId, grupoId])
+}
+
+/// Fechas en que la jefatura abre la evaluación docente de su carrera en un
+/// periodo. Sin fila no hay evaluación ni aviso para nadie.
+model EvaluacionDocenteAplicacion {
+  carreraId Int
+  carrera   Carrera  @relation(fields: [carreraId], references: [id], onDelete: Cascade)
+  periodo   String
+  abre      DateTime
+  cierra    DateTime
+
+  @@id([carreraId, periodo])
 }
 
 /// Quién ya evaluó cada materia, aparte de las respuestas y sin fecha, para

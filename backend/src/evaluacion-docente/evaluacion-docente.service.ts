@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { asegurarCarreraDeJefe } from '../common/materia-ownership';
 import { getCurrentAcademicPeriod } from '../common/periodo.util';
 import { horarioVigente } from '../common/usuarios-activos';
+import { rangoDiaEnZona } from '../common/zona-horaria.util';
 import { PeriodosService } from '../periodos/periodos.service';
 import { PrismaService } from '../prisma.service';
 import {
@@ -30,9 +31,6 @@ export const PREGUNTAS_EVALUACION = [
 
 /** Con menos respuestas no se muestra el promedio: se podría adivinar quién respondió. */
 export const MINIMO_RESPUESTAS = 3;
-const DIA = 86_400_000;
-const DIAS_ANTES_DEL_FIN = 28;
-const DIAS_DESPUES_DEL_FIN = 7;
 
 const promedio = (valores: number[]) =>
   valores.length
@@ -63,25 +61,70 @@ export class EvaluacionDocenteService {
     private periodos: PeriodosService,
   ) {}
 
-  /** Abre las últimas cuatro semanas del periodo y una semana después del fin. */
+  /** Abierta sólo si la jefatura de la carrera del alumno la activó y hoy cae en sus fechas. */
   private async ventana(alumnoId: number, ahora = new Date()) {
     const alumno = await this.prisma.usuario.findUnique({
       where: { id: alumnoId },
-      select: { grupoId: true, grupo: { select: { modalidad: true } } },
+      select: {
+        carreraId: true,
+        grupoId: true,
+        grupo: { select: { modalidad: true, carreraId: true } },
+      },
     });
     const rango = await this.periodos.obtenerRangoActual(
       ahora,
       alumno?.grupo?.modalidad ?? 'ESCOLARIZADO',
     );
-    const abre = new Date(rango.fin.getTime() - DIAS_ANTES_DEL_FIN * DIA);
-    const cierra = new Date(rango.fin.getTime() + DIAS_DESPUES_DEL_FIN * DIA);
+    const carreraId = alumno?.carreraId ?? alumno?.grupo?.carreraId;
+    const aplicacion = carreraId
+      ? await this.prisma.evaluacionDocenteAplicacion.findUnique({
+          where: { carreraId_periodo: { carreraId, periodo: rango.clave } },
+        })
+      : null;
     return {
       periodo: rango.clave,
-      abre,
-      cierra,
-      abierta: ahora >= abre && ahora <= cierra,
+      cierra: aplicacion?.cierra ?? null,
+      abierta:
+        !!aplicacion && ahora >= aplicacion.abre && ahora <= aplicacion.cierra,
       grupoBase: alumno?.grupoId ?? null,
     };
+  }
+
+  async aplicacion(jefeId: number, carreraId: number, periodo: string) {
+    await asegurarCarreraDeJefe(this.prisma, jefeId, carreraId);
+    return this.prisma.evaluacionDocenteAplicacion.findUnique({
+      where: { carreraId_periodo: { carreraId, periodo } },
+      select: { abre: true, cierra: true },
+    });
+  }
+
+  async aplicar(
+    jefeId: number,
+    dto: { carreraId: number; periodo: string; abre: string; cierra: string },
+  ) {
+    await asegurarCarreraDeJefe(this.prisma, jefeId, dto.carreraId);
+    const abre = rangoDiaEnZona(dto.abre)?.inicio;
+    const cierra = rangoDiaEnZona(dto.cierra)?.fin;
+    if (!abre || !cierra || abre > cierra)
+      throw new BadRequestException(
+        'Revisa las fechas: el cierre no puede ser antes de la apertura.',
+      );
+    const llave = { carreraId: dto.carreraId, periodo: dto.periodo };
+    return this.prisma.evaluacionDocenteAplicacion.upsert({
+      where: { carreraId_periodo: llave },
+      create: { ...llave, abre, cierra },
+      update: { abre, cierra },
+      select: { abre: true, cierra: true },
+    });
+  }
+
+  /** Las respuestas ya recibidas se conservan. */
+  async desactivar(jefeId: number, carreraId: number, periodo: string) {
+    await asegurarCarreraDeJefe(this.prisma, jefeId, carreraId);
+    await this.prisma.evaluacionDocenteAplicacion.deleteMany({
+      where: { carreraId, periodo },
+    });
+    return { message: 'Evaluación docente desactivada.' };
   }
 
   /** Materias inscritas del periodo con su docente, para evaluarlas una vez. */
@@ -142,10 +185,10 @@ export class EvaluacionDocenteService {
       }),
     ]);
     const respondidas = new Set(hechas.map((h) => h.materiaId));
+    // Cerrada o sin activar no se manda ninguna fecha: no hay nada que anunciar.
     return {
       abierta: v.abierta,
-      abre: v.abre,
-      cierra: v.cierra,
+      cierra: v.abierta ? v.cierra : null,
       preguntas: PREGUNTAS_EVALUACION,
       materias: materias.map((m) => ({
         materiaId: m.materiaId,

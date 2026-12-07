@@ -20,11 +20,18 @@ describe('EvaluacionDocenteService', () => {
   const evaluacionCreate = jest.fn();
   const evaluacionFindMany = jest.fn();
   const asignacionCount = jest.fn();
+  const aplicacionUpsert = jest.fn();
+  let aplicacion: { abre: Date; cierra: Date } | null = null;
+  const activa = () => ({
+    abre: new Date(Date.now() - DIA),
+    cierra: new Date(Date.now() + 10 * DIA),
+  });
   const prisma = {
     usuario: {
       findUnique: jest.fn().mockResolvedValue({
+        carreraId: 1,
         grupoId: 3,
-        grupo: { modalidad: 'ESCOLARIZADO' },
+        grupo: { modalidad: 'ESCOLARIZADO', carreraId: 1 },
       }),
       findMany: jest.fn().mockResolvedValue([
         { id: 9, nombre: 'Mtra. Ruiz' },
@@ -53,6 +60,11 @@ describe('EvaluacionDocenteService', () => {
       findMany: evaluacionFindMany,
     },
     jefeCarreraAsignacion: { count: asignacionCount },
+    evaluacionDocenteAplicacion: {
+      findUnique: jest.fn(() => Promise.resolve(aplicacion)),
+      upsert: aplicacionUpsert,
+      deleteMany: jest.fn(),
+    },
     carrera: {
       findUnique: jest.fn().mockResolvedValue({ nombre: 'Sistemas' }),
     },
@@ -67,20 +79,23 @@ describe('EvaluacionDocenteService', () => {
     },
     $transaction: (ops: unknown[]) => Promise.all(ops),
   } as unknown as PrismaService;
-  let fin = new Date(Date.now() + 10 * DIA);
   const periodos = {
     obtenerRangoActual: jest.fn(() =>
-      Promise.resolve({ clave: '2026-B', fin, inicio: new Date(0) }),
+      Promise.resolve({
+        clave: '2026-B',
+        fin: new Date(),
+        inicio: new Date(0),
+      }),
     ),
   } as unknown as PeriodosService;
   const service = new EvaluacionDocenteService(prisma, periodos);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    fin = new Date(Date.now() + 10 * DIA);
+    aplicacion = activa();
   });
 
-  it('abre en las últimas semanas y lista la materia con su docente', async () => {
+  it('sólo abre si la jefatura la activó y hoy cae en sus fechas', async () => {
     await expect(service.pendientes(50)).resolves.toMatchObject({
       abierta: true,
       materias: [
@@ -93,11 +108,20 @@ describe('EvaluacionDocenteService', () => {
         },
       ],
     });
-    fin = new Date(Date.now() + 60 * DIA);
-    await expect(service.pendientes(50)).resolves.toMatchObject({
-      abierta: false,
-      materias: [],
-    });
+    for (const sinAbrir of [
+      null,
+      {
+        abre: new Date(Date.now() + DIA),
+        cierra: new Date(Date.now() + 9 * DIA),
+      },
+    ]) {
+      aplicacion = sinAbrir;
+      await expect(service.pendientes(50)).resolves.toMatchObject({
+        abierta: false,
+        cierra: null,
+        materias: [],
+      });
+    }
   });
 
   it('guarda la respuesta sin alumno y la participación sin respuestas', async () => {
@@ -129,7 +153,7 @@ describe('EvaluacionDocenteService', () => {
     await expect(service.responder(50, 12, [5, 5])).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    fin = new Date(Date.now() - 30 * DIA);
+    aplicacion = null;
     await expect(service.responder(50, 12, cinco)).rejects.toBeInstanceOf(
       BadRequestException,
     );
@@ -164,5 +188,31 @@ describe('EvaluacionDocenteService', () => {
       ],
     });
     await expect(pdfEvaluacionDocente(r)).resolves.toBeInstanceOf(Buffer);
+  });
+
+  it('la jefatura activa con fechas de su carrera, en días completos', async () => {
+    asignacionCount.mockResolvedValue(0);
+    const dto = {
+      carreraId: 1,
+      periodo: '2026-B',
+      abre: '2026-11-23',
+      cierra: '2026-12-11',
+    };
+    await expect(service.aplicar(7, dto)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    asignacionCount.mockResolvedValue(1);
+    await expect(
+      service.aplicar(7, { ...dto, abre: '2026-12-12' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await service.aplicar(7, dto);
+    const { create } = (
+      aplicacionUpsert.mock.calls[0] as [
+        { create: { abre: Date; cierra: Date } },
+      ]
+    )[0];
+    // Ciudad de México: UTC-6 todo el año.
+    expect(create.abre.toISOString()).toBe('2026-11-23T06:00:00.000Z');
+    expect(create.cierra.toISOString()).toBe('2026-12-12T05:59:59.999Z');
   });
 });

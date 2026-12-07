@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   ParseIntPipe,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -15,7 +17,10 @@ import type { AuthenticatedRequest } from '../auth/auth.types';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { ResponderEvaluacionDto } from './responder-evaluacion.dto';
+import {
+  AplicarEvaluacionDto,
+  ResponderEvaluacionDto,
+} from './responder-evaluacion.dto';
 import {
   EvaluacionDocenteService,
   pdfEvaluacionDocente,
@@ -49,6 +54,35 @@ export class EvaluacionDocenteController {
       dto.materiaId,
       dto.respuestas,
     );
+  }
+
+  @Get('aplicacion')
+  @Roles('JEFE_CARRERA')
+  @ApiOperation({ summary: 'Fechas de la evaluación de la carrera, o null' })
+  aplicacion(
+    @Req() req: AuthenticatedRequest,
+    @Query('carreraId', ParseIntPipe) carreraId: number,
+    @Query('periodo') periodo: string,
+  ) {
+    return this.evaluacion.aplicacion(req.user.id, carreraId, periodo);
+  }
+
+  @Put('aplicacion')
+  @Roles('JEFE_CARRERA')
+  @ApiOperation({ summary: 'Activar la evaluación o cambiar sus fechas' })
+  aplicar(@Req() req: AuthenticatedRequest, @Body() dto: AplicarEvaluacionDto) {
+    return this.evaluacion.aplicar(req.user.id, dto);
+  }
+
+  @Delete('aplicacion')
+  @Roles('JEFE_CARRERA')
+  @ApiOperation({ summary: 'Desactivar la evaluación (conserva respuestas)' })
+  desactivar(
+    @Req() req: AuthenticatedRequest,
+    @Query('carreraId', ParseIntPipe) carreraId: number,
+    @Query('periodo') periodo: string,
+  ) {
+    return this.evaluacion.desactivar(req.user.id, carreraId, periodo);
   }
 
   @Get('resultados')

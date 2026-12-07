@@ -73,7 +73,7 @@ export default function EvaluacionDocente() {
         : estado.error ? <p role="alert" className="text-sm text-destructive-foreground">No se pudo cargar la evaluación docente.</p>
         : !estado.abierta ? (
           <p className="rounded-[var(--radius-card)] border border-border bg-card p-4 text-sm text-muted-foreground">
-            La evaluación abre el {fecha(estado.abre)} y cierra el {fecha(estado.cierra)}.
+            No hay una evaluación docente abierta.
           </p>
         ) : (
           <>
