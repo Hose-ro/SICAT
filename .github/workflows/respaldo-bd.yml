@@ -50,10 +50,13 @@ jobs:
             --dbname="$NEON_DIRECT_URL" \
             | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
                 --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") -o "$archivo"
-          # Comprueba que el respaldo se descifra y es un archivo de pg_restore válido.
+          # Comprueba que el respaldo se descifra completo y es un archivo de pg_restore válido.
+          # A un archivo y no por tubería: pg_restore --list sólo lee el índice y cerraría
+          # la tubería antes de tiempo (gpg: Broken pipe).
           gpg --batch --quiet --pinentry-mode loopback --decrypt \
-              --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") "$archivo" \
-            | "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_restore" --list > /dev/null
+              --passphrase-file <(printf '%s' "$BACKUP_PASSPHRASE") -o verificacion.dump "$archivo"
+          "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_restore" --list verificacion.dump > /dev/null
+          rm -f verificacion.dump
           echo "ARCHIVO=$archivo" >> "$GITHUB_ENV"
           ls -lh "$archivo"
 
