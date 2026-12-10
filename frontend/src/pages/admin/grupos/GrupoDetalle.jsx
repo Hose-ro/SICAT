@@ -98,9 +98,9 @@ export default function GrupoDetalle() {
       </div>
 
       {error && (
-        <div className="bg-destructive/18 border border-destructive/45 rounded-lg px-4 py-3 text-sm text-destructive-foreground flex items-center justify-between">
+        <div role="alert" className="bg-destructive/18 border border-destructive/45 rounded-lg px-4 py-3 text-sm text-destructive-foreground flex items-center justify-between">
           <span>{error}</span>
-          <Button variant="destructive" onClick={clearError} className="ml-4">✕</Button>
+          <Button variant="ghost" size="icon-sm" onClick={clearError} aria-label="Cerrar aviso" className="ml-4 shrink-0 text-destructive-foreground">✕</Button>
         </div>
       )}
 

@@ -557,9 +557,9 @@ export default function Usuarios() {
       className: u.activo ? "bg-warning text-warning-on-fill" : "bg-success text-success-on-fill", onClick: () => solicitarConfirmacion(u, 'toggle'),
     },
     u.rol === 'ALUMNO' && u.activo && {
-      key: 'codigo', label: 'Código', icon: <Ticket className="h-4 w-4" />, className: "bg-muted", onClick: () => setCodigoUser(u),
+      key: 'codigo', label: 'Código', largo: 'Código de acceso', icon: <Ticket className="h-4 w-4" />, className: "bg-muted", onClick: () => setCodigoUser(u),
     },
-    u.rol !== 'ALUMNO' && { key: 'password', label: 'Clave', icon: <KeyRound className="h-4 w-4" />, className: "bg-primary text-primary-foreground", onClick: () => abrirPassword(u) },
+    u.rol !== 'ALUMNO' && { key: 'password', label: 'Clave', largo: 'Contraseña', icon: <KeyRound className="h-4 w-4" />, className: "bg-primary text-primary-foreground", onClick: () => abrirPassword(u) },
     { key: 'eliminar', label: 'Eliminar', icon: <Trash2 className="h-4 w-4" />, className: "bg-destructive text-destructive-on-fill", onClick: () => solicitarConfirmacion(u, 'delete') },
   ].filter(Boolean)
 
@@ -757,7 +757,7 @@ export default function Usuarios() {
         )}
         {usuariosFiltrados.length > 0 && !modoSeleccion && (
           <p className="border-t border-border px-4 py-2 text-center text-[11px] text-muted-foreground">
-            Desliza un usuario hacia la izquierda para ver sus acciones
+            Toca un usuario para ver sus datos y acciones, o deslízalo hacia la izquierda
           </p>
         )}
       </div>
@@ -1000,6 +1000,16 @@ export default function Usuarios() {
                   <span className="text-foreground text-right">{value}</span>
                 </div>
               ))}
+              {/* Las mismas acciones que al deslizar: en el teléfono, con teclado o lector de pantalla no hay gesto. */}
+              <div role="group" aria-label={`Acciones para ${u.nombre}`} className="flex flex-wrap gap-2 py-4">
+                {accionesMovil(u).filter((accion) => accion.key !== 'ver').map((accion) => (
+                  <Button key={accion.key} type="button" size="sm" disabled={accion.disabled}
+                    variant={accion.key === 'eliminar' ? 'destructive' : 'outline'}
+                    onClick={() => { setDetailModal({ open: false, user: null }); accion.onClick() }}>
+                    {accion.icon}{accion.largo ?? accion.label}
+                  </Button>
+                ))}
+              </div>
               {u.rol === 'ALUMNO' && <div className="py-4"><KardexAlumno key={u.id} alumnoId={u.id} /></div>}
               {(u.rol === 'ADMIN' || u.rol === 'JEFE_CARRERA') && (
                 <div className="flex flex-wrap items-center justify-between gap-3 py-4">

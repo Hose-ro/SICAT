@@ -134,7 +134,7 @@ En móvil, tocar una fila abre el detalle, que no trae acciones. Desactivar, cam
 
 ## Correcciones aprobadas
 
-A1, A2, A3 y A6 se aprobaron y se corrigieron:
+A1 a A7 se aprobaron y se corrigieron:
 
 - **A1.** Las cuatro acciones de la tabla de Usuarios quedan siempre visibles (`Usuarios.jsx`).
 - **A2.** Usuarios y Materias muestran «Cargando…» y, si la consulta falla, un aviso con «Reintentar» en lugar de la lista vacía (`Usuarios.jsx`, `Materias.jsx`). Lo cubre la prueba `tests/materias-pausa.test.jsx`.
@@ -142,4 +142,8 @@ A1, A2, A3 y A6 se aprobaron y se corrigieron:
 - **A3.** La búsqueda de Usuarios compara nombre, número de control, usuario y correo, sin distinguir acentos ni mayúsculas. Lo cubre `tests/usuarios-busqueda.test.jsx`.
 - **A6.** Usuarios muestra los roles con su nombre (Administración, Jefe de carrera, Docente, Alumno) en la tabla, la lista móvil, el detalle, los filtros y el formulario. El mapa vive en `lib/roles.js` y lo comparten `BaseLayout.jsx` y `MiPerfil.jsx`.
 
-Quedan pendientes A4, A5, A7 y los P3.
+- **A4.** Por debajo de 1280 px, al abrir el editor de Horarios la página se desplaza hasta él y le pasa el foco (`HorariosPage.jsx`).
+- **A5.** Los avisos de error de Horarios, Grupos, detalle de grupo, Academias y Aulas tienen `role="alert"`, y su ✕ es un botón `ghost` con `aria-label="Cerrar aviso"`.
+- **A7.** El detalle del usuario trae las mismas acciones que el deslizamiento (Editar, Carreras, Aprobar, Desactivar, Código de acceso o Contraseña, Eliminar). Lo cubre `tests/usuarios-busqueda.test.jsx`.
+
+Quedan pendientes los P3 (A8–A12).

@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useHorarioStore } from '../../../store/horarioStore'
 import SelectorDocente from './components/SelectorDocente'
@@ -85,6 +85,15 @@ export default function HorariosPage({ soloPropias = false }) {
     })
   }
 
+  // Debajo de xl el editor queda bajo la cuadrícula: sin esto, abrirlo parece no hacer nada.
+  const editorRef = useRef(null)
+  useEffect(() => {
+    if (!editor || window.matchMedia('(min-width: 1280px)').matches) return
+    const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    editorRef.current?.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' })
+    editorRef.current?.focus({ preventScroll: true })
+  }, [editor])
+
   return (
     <div className="flex h-full flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
       <div>
@@ -99,11 +108,9 @@ export default function HorariosPage({ soloPropias = false }) {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between rounded-lg border border-destructive/45 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
+        <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/45 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
           <span>{error}</span>
-          <Button variant="destructive" onClick={clearError} className="ml-4">
-            ✕
-          </Button>
+          <Button variant="ghost" size="icon-sm" onClick={clearError} aria-label="Cerrar aviso" className="ml-4 shrink-0 text-destructive-foreground">✕</Button>
         </div>
       )}
 
@@ -173,7 +180,7 @@ export default function HorariosPage({ soloPropias = false }) {
         </section>
 
         {editor && contexto && (
-          <aside className="w-full shrink-0 overflow-y-auto xl:w-80">
+          <aside ref={editorRef} tabIndex={-1} aria-label="Editor de clase" className="w-full shrink-0 overflow-y-auto scroll-mt-4 focus-visible:outline-none xl:w-80">
             <HorarioForm
               modo={modo}
               soloPropias={soloPropias}

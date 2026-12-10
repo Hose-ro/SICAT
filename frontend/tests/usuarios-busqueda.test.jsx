@@ -38,3 +38,16 @@ test('busca por número de control, correo o nombre sin acentos, y muestra los r
   fireEvent.change(buscar, { target: { value: 'jefa.sis' } })
   expect(visibles()).toEqual([4])
 })
+
+test('el detalle del usuario trae las acciones, para quien no puede deslizar ni pasar el mouse', async () => {
+  render(<MemoryRouter><Usuarios /></MemoryRouter>)
+  const tabla = await screen.findByRole('table')
+  const fila = (await within(tabla).findByText('Laura Gómez')).closest('tr')
+  fireEvent.click(within(fila).getByRole('button', { name: 'Ver' }))
+
+  const acciones = await screen.findByRole('group', { name: 'Acciones para Laura Gómez' })
+  const nombres = within(acciones).getAllByRole('button').map((b) => b.textContent)
+  expect(nombres).toEqual(['Editar', 'Desactivar', 'Contraseña', 'Eliminar'])
+  fireEvent.click(within(acciones).getByRole('button', { name: 'Contraseña' }))
+  expect(screen.queryByRole('group', { name: 'Acciones para Laura Gómez' })).toBeNull()
+})

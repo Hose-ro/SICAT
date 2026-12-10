@@ -142,11 +142,9 @@ export default function AulasPage() {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between rounded-lg border border-destructive/45 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
+        <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/45 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
           <span>{error}</span>
-          <Button variant="destructive" onClick={() => setError('')} className="ml-4">
-            ✕
-          </Button>
+          <Button variant="ghost" size="icon-sm" onClick={() => setError('')} aria-label="Cerrar aviso" className="ml-4 shrink-0 text-destructive-foreground">✕</Button>
         </div>
       )}
 
