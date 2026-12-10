@@ -18,15 +18,24 @@ const FIN = new Date(INICIO)
 FIN.setDate(FIN.getDate() + 15 * 7)
 const GRUPO = 'E2E-1SZ'
 
-// Las fechas del periodo son de la BD de desarrollo (no las crea el fixture):
-// se guardan al inicio y se restauran al final para no pisar las reales.
-let mixtoOriginal = null
+let mixtoOriginal
 
 test.describe.serial('grupo mixto con su propio periodo', () => {
   test('el admin crea el grupo indicando que es mixto', async ({ page }) => {
     await login(page, USERS.admin)
     const actual = (await (await api(page).get('/periodos/actual')).json()).mixto
-    mixtoOriginal = actual.configurado ? { fechaInicio: actual.fechaInicio, fechaFin: actual.fechaFin } : null
+    if (actual.configurado) {
+      mixtoOriginal = { fechaInicio: actual.fechaInicio, fechaFin: actual.fechaFin }
+    } else {
+      // En una base vacía, parte de un calendario que se pueda modificar y restaurar.
+      const inicioOriginal = new Date(INICIO)
+      const finOriginal = new Date(FIN)
+      inicioOriginal.setDate(inicioOriginal.getDate() - 7)
+      finOriginal.setDate(finOriginal.getDate() - 7)
+      mixtoOriginal = { fechaInicio: clave(inicioOriginal), fechaFin: clave(finOriginal) }
+      const res = await api(page).put('/periodos/actual', { data: { modalidad: 'MIXTO', ...mixtoOriginal } })
+      expect(res.ok(), await res.text()).toBeTruthy()
+    }
 
     await page.goto('/admin/grupos')
     await page.getByRole('button', { name: '+ Crear grupo' }).click()
@@ -97,18 +106,19 @@ test.describe.serial('grupo mixto con su propio periodo', () => {
     await expect(page.getByText(/^Semestre del /)).toBeVisible()
     await expect(page.getByText(/Semestre mixto/)).toHaveCount(0)
 
-    // Docente mixto: su grupo escolarizado de siempre más el mixto nuevo.
-    // Con eso le tocan los dos calendarios.
+    // El horario del fixture ya le asigna el grupo escolarizado.
     await page.goto('/docente/grupos')
     await page.getByRole('button', { name: 'Agregar grupo' }).click()
     const dialogo = page.getByRole('dialog')
-    for (const nombre of ['E2E-1Z', GRUPO]) {
-      await dialogo.getByLabel('Buscar por nombre, carrera o periodo').fill(nombre)
-      const fila = dialogo.getByRole('listitem').filter({ hasText: new RegExp(`^${nombre}`) })
-      if (nombre === GRUPO) await expect(fila).toContainText('Mixto')
-      await fila.getByRole('button', { name: 'Agregar' }).click()
-      await expect(fila.getByRole('button', { name: 'Ya es tuyo' })).toBeVisible()
-    }
+    const buscar = dialogo.getByLabel('Buscar por nombre, carrera o periodo')
+    await buscar.fill('E2E-1Z')
+    const escolarizado = dialogo.getByRole('listitem').filter({ hasText: /^E2E-1Z/ })
+    await expect(escolarizado.getByRole('button', { name: 'Ya es tuyo' })).toBeDisabled()
+    await buscar.fill(GRUPO)
+    const grupoMixto = dialogo.getByRole('listitem').filter({ hasText: new RegExp(`^${GRUPO}`) })
+    await expect(grupoMixto).toContainText('Mixto')
+    await grupoMixto.getByRole('button', { name: 'Agregar' }).click()
+    await expect(grupoMixto.getByRole('button', { name: 'Ya es tuyo' })).toBeVisible()
 
     await page.goto('/docente/horario')
     const mixto = page.getByRole('article', { name: 'Periodo mixto' })
@@ -159,7 +169,6 @@ test.describe.serial('grupo mixto con su propio periodo', () => {
   })
 
   test('el admin deja el calendario mixto como estaba', async ({ page }) => {
-    test.skip(!mixtoOriginal, 'no había fechas mixtas capturadas antes de la prueba')
     await login(page, USERS.admin)
     const res = await api(page).put('/periodos/actual', { data: { modalidad: 'MIXTO', ...mixtoOriginal } })
     expect(res.ok(), await res.text()).toBeTruthy()

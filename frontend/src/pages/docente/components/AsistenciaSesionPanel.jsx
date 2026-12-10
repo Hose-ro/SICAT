@@ -30,7 +30,7 @@ function leerAtajos() {
 const ESTADOS = [
   { valor: 'ASISTENCIA', etiqueta: 'Asistencia', letra: 'A', plural: ['asistencia', 'asistencias'], activo: 'bg-success/22 text-success-foreground ring-success/40' },
   { valor: 'RETARDO', etiqueta: 'Retardo', letra: 'R', plural: ['retardo', 'retardos'], activo: 'bg-warning/20 text-warning-foreground ring-warning/50' },
-  { valor: 'FALTA', etiqueta: 'Falta', letra: 'F', plural: ['falta', 'faltas'], activo: 'bg-destructive/18 text-destructive-foreground ring-destructive/40' },
+  { valor: 'FALTA', etiqueta: 'Falta', letra: 'F', plural: ['falta', 'faltas'], activo: 'bg-destructive/12 text-destructive-foreground ring-destructive/40' },
   { valor: 'JUSTIFICADA', etiqueta: 'Justificado', letra: 'J', plural: ['justificado', 'justificados'], activo: 'bg-accent text-primary-ink ring-primary/30' },
 ]
 

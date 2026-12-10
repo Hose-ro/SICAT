@@ -1,7 +1,7 @@
 /**
  * Datos desechables para las pruebas Playwright contra la API real
- * (`frontend/tests/real`). Todo lo que crea lleva el prefijo `e2e.` / `E2E`
- * y `down` lo borra por completo, así que puede correr sobre la BD local.
+ * (`frontend/tests/real`). Úsalo con la base desechable de la suite. `down`
+ * limpia los datos de la carrera `E2E` y las cuentas asociadas al fixture.
  *
  *   npx ts-node --transpile-only test/e2e-fixture.ts up
  *   npx ts-node --transpile-only test/e2e-fixture.ts down
@@ -15,8 +15,10 @@ export const E2E_PASSWORD = process.env.E2E_PASSWORD || 'Sicat-e2e-2026!';
 export const E2E = {
   carrera: { nombre: 'E2E Carrera', codigo: 'E2E' },
   materia: { nombre: 'E2E Materia', clave: 'E2E-1' },
+  materiaRanking: { nombre: 'E2E Materia Ranking', clave: 'E2E-RANKING' },
   docente: 'e2e.docente',
   colega: 'e2e.colega',
+  ranking: 'e2e.ranking',
   ajeno: 'e2e.ajeno',
   admin: 'e2e.admin',
   alumno: 'E2E00001',
@@ -101,16 +103,6 @@ async function up() {
   const periodo = getCurrentAcademicPeriod();
   const password = await bcrypt.hash(E2E_PASSWORD, 10);
   const carrera = await prisma.carrera.create({ data: E2E.carrera });
-  // Sin la materia en la retícula de la carrera, los filtros de asistencias
-  // no ofrecen ningún grupo para ella.
-  await prisma.reticulaMateria.create({
-    data: {
-      nombre: E2E.materia.nombre,
-      clave: E2E.materia.clave,
-      semestre: 1,
-      carreraId: carrera.id,
-    },
-  });
   const grupo = await prisma.grupo.create({
     data: {
       nombre: 'E2E-1Z',
@@ -148,6 +140,11 @@ async function up() {
     rol: 'DOCENTE',
     username: E2E.colega,
   });
+  const ranking = await usuario({
+    nombre: 'E2E Docente Ranking',
+    rol: 'DOCENTE',
+    username: E2E.ranking,
+  });
   await usuario({ nombre: 'E2E Ajeno', rol: 'DOCENTE', username: E2E.ajeno });
   await usuario({ nombre: 'E2E Admin', rol: 'ADMIN', username: E2E.admin });
   const alumno = await usuario({
@@ -163,24 +160,33 @@ async function up() {
     grupoId: grupo.id,
   });
 
-  const materia = await prisma.materia.create({
-    data: {
-      ...E2E.materia,
-      carreraId: carrera.id,
-      semestre: 1,
-      docenteId: docente.id,
-      grupos: { connect: { id: grupo.id } },
-      unidades: { create: [{ nombre: 'Unidad 1', orden: 1 }] },
-    },
-  });
-  await prisma.inscripcion.create({
-    data: {
+  const crearMateria = async (
+    datos: { nombre: string; clave: string },
+    docenteId: number,
+  ) => {
+    const oferta = { ...datos, carreraId: carrera.id, semestre: 1 };
+    // Los filtros de asistencias buscan los grupos mediante la retícula.
+    await prisma.reticulaMateria.create({ data: oferta });
+    return prisma.materia.create({
+      data: {
+        ...oferta,
+        docenteId,
+        grupos: { connect: { id: grupo.id } },
+        unidades: { create: [{ nombre: 'Unidad 1', orden: 1 }] },
+      },
+    });
+  };
+  const materia = await crearMateria(E2E.materia, docente.id);
+  // El ranking registra una falta propia sin alterar el acumulado del colega.
+  const materiaRanking = await crearMateria(E2E.materiaRanking, ranking.id);
+  await prisma.inscripcion.createMany({
+    data: [materia.id, materiaRanking.id].map((materiaId) => ({
       alumnoId: alumno.id,
-      materiaId: materia.id,
+      materiaId,
       grupoId: grupo.id,
       estado: 'ACEPTADA',
       periodo,
-    },
+    })),
   });
   for (const companero of E2E.companeros) {
     const otro = await usuario({
@@ -207,16 +213,18 @@ async function up() {
       periodo,
     },
   });
-  // El colega imparte la materia en el grupo sólo por horario (no es Materia.docenteId).
-  await prisma.horarioMateria.create({
-    data: {
-      materiaId: materia.id,
-      docenteId: colega.id,
+  // Una vez que hay horarios, el titular y el colega necesitan su propio bloque.
+  await prisma.horarioMateria.createMany({
+    data: [
+      { materiaId: materia.id, docenteId: colega.id, dias: 'Lunes' },
+      { materiaId: materia.id, docenteId: docente.id, dias: 'Martes' },
+      { materiaId: materiaRanking.id, docenteId: ranking.id, dias: 'Lunes' },
+    ].map((horario) => ({
+      ...horario,
       grupoId: grupo.id,
-      dias: 'Lunes',
       horaInicio: '07:00',
       horaFin: '08:00',
-    },
+    })),
   });
 
   console.log(

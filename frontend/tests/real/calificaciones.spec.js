@@ -34,7 +34,12 @@ test('el docente arma los criterios del grupo y el alumno los ve en su calificac
   await page.keyboard.press('Escape')
 
   await page.reload()
-  await expect(page.getByText('Tareas 60 % · Examen 20 % · Asistencia 20 %')).toBeVisible()
+  const ponderacion = page.getByRole('list', { name: 'Ponderación vigente' })
+  await expect(ponderacion.getByRole('listitem')).toHaveText([
+    /Tareas\s*60 %/,
+    /Examen\s*20 %/,
+    /Asistencia\s*20 %/,
+  ])
 
   const alumno = await browser.newPage()
   await login(alumno, USERS.alumno)

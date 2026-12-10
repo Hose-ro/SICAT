@@ -113,13 +113,18 @@ test.describe('jefatura de carrera', () => {
   test('docente: cobertura sobre clases elegibles y unidades por oferta', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await mockJefatura(page)
+    const respuesta = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/jefe-carrera/supervision' && r.ok())
     await page.goto('/jefe-carrera/docentes')
     await expect(page.getByRole('heading', { level: 1, name: 'Docentes' })).toBeVisible()
     // Tarjetas por defecto: ya no existe la vista «Comparar».
     await expect(page.getByRole('button', { name: 'Comparar' })).toHaveCount(0)
     const lista = page.getByRole('list', { name: 'Docentes de la carrera' })
     const carlos = lista.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Carlos Ruiz' }) })
-    await expect(carlos.getByText('Registro de listas de asistencia: 98%')).toBeAttached()
+    const resumen = await (await respuesta).json()
+    const { clasesEsperadas, listasCompletas } = resumen.docentes.find((d) => d.id === 38)
+    const porcentaje = Math.round(100 * listasCompletas / clasesEsperadas)
+    await expect(carlos.getByText(`Registro de listas de asistencia: ${porcentaje}%`)).toBeVisible()
+    await expect(carlos.getByText(`${listasCompletas} de ${clasesEsperadas} listas de asistencia`, { exact: false })).toBeVisible()
     await expect(carlos.getByRole('list', { name: 'Pendientes de Carlos Ruiz' }).getByText('12 calificaciones')).toBeVisible()
     const tarjeta = lista.getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Laura Méndez' }) })
     await expect(tarjeta.getByRole('list', { name: 'Materias de Laura Méndez' })).toBeVisible()
@@ -135,7 +140,7 @@ test.describe('jefatura de carrera', () => {
     await page.getByRole('link', { name: 'Laura Méndez' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Laura Méndez' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Registro de clases y asistencia' })).toBeVisible()
-    await expect(page.getByText(/Registro de listas = clases con lista completa/)).toBeVisible()
+    await expect(page.getByText(/\d+ de \d+ clases con lista completa\./)).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Estado de las clases' })).toBeVisible()
     // La lista de clases sin evidencia se pliega y despliega desde su encabezado.
     const pendientes = page.locator('details').filter({ has: page.getByRole('heading', { name: 'Clases sin lista de asistencia completa' }) })
@@ -323,7 +328,7 @@ test.describe('jefatura de carrera', () => {
     await expect(page.getByLabel('Periodo escolar')).toHaveCount(0)
     await expect(page.getByText(/solo consulta/)).toHaveCount(0)
     await page.goto('/jefe-carrera/materias?carrera=1&periodo=2026-A&vista=reticula')
-    await expect(page.getByText(/Catálogo compartido entre periodos/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retícula', exact: true })).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('auditoría F16: la asistencia de la reunión se confirma, no se presupone', async ({ page }) => {
@@ -498,7 +503,7 @@ test.describe('jefatura de carrera', () => {
     await expect(page.getByRole('button', { name: 'Oferta del periodo' })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Agregar a la retícula' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Retícula', exact: true }).click()
-    await expect(page.getByText(/Catálogo compartido entre periodos/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Retícula', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
     await page.getByRole('button', { name: 'Agregar a la retícula' }).click()
     const dialog = page.getByRole('dialog', { name: 'Agregar materia' })

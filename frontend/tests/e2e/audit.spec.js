@@ -16,7 +16,7 @@ for(const theme of ['light','dark'])for(const width of [390,1440])test(`login ${
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
  await page.screenshot({path:`audit/login-${theme}-${width}.png`,fullPage:true})
  await page.getByLabel('Usuario',{exact:true}).fill('225Q0103');await page.getByLabel('Contraseña',{exact:true}).fill('Prueba123!')
- await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();await expect(page).toHaveURL(/\/materias$/)
+ await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();await expect(page).toHaveURL(/\/dashboard$/)
 })
 test('modal: foco, Escape, retorno y confirmación anidada',async({page})=>{
  await mockApi(page);await page.goto('/tests/fixture.html');const trigger=page.getByRole('button',{name:'Abrir formulario'})
@@ -97,7 +97,7 @@ test('pasar lista conserva el contrato y las faltas implícitas',async({page})=>
  await page.getByRole('button',{name:'Asistencia',exact:true}).first().click();await page.getByRole('button',{name:/Guardar asistencia/}).click()
  await page.getByRole('dialog',{name:'Queda 1 alumno sin marcar'}).getByRole('button',{name:'Guardar con falta'}).click()
  await expect.poll(()=>requests.filter(r=>r.path==='/asistencias/pasar-lista').length).toBe(1)
- expect(requests.find(r=>r.path==='/asistencias/pasar-lista').data).toEqual({claseSesionId:10,registros:[{alumnoId:1,estado:'ASISTENCIA'},{alumnoId:3,estado:'FALTA'}]});await axe(page)
+ expect(requests.find(r=>r.path==='/asistencias/pasar-lista').data).toEqual({claseSesionId:10,registros:[{alumnoId:1,estado:'ASISTENCIA'},{alumnoId:3,estado:'FALTA',siNoHayMarca:true}]});await axe(page)
 })
 test('alumno: menú móvil, horario, detalle y PDF',async({page})=>{
  await mockApi(page);await page.setViewportSize({width:390,height:844});await page.goto('/alumno/horario');await page.getByRole('button',{name:'Abrir menú'}).click();await expect(page.getByRole('dialog',{name:'Menú principal'})).toBeVisible()
@@ -107,7 +107,7 @@ test('alumno: menú móvil, horario, detalle y PDF',async({page})=>{
  await page.screenshot({path:'audit/alumno-mobile.png',fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
 test('roles: URL directa, salto al contenido y protección de rutas',async({page})=>{
- await mockApi(page);await page.goto('/usuarios');await expect(page).toHaveURL(/\/materias$/);await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'Saltar al contenido'})).toBeFocused()
+ await mockApi(page);await page.goto('/usuarios');await expect(page).toHaveURL(/\/dashboard$/);await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'Saltar al contenido'})).toBeFocused()
  await page.keyboard.press('Enter');await expect(page.locator('#contenido-principal')).toBeFocused();await page.getByRole('link',{name:'Horario',exact:true}).click();await expect(page).toHaveURL(/\/alumno\/horario$/)
 })
 for(const [rol,path,ready] of [['ALUMNO','/alumno/horario',p=>p.getByRole('button',{name:/Matemáticas/}).first()],['DOCENTE','/asistencias',p=>p.getByRole('button',{name:'Finalizar clase',exact:true}).first()],['ADMIN','/dashboard',p=>p.getByRole('heading',{level:1})]])

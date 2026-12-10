@@ -62,7 +62,8 @@ async function bootstrap() {
   }
 
   const port = process.env.PORT || 3000;
-  await app.listen(port);
+  const host = process.env.BIND_HOST;
+  await (host ? app.listen(port, host) : app.listen(port));
   console.log(`SICAT Backend running on port ${port}`);
   console.log(
     `Swagger docs: http://localhost:${process.env.PORT ?? 3000}/api/docs`,

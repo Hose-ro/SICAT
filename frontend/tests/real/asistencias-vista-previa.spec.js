@@ -21,8 +21,11 @@ test('el docente ve el acumulado en pantalla antes de descargarlo', async ({ pag
 
   const dialog = page.getByRole('dialog', { name: 'Vista previa del reporte' })
   await expect(dialog).toContainText(`${materia.nombre} · ${grupo.nombre} · todas las unidades · acumulado al`)
-  await expect(dialog).toContainText('0 sesiones · 4 alumnos')
-  await expect(dialog.getByRole('row', { name: /E2E Alumno/ })).toContainText(/E2E00001\s*0\s*0\s*0\s*0\s*0%/)
+  await expect(dialog).toContainText('0 sesiones · 0 días sin clases · 4 alumnos')
+  const alumno = dialog.getByRole('row', { name: /E2E Alumno/ })
+  await expect(alumno.getByRole('cell', { name: 'E2E00001', exact: true })).toBeVisible()
+  await expect(alumno.getByRole('cell', { name: '0', exact: true })).toHaveCount(4)
+  await expect(alumno.getByRole('cell', { name: '0%', exact: true })).toBeVisible()
   await expect(dialog.getByRole('row', { name: /Pendiente/ })).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath('vista-previa-acumulado.png') })
 

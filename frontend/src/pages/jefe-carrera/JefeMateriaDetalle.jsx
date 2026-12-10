@@ -1,22 +1,25 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { UserPlus } from 'lucide-react'
-import { Chip } from '@/components/Chip'
+import { Check, Clock3, FileChartColumn, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/buttonVariants'
 import { cn } from '@/lib/utils'
 import IncorporarAlumno from './supervision/IncorporarAlumno'
 import UnidadesOferta from './supervision/UnidadesOferta'
 import { ESTADO_UNIDAD, MOTIVOS_RIESGO, estadoClase, senalUnidad, textoCierre } from './supervision/estados'
-import { esDeLaParidad, fechaCorta, haceTiempo, modalidadTexto, plural, semestreTexto, diasTexto } from './supervision/formato'
+import { esDeLaParidad, fechaCorta, modalidadTexto, plural, semestreTexto, diasTexto } from './supervision/formato'
 import { Promedio } from './supervision/notas'
 import { reintentarReportes, resumenAlumno, useReportes } from './supervision/useReportes'
 import { BotonSeguimiento } from './supervision/Seguimiento'
-import { Aviso, Cifra, JefaturaPage, Pestanas, Vacio, linkClass } from './supervision/ui'
+import { Aviso, JefaturaPage, Pestanas, Vacio, linkClass, selectClass } from './supervision/ui'
+
+import './materias.css'
+import './supervision/tonos.css'
 
 const TABS = [
   { value: 'resumen', label: 'Resumen' },
   { value: 'alumnos', label: 'Alumnos' },
-  { value: 'unidades', label: 'Unidades y calificaciones' },
+  { value: 'unidades', label: 'Calificaciones' },
 ]
 
 export default function JefeMateriaDetalle() {
@@ -34,7 +37,7 @@ export default function JefeMateriaDetalle() {
  * (?oferta=<grupoId>) y cada sección se abre directamente (?tab=).
  */
 function Contenido({ j, resumen, materiaId }) {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [incorporando, setIncorporando] = useState(null)
   const materia = resumen.reticula.find((m) => m.id === materiaId)
   const ofertas = useMemo(() => resumen.ofertas
@@ -58,36 +61,28 @@ function Contenido({ j, resumen, materiaId }) {
   return (
     <>
       <p className="mt-3 text-[0.8125rem] text-muted-foreground">
-        {materia.clave} · {semestreTexto(materia.semestre)} de la retícula · {materia.numUnidades} unidades
-        {!esDeLaParidad(materia.semestre, j.periodo) && ofertas.length > 0 && ' · se imparte fuera de su ciclo'}
+        {semestreTexto(materia.semestre)} · {plural(materia.numUnidades, 'unidad', 'unidades')}
+        {!esDeLaParidad(materia.semestre, j.periodo) && ofertas.length > 0 && ' · Fuera de ciclo'}
       </p>
-      {j.historico && <p className="mt-2 text-xs text-muted-foreground">Periodo histórico: la consulta está disponible; la incorporación solo se hace en el periodo actual.</p>}
-      {elegida && <Link className={`${linkClass} mt-3 inline-flex min-h-11 items-center text-sm`} to={j.toDesde('/jefe-carrera/reportes', { vista: 'academico', grupoId: elegida.grupo.id, materiaId })}>Consultar o descargar calificaciones y asistencia</Link>}
 
       {!elegida ? (
-        <Vacio titulo="Sin grupo en el periodo">
-          Esta materia está en la retícula, pero no se imparte en ningún grupo activo en {j.periodo}. El catálogo se edita desde Materias › Retícula.
-        </Vacio>
+        <Vacio titulo="Sin grupo en el periodo" />
       ) : (
         <>
-          {ofertas.length > 1 && (
-            <nav aria-label="Grupo de la materia" className="mt-5 flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-xs font-medium text-muted-foreground">Se imparte en {ofertas.length} grupos:</span>
-              {ofertas.map((o) => (
-                <Link
-                  key={o.id}
-                  to={enlace({ oferta: o.grupo.id })}
-                  aria-current={o.id === elegida.id ? 'true' : undefined}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[0.8125rem] text-foreground transition-colors duration-150 hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40 aria-[current=true]:border-primary/50 aria-[current=true]:bg-accent aria-[current=true]:font-medium md:min-h-9"
-                >
-                  {o.grupo.nombre}
-                  <span className="text-xs text-muted-foreground">{modalidadTexto(o.grupo.modalidad)}</span>
-                </Link>
-              ))}
-            </nav>
-          )}
-
-          <Encabezado j={j} o={elegida} onIncorporar={() => setIncorporando(elegida)} />
+          <Encabezado j={j} o={elegida} onIncorporar={() => setIncorporando(elegida)}>
+            {ofertas.length > 1 ? (
+              <label className="materia-grupo-selector">
+                <span className="sr-only">Grupo de la materia</span>
+                <select className={selectClass} value={elegida.grupo.id} onChange={(e) => {
+                  const next = new URLSearchParams(params)
+                  next.set('oferta', e.target.value)
+                  setParams(next)
+                }}>
+                  {ofertas.map((o) => <option key={o.id} value={o.grupo.id}>{o.grupo.nombre} · {modalidadTexto(o.grupo.modalidad)}</option>)}
+                </select>
+              </label>
+            ) : <Link className={cn(linkClass, 'text-foreground text-sm')} to={j.toDesde(`/jefe-carrera/grupos/${elegida.grupo.id}`)}>Grupo {elegida.grupo.nombre}</Link>}
+          </Encabezado>
 
           <Pestanas
             label="Secciones de la materia en el grupo"
@@ -97,7 +92,7 @@ function Contenido({ j, resumen, materiaId }) {
 
           {tab === 'resumen' && <Resumen j={j} o={elegida} resumen={resumen} enlace={enlace} />}
           {tab === 'alumnos' && <Alumnos j={j} o={elegida} estado={estado} />}
-          {tab === 'unidades' && <UnidadesOferta oferta={elegida} estado={estado} />}
+          {tab === 'unidades' && <UnidadesOferta compacto oferta={elegida} estado={estado} />}
         </>
       )}
 
@@ -106,31 +101,27 @@ function Contenido({ j, resumen, materiaId }) {
   )
 }
 
-function Encabezado({ j, o, onIncorporar }) {
+function Encabezado({ j, o, onIncorporar, children }) {
   const caso = { tipo: 'CALIFICACIONES_PENDIENTES', materiaId: o.materia.id, grupoId: o.grupo.id }
   return (
-    <section aria-labelledby={`oferta-${o.id}`} className="mt-5 flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
-      <div className="min-w-0">
-        <h2 id={`oferta-${o.id}`} className="text-base font-semibold text-foreground">
-          Grupo <Link className={cn(linkClass, 'text-foreground')} to={j.toDesde(`/jefe-carrera/grupos/${o.grupo.id}`)}>{o.grupo.nombre}</Link>
-          <span className="ml-2 text-xs font-normal text-muted-foreground">{modalidadTexto(o.grupo.modalidad)} · {semestreTexto(o.grupo.semestre)}</span>
-        </h2>
-        <p className="mt-1 text-[0.8125rem] text-muted-foreground">
-          {o.docentes.length ? o.docentes.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link className={linkClass} to={j.toDesde(`/jefe-carrera/docentes/${d.id}`)}>{d.nombre}</Link></span>) : <span className="text-warning-foreground">Sin docente asignado</span>}
-        </p>
-        <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-          {o.horarios.length ? o.horarios.map((h) => `${diasTexto(h.dias)} ${h.horaInicio}–${h.horaFin}${h.aula ? ` · ${h.aula.nombre}` : ''}`).join(' | ') : <span className="text-warning-foreground">Sin horario publicado</span>}
-        </p>
-        {o.cierre && <p className="mt-1 text-xs font-medium text-foreground">{textoCierre(o.cierre)}</p>}
+    <section aria-label="Grupo y docente de la materia" className="materia-encabezado">
+      <div className="materia-encabezado-fila">
+        <div className="materia-identidad">
+          {children}
+          <p className="text-[0.8125rem] text-muted-foreground">
+            {o.docentes.length ? o.docentes.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link className={cn(linkClass, 'text-foreground')} to={j.toDesde(`/jefe-carrera/docentes/${d.id}`)}>{d.nombre}</Link></span>) : <span className="text-warning-foreground">Sin docente</span>}
+          </p>
+        </div>
+        <div className="materia-acciones">
+          <Link className={buttonVariants({ variant: 'outline' })} to={j.toDesde('/jefe-carrera/reportes', { vista: 'academico', grupoId: o.grupo.id, materiaId: o.materia.id })} aria-label="Reporte de calificaciones y asistencia"><FileChartColumn aria-hidden="true" />Reporte</Link>
+          {!j.historico && <Button variant="outline" onClick={onIncorporar} aria-label="Incorporar alumno"><UserPlus aria-hidden="true" />Incorporar</Button>}
+          {o.resumen.calificacionesPendientes > 0 && <BotonSeguimiento j={j} caso={caso} titulo={`${o.materia.nombre} · Grupo ${o.grupo.nombre}`} contexto={plural(o.resumen.calificacionesPendientes, 'calificación pendiente', 'calificaciones pendientes')} etiquetaNueva="Observación" size="default" />}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {o.resumen.calificacionesPendientes > 0 && (
-          <BotonSeguimiento j={j} caso={caso} titulo={`${o.materia.nombre} · Grupo ${o.grupo.nombre}`} contexto={plural(o.resumen.calificacionesPendientes, 'calificación de unidad cerrada sin capturar', 'calificaciones de unidades cerradas sin capturar')} size="default" />
-        )}
-        {!j.historico && (
-          <Button variant="outline" onClick={onIncorporar} className="min-h-11"><UserPlus aria-hidden="true" /> Incorporar alumno</Button>
-        )}
-      </div>
+      <p className="materia-horario"><Clock3 aria-hidden="true" /><span>
+        {o.horarios.length ? o.horarios.map((h) => `${diasTexto(h.dias)} · ${h.horaInicio}–${h.horaFin}${h.aula ? ` · ${h.aula.nombre}` : ''}`).join(' | ') : <span className="text-warning-foreground">Sin horario</span>}
+      </span></p>
+      {o.cierre && <p className="mt-2 text-xs font-medium text-foreground">{textoCierre(o.cierre)}</p>}
     </section>
   )
 }
@@ -141,48 +132,46 @@ function Resumen({ j, o, resumen, enlace }) {
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio.localeCompare(b.horaInicio))
   return (
     <>
-      <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
-        <Cifra label="Alumnos inscritos" value={o.resumen.alumnos} />
-        <Cifra label="En riesgo" value={o.resumen.alumnosRiesgo} tono={o.resumen.alumnosRiesgo ? 'text-warning-foreground' : undefined} />
-        <Cifra label="Calificaciones pendientes" value={o.resumen.calificacionesPendientes} tono={o.resumen.calificacionesPendientes ? 'text-warning-foreground' : undefined} />
-        <Cifra label="Entregas por revisar" value={o.resumen.entregasPendientes} />
-      </dl>
+      <ul className="materia-senales" aria-label="Pendientes de la materia">
+        {o.resumen.alumnosRiesgo > 0 && <li data-tono="ALUMNO_RIESGO"><strong>{o.resumen.alumnosRiesgo}</strong> en riesgo</li>}
+        {o.resumen.calificacionesPendientes > 0 && <li data-tono="CALIFICACIONES_PENDIENTES"><strong>{o.resumen.calificacionesPendientes}</strong> {o.resumen.calificacionesPendientes === 1 ? 'calificación pendiente' : 'calificaciones pendientes'}</li>}
+        {o.resumen.entregasPendientes > 0 && <li data-tono="ENTREGAS"><strong>{o.resumen.entregasPendientes}</strong> {o.resumen.entregasPendientes === 1 ? 'entrega sin revisar' : 'entregas sin revisar'}</li>}
+      </ul>
 
-      <section aria-labelledby="materia-unidades" className="mt-8">
+      <section aria-labelledby="materia-unidades" className="mt-6">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <h3 id="materia-unidades" className="text-sm font-semibold text-foreground">Unidades</h3>
-          <Link className={cn(linkClass, 'inline-flex min-h-11 items-center text-[0.8125rem] md:min-h-0')} to={enlace({ tab: 'unidades' })}>Ver calificaciones por unidad</Link>
+          <Link className={cn(linkClass, 'inline-flex min-h-11 items-center text-[0.8125rem] md:min-h-0')} to={enlace({ tab: 'unidades' })}>Ver calificaciones</Link>
         </div>
-        <ul className="mt-2 flex flex-wrap gap-2" aria-label="Estado de las unidades">
+        <ul className="mt-2" aria-label="Estado de las unidades">
           {o.unidades.map((u) => {
             const info = ESTADO_UNIDAD[u.status] ?? ESTADO_UNIDAD.PENDIENTE
-            return <li key={u.id}><Chip tone={senalUnidad(u) ? 'warning' : info.tono}>{u.nombre} · {info.label}</Chip></li>
+            const senal = senalUnidad(u)
+            return <li key={u.id} className="materia-unidad">
+              <span>{u.nombre}</span>
+              <span title={senal || undefined} aria-label={senal ? `${info.label}. ${senal}` : undefined} className={cn('materia-unidad-estado', senal ? 'text-warning-foreground' : u.status === 'FINALIZADA' ? 'text-success-foreground' : u.status === 'ACTIVA' ? 'text-primary-ink' : 'text-muted-foreground')}>
+                {u.status === 'FINALIZADA' && <Check aria-hidden="true" />}{info.label}
+                {senal && ' · Revisar'}
+              </span>
+              <span className="text-right text-xs text-muted-foreground">{u.fechaFin ? `${u.status === 'ACTIVA' ? 'Cierre ' : ''}${fechaCorta(u.fechaFin.slice(0, 10))}` : 'Sin fecha'}</span>
+            </li>
           })}
-          {o.docentes.length > 1 && <li className="self-center text-xs text-muted-foreground">Unidades de la materia, compartidas por sus docentes</li>}
         </ul>
-        {/* Las señales van aparte para no desalinear la fila de unidades. */}
-        {o.unidades.some((u) => senalUnidad(u)) && (
-          <ul className="mt-2 space-y-0.5 text-xs text-warning-foreground">
-            {o.unidades.filter((u) => senalUnidad(u)).map((u) => <li key={u.id}>{u.nombre}: {senalUnidad(u)}</li>)}
-          </ul>
-        )}
       </section>
 
       <section aria-labelledby="materia-listas" className="mt-8">
-        <h3 id="materia-listas" className="text-sm font-semibold text-foreground">Listas sin captura completa</h3>
+        <h3 id="materia-listas" className="text-sm font-semibold text-foreground">Asistencias pendientes <span className="ml-1 text-xs font-normal text-muted-foreground">{listas.length}</span></h3>
         {listas.length ? (
           <ul className="mt-2 divide-y divide-border border-y border-border text-[0.8125rem]">
             {listas.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0">
-                  <span className="text-foreground first-letter:uppercase">{fechaCorta(c.fecha)}, {c.horaInicio}</span>
-                  <span className={cn('block text-xs', estadoClase(c.estado).texto)}>{c.estado === 'CAPTURA_PARCIAL' ? `Captura parcial (${c.registros} de ${c.alumnos})` : estadoClase(c.estado).label} · {haceTiempo(c.fecha)}</span>
-                </span>
-                <Link className={`${linkClass} text-xs`} to={j.toDesde('/jefe-carrera/horarios', { fecha: c.fecha, clase: c.id, modalidad: c.grupo.modalidad === 'MIXTO' ? 'MIXTO' : undefined })}>Ver clase</Link>
+              <li key={c.id} className="materia-unidad">
+                <span>{fechaCorta(c.fecha)} · {c.horaInicio}</span>
+                <span className={cn('text-xs', estadoClase(c.estado).texto)}>{c.estado === 'CAPTURA_PARCIAL' ? `Parcial · ${c.registros}/${c.alumnos}` : estadoClase(c.estado).label}</span>
+                <Link className={cn(linkClass, 'text-right text-xs')} to={j.toDesde('/jefe-carrera/horarios', { fecha: c.fecha, clase: c.id, modalidad: c.grupo.modalidad === 'MIXTO' ? 'MIXTO' : undefined })}>Ver clase</Link>
               </li>
             ))}
           </ul>
-        ) : <p className="mt-2 border-y border-border py-3 text-[0.8125rem] text-muted-foreground">Sin listas pendientes de esta materia en el grupo.</p>}
+        ) : <p className="mt-2 border-y border-border py-3 text-[0.8125rem] text-muted-foreground">Sin pendientes</p>}
       </section>
     </>
   )
@@ -201,7 +190,7 @@ function Alumnos({ j, o, estado }) {
   if (!reporte) return <div className="mt-6 h-24 animate-pulse rounded-[var(--radius-item)] bg-muted motion-reduce:animate-none" aria-busy="true" />
   const alumnos = new Map()
   ;(reporte.rows ?? []).forEach((row) => alumnos.set(row.alumno.id, [...(alumnos.get(row.alumno.id) ?? []), row]))
-  if (!alumnos.size) return <Vacio titulo="Sin inscripciones aceptadas">Ningún alumno tiene esta materia aceptada en el grupo.</Vacio>
+  if (!alumnos.size) return <Vacio titulo="Sin alumnos inscritos" />
 
   return (
     <div role="region" tabIndex={0} aria-label={`Alumnos de ${o.materia.nombre}, grupo ${o.grupo.nombre}`} className="mt-6 overflow-x-auto rounded-[var(--radius-item)] border border-border bg-card focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/40">
@@ -209,10 +198,10 @@ function Alumnos({ j, o, estado }) {
         <thead>
           <tr className="border-b border-border bg-background text-left text-xs text-muted-foreground">
             <th scope="col" className="px-4 py-2.5 font-medium">Alumno</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">Semestre</th>
+            <th scope="col" className="px-4 py-2.5 font-medium">Control</th>
             <th scope="col" className="px-4 py-2.5 text-right font-medium">Promedio</th>
             <th scope="col" className="px-4 py-2.5 font-medium">Asistencia</th>
-            <th scope="col" className="px-4 py-2.5 font-medium">Señales</th>
+            <th scope="col" className="px-4 py-2.5 font-medium">Riesgo</th>
           </tr>
         </thead>
         <tbody>
@@ -223,12 +212,11 @@ function Alumnos({ j, o, estado }) {
               <tr key={id} className="border-b border-border align-top last:border-b-0">
                 <th scope="row" className="px-4 py-2.5 text-left font-medium">
                   <Link className={cn(linkClass, 'text-foreground')} to={j.toDesde(`/jefe-carrera/grupos/${o.grupo.id}`, { tab: 'alumnos', alumno: id })}>{alumno.nombre}</Link>
-                  <span className="block text-xs font-normal tabular-nums text-muted-foreground">{alumno.numeroControl}</span>
                 </th>
-                <td className="px-4 py-2.5 text-muted-foreground">{alumno.semestre ? semestreTexto(alumno.semestre) : '—'}</td>
-                <td className="px-4 py-2.5 text-right"><Promedio r={r} /></td>
-                <td className="px-4 py-2.5 text-muted-foreground">{r.asistencia.porcentaje == null ? 'Sin registros' : `${r.asistencia.porcentaje} % · ${r.asistencia.faltas} F · ${r.asistencia.retardos} R · ${r.asistencia.justificadas} J`}</td>
-                <td className="px-4 py-2.5 text-xs">{r.motivos.length ? <span className="text-warning-foreground">{r.motivos.map((m) => MOTIVOS_RIESGO[m] ?? m).join(' · ')}</span> : <span className="text-muted-foreground">Sin señales detectadas</span>}</td>
+                <td className="px-4 py-2.5 text-muted-foreground">{alumno.numeroControl ?? '—'}</td>
+                <td className="px-4 py-2.5 text-right"><Promedio r={r} compacto /></td>
+                <td className="px-4 py-2.5 text-muted-foreground">{r.asistencia.porcentaje == null ? 'Sin registros' : `${r.asistencia.porcentaje} %`}</td>
+                <td className="px-4 py-2.5 text-xs">{r.motivos.length ? <span className="text-destructive-foreground" title={r.motivos.map((m) => MOTIVOS_RIESGO[m] ?? m).join(' · ')}>{r.motivos.map((m) => ({ CALIFICACION_BAJA: 'Reprobado', ASISTENCIA: 'Faltas', ENTREGAS: 'Entregas' })[m] ?? m).join(' · ')}</span> : <span className="text-muted-foreground">—</span>}</td>
               </tr>
             )
           })}

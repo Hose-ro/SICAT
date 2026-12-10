@@ -35,7 +35,13 @@ export async function mockApi(page,role='ALUMNO') {
   else if(p==='/carreras')data=[materia.carrera]
   else if(p==='/usuarios')data=[docente]
   else if(p==='/aulas')data=[{id:1,nombre:'Aula 1'}]
+  else if(p==='/academias/1')data={id:1,nombre:'Academia de Sistemas',activo:true,docentes:[{id:docente.id,nombre:docente.nombre,email:'docente@sicat.test',avatar:null}],materias:[materia]}
   else if(p==='/grupos/catalogo'||p==='/grupos')data=[grupo]
+  else if(p==='/grupos/1')data={
+   ...grupo,modalidad:'ESCOLARIZADO',activo:true,
+   alumnos:[{id:1,nombre:'Ana Prueba',numeroControl:'225Q0103',email:'ana@sicat.test',sexo:'MUJER',activadoAt:'2026-09-01T06:00:00.000Z'}],
+   materias:[{...materia,dias:horario.dias,horaInicio:horario.horaInicio,horaFin:horario.horaFin,docente,aula:horario.aula}],
+  }
   else if(p==='/clases/docente/panel'){
    const clase={...horario,horarioId:1,estado:finalized?'FINALIZADA':'EN_CURSO',sesion:{id:10,activa:!finalized},unidadActiva:{id:1,nombre:'Unidad 1'}}
    data={clasesHoy:[clase],claseActual:clase}

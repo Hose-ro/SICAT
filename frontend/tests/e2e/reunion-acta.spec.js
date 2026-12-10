@@ -26,6 +26,7 @@ test.describe('acta de reunión de academia', () => {
     await form.getByLabel('Hora de inicio').fill('13:00')
     await form.getByLabel('Lugar').fill('Sala audiovisual')
     await form.getByLabel('Academia').fill('Academia de Sistemas')
+    await form.getByLabel('Punto 1', { exact: true }).fill('Avance programático por materia')
     await form.getByLabel('Invitar a docentes de otras carreras').fill('Rosa')
     await form.getByRole('button', { name: 'Invitar' }).click()
     await expect(form.getByText('Invitados (1)')).toBeVisible()
@@ -40,12 +41,12 @@ test.describe('acta de reunión de academia', () => {
     await expect(form).toBeHidden()
 
     const post = requests.find((r) => r.method === 'POST' && r.path === '/reuniones')
-    expect(post.body).toMatchObject({ academia: 'Academia de Sistemas', presidenteId: 1, secretarioId: 70 })
+    expect(post.body).toMatchObject({ academia: 'Academia de Sistemas', presidenteId: 1, secretarioId: 70, puntos: ['Avance programático por materia'] })
     expect(post.body.convocados).toContain(70)
 
-    const tarjeta = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Reunión ordinaria de academia' }) })
+    const tarjeta = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Revisión de retícula' }) })
     await tarjeta.getByRole('button', { name: 'Ver acta' }).click()
-    const visor = page.getByRole('dialog', { name: /Acta: Reunión ordinaria de academia/ })
+    const visor = page.getByRole('dialog', { name: 'Acta: Revisión de retícula' })
     const acta = visor.getByRole('article')
     await expect(acta.getByText('INSTITUTO TECNOLÓGICO SUPERIOR DE COSAMALOAPAN', { exact: true })).toBeVisible()
     await expect(acta.getByText('Acta Ordinaria No. _____')).toBeVisible()
@@ -54,12 +55,15 @@ test.describe('acta de reunión de academia', () => {
     }
     await expect(acta.getByRole('cell', { name: 'Avance programático por materia' })).toBeVisible()
     await expect(acta.getByRole('cell', { name: 'Laura Méndez' })).toBeVisible()
+    const mesa = acta.getByRole('row', { name: 'Persona de prueba Rosa Externa' })
+    await expect(mesa.getByRole('cell', { name: 'Persona de prueba' })).toBeVisible()
+    await expect(mesa.getByRole('cell', { name: 'Rosa Externa' })).toBeVisible()
     expect(await axe(page)).toEqual([])
     await page.screenshot({ path: 'audit/jefatura-reunion-acta-visor-1440.png' })
 
     const pdf = page.waitForEvent('download')
     await visor.getByRole('button', { name: 'Descargar PDF' }).click()
-    expect((await pdf).suggestedFilename()).toMatch(/^Acta Reunión ordinaria de academia \d{4}-\d{2}-\d{2}\.pdf$/)
+    expect((await pdf).suggestedFilename()).toBe(`Acta Revisión de retícula ${post.body.fecha}.pdf`)
     const word = page.waitForEvent('download')
     await visor.getByRole('button', { name: 'Descargar Word' }).click()
     const docx = await word

@@ -155,7 +155,7 @@ test('una sola celda: la calculada es la sugerencia y se puede volver a ella', a
  await user.click(screen.getByRole('button', { name: 'Guardar todo' }))
  expect(api.patch).toHaveBeenCalledWith('/calificaciones/manual/lote', {
   materiaId: 410, grupoId: undefined,
-  calificaciones: [{ alumnoId: 1, unidadId: 1, calificacionManual: null, observacion: '' }],
+  calificaciones: [{ alumnoId: 1, unidadId: 1, calificacionManual: null, observacion: '', puntosExtra: null }],
  }, { params: {} })
 })
 
@@ -315,7 +315,7 @@ test('la vista por alumno muestra una fila por alumno, una columna por unidad y 
 
  api.patch.mockResolvedValueOnce({ data: reporte(80, 20, dosUnidades()) })
  await user.click(screen.getByRole('button', { name: 'Guardar todo' }))
- expect(api.patch.mock.calls[0][1].calificaciones).toEqual([{ alumnoId: 1, unidadId: 2, calificacionManual: 100, observacion: '' }])
+ expect(api.patch.mock.calls[0][1].calificaciones).toEqual([{ alumnoId: 1, unidadId: 2, calificacionManual: 100, observacion: '', puntosExtra: null }])
 })
 
 test('la lista arranca en la unidad abierta y muestra las demás sin recargar ni perder lo capturado', async () => {

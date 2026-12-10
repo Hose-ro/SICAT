@@ -1,12 +1,12 @@
 /**
  * Cierre de periodo contra PostgreSQL real. Cerrar toca TODOS los grupos y
  * alumnos activos, así que corre en una base propia (`sicat_cierre_e2e`) que
- * se borra y se recrea con el esquema actual en cada corrida; la base de trabajo no se toca.
+ * se borra y se recrea con las migraciones en cada corrida; la base de trabajo no se toca.
  *
  *   npm run test:cierre
  */
 import 'dotenv/config';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { ConflictException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
@@ -60,12 +60,7 @@ describe('Cierre de periodo (PostgreSQL real)', () => {
     );
     await servidor.$executeRawUnsafe(`CREATE DATABASE "${nombre}"`);
     await servidor.$disconnect();
-    // db push y no migrate deploy: el historial no se aplica sobre una base vacía
-    // (20260320120000 usa un valor de enum en la misma transacción que lo crea).
-    execSync('npx prisma db push --skip-generate', {
-      env: process.env,
-      stdio: 'ignore',
-    });
+    execFileSync('npm', ['run', 'prisma:migrate:deploy'], { env: process.env });
     fijarPeriodoVigente(null);
     prisma = new PrismaService();
     await prisma.$connect();

@@ -36,8 +36,8 @@ test.describe.serial('tareas: permisos y archivos con la API real', () => {
   test('el alumno inscrito ve la tarea y descarga el adjunto desde la interfaz', async ({ page }) => {
     await login(page, USERS.alumno)
     await page.goto('/tareas')
-    const tarjeta = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'E2E Tarea con guía' }) })
-    await tarjeta.getByRole('link', { name: /Entregar tarea|Consultar tarea/ }).click()
+    const pendientes = page.getByRole('list', { name: 'Por hacer' })
+    await pendientes.getByRole('link', { name: /^E2E Tarea con guía/ }).click()
     await expect(page).toHaveURL(new RegExp(`/alumno/tareas/${tarea.id}`))
     const enlace = page.getByRole('link', { name: /guia\.pdf/ }).first()
     await expect(enlace).toBeVisible()

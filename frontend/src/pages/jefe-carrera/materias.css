@@ -1,0 +1,32 @@
+.materia-encabezado { margin-top: 22px; }
+.materia-encabezado-fila { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.materia-identidad { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.materia-grupo-selector { width: 170px; max-width: 100%; }
+.materia-acciones { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.materia-acciones .sicat-button { min-height: 40px; font-size: .8125rem; }
+.materia-horario { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; font-size: .75rem; color: var(--muted-foreground); }
+.materia-horario svg { width: 14px; height: 14px; flex-shrink: 0; margin-top: 2px; }
+.materia-senales { display: flex; flex-wrap: wrap; gap: 10px 24px; padding-block: 20px; border-bottom: 1px solid var(--border); font-size: .8125rem; }
+.materia-senales:empty { display: none; }
+.materia-senales > li, .materia-pendiente { color: oklch(var(--tono-tinta-l) var(--c) var(--h)); }
+.materia-senales strong { font-weight: 600; margin-right: 3px; font-variant-numeric: tabular-nums; }
+.materia-unidad { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(60px, auto); align-items: center; gap: 12px; padding-block: 14px; border-bottom: 1px solid var(--border); font-size: .8125rem; }
+.materia-unidad-estado { font-size: .75rem; }
+.materia-unidad-estado svg { display: inline; width: 14px; height: 14px; margin-right: 5px; }
+.materias-consulta .consulta-semestre { display: block; }
+.materias-consulta .consulta-semestre-titulo { margin-bottom: 14px; padding-top: 0; }
+.materias-consulta .materia-fila { grid-template-columns: minmax(0, 1fr); padding-block: 16px; }
+.materia-ofertas-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.materias-consulta .consulta-ofertas { display: grid; width: 100%; gap: 8px; }
+.materias-consulta .consulta-oferta { display: flex; flex-wrap: wrap; width: 100%; gap: 6px 12px; padding: 0; border: 0; border-radius: 4px; background: transparent; min-height: 30px; }
+.materias-consulta .consulta-oferta b, .materias-consulta .consulta-oferta > span:first-of-type { color: var(--muted-foreground); font-size: .75rem; }
+.materias-consulta .materia-oferta-docente { margin-right: auto; color: var(--muted-foreground); font-size: .75rem; }
+.materias-consulta .materia-pendiente { font-size: .75rem; }
+.materias-consulta .materia-pendiente:empty { display: none; }
+@media (max-width: 639px) {
+  .materia-identidad { width: 100%; }
+  .materia-acciones { width: 100%; }
+  .materia-acciones .sicat-button { min-height: 44px; padding-inline: 10px; }
+  .materia-unidad { gap: 8px; }
+  .materia-ofertas-fila { align-items: flex-start; }
+}

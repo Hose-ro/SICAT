@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { USERS, api, login, materiaE2E } from './helpers.js'
 
-// El horario del colega es los lunes: se usa el lunes anterior a hoy para que
+// El horario del docente es los lunes: se usa el lunes anterior a hoy para que
 // la clase ya haya ocurrido y se pueda registrar como atrasada.
 function lunesAnterior() {
   const fecha = new Date()
@@ -12,11 +12,11 @@ function lunesAnterior() {
 }
 
 test('el ranking de faltas se muestra plegado y se despliega al pulsarlo', async ({ page }) => {
-  await login(page, USERS.colega)
-  const materia = await materiaE2E(page)
+  await login(page, USERS.ranking)
+  const materia = await materiaE2E(page, 'E2E-RANKING')
   const { horarios } = await (await api(page).get('/horarios/mis-horarios')).json()
   const horario = horarios.find((h) => h.materiaId === materia.id)
-  expect(horario, 'el colega debe tener horario en la materia E2E').toBeTruthy()
+  expect(horario, 'el docente debe tener horario en la materia del ranking').toBeTruthy()
 
   // Sin una unidad iniciada no se puede capturar asistencia.
   const unidad = await api(page).patch(`/unidades/${materia.unidades[0].id}/iniciar`)

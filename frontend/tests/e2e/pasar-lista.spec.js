@@ -91,7 +91,7 @@ test('sin señal la lista queda en cola y se envía sola al volver la conexión'
 
   sinRed = false
   await page.evaluate(() => window.dispatchEvent(new Event('online')))
-  await expect(page.getByText('Se envió la lista de Programación Orientada a Objetos que quedó pendiente.')).toBeVisible()
+  await expect(page.getByText('Se envió la lista de asistencia de Programación Orientada a Objetos que quedó pendiente.')).toBeVisible()
   expect(enviados).toEqual([{ claseSesionId: 10, registros: [{ alumnoId: 100, estado: 'ASISTENCIA' }, { alumnoId: 101, estado: 'ASISTENCIA' }] }])
   expect(await page.evaluate(() => localStorage.getItem('sicat:pase-lista-cola'))).toBeNull()
 })

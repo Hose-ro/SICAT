@@ -7,8 +7,9 @@ import { defineConfig } from '@playwright/test'
  *
  *   npm run test:e2e:real
  *
- * Requiere `backend/.env` con DATABASE_URL apuntando a una BD de desarrollo:
- * el fixture crea y borra usuarios `e2e.*`, una carrera `E2E` y su materia.
+ * Aplica las migraciones en una base PostgreSQL desechable y apunta DATABASE_URL
+ * y DIRECT_URL a ella antes de ejecutar la suite desde `frontend`. Las pruebas
+ * crean datos de ejemplo y modifican los calendarios de esa base.
  */
 export const API = 'http://127.0.0.1:3001'
 export const WEB = 'http://127.0.0.1:4177'

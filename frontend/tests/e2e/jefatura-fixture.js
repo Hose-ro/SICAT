@@ -272,7 +272,20 @@ export async function mockJefatura(page, { seguimientos = [], ajustarResumen = (
     else if (p === '/reuniones' && req.method() === 'GET') data = reuniones
     else if (p === '/reuniones' && req.method() === 'POST') {
       const body = req.postDataJSON()
-      data = { ...datosActa, ...body, id: 99, carrera, creadaPor: null, estado: 'PROGRAMADA', observaciones: null, puntos: body.puntos.map((descripcion, i) => ({ id: 900 + i, orden: i + 1, descripcion })), acuerdos: [], convocados: [...docentes, docenteExterno].filter((d) => body.convocados.includes(d.id)).map((d) => convocado(d)), asistencia: { convocados: body.convocados.length, asistieron: 0, registrada: false } }
+      const creadaPor = { id: 1, nombre: 'Persona de prueba' }
+      const candidatos = [creadaPor, ...docentes, docenteExterno]
+      const integranteMesa = (id) => {
+        const persona = candidatos.find((d) => d.id === id)
+        return persona ? { id: persona.id, nombre: persona.nombre } : null
+      }
+      data = {
+        ...datosActa, ...body, id: 99, carrera, creadaPor, estado: 'PROGRAMADA', observaciones: null,
+        presidente: integranteMesa(body.presidenteId), secretario: integranteMesa(body.secretarioId),
+        puntos: body.puntos.map((descripcion, i) => ({ id: 900 + i, orden: i + 1, descripcion })),
+        acuerdos: [],
+        convocados: [...docentes, docenteExterno].filter((d) => body.convocados.includes(d.id)).map((d) => convocado(d)),
+        asistencia: { convocados: body.convocados.length, asistieron: 0, registrada: false },
+      }
       reuniones.unshift(data)
     } else if (/^\/reuniones\/\d+\/acta$/.test(p)) {
       const body = req.postDataJSON()
