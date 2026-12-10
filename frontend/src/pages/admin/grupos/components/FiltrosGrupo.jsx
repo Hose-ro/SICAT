@@ -30,7 +30,7 @@ export default function FiltrosGrupo() {
         ))}
       </select>
 
-      {sinCarreras && <p role="alert" className="text-xs text-destructive-foreground">No se pudieron cargar las carreras. Recarga la página para filtrar por carrera.</p>}
+      {sinCarreras && <p role="alert" className="order-last basis-full text-xs text-destructive-foreground">No se pudieron cargar las carreras. Recarga la página para filtrar por carrera.</p>}
 
       <select aria-label="Semestre"
         value={filtros.semestre ?? ''}

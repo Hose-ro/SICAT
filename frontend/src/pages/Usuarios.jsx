@@ -648,7 +648,7 @@ export default function Usuarios() {
           placeholder="Nombre, número de control o correo"
           value={filtroNombre}
           onChange={(e) => setFiltroNombre(e.target.value)}
-          className="w-full rounded-xl border border-border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
+          className="w-full rounded-xl border border-border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-80"
         />
         <select aria-label="Carrera"
           value={filtroCarrera}
@@ -729,7 +729,7 @@ export default function Usuarios() {
                   {u.numeroControl || u.username || u.email || '—'}
                 </p>
               </div>
-              <span className={`shrink-0 text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
+              <span className={`shrink-0 text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
             </label>
           ) : (
             <SwipeableRow key={u.id} actions={accionesMovil(u)} onTap={() => abrirDetalle(u)}>
@@ -744,7 +744,7 @@ export default function Usuarios() {
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${getAccountStatus(u).className}`}>
                     {getAccountStatus(u).label}
                   </span>
@@ -807,7 +807,7 @@ export default function Usuarios() {
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{u.numeroControl || u.username || u.email || '—'}</td>
                 <td className="px-4 py-3">
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
                 </td>
                 <td className="px-4 py-3">
                     <span className={`text-xs px-2 py-1 rounded-full font-medium ${getAccountStatus(u).className}`}>
@@ -958,7 +958,7 @@ export default function Usuarios() {
           const u = detailModal.user
           const rows = [
             { label: 'Nombre', value: u.nombre },
-            { label: 'Rol', value: <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span> },
+            { label: 'Rol', value: <span className={`text-xs px-2 py-1 rounded-full font-medium whitespace-nowrap ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span> },
             { label: 'Estado', value: <span className={`text-xs px-2 py-1 rounded-full font-medium ${u.activo ? "bg-success/18 text-success-foreground" : "bg-muted text-muted-foreground"}`}>{u.activo ? 'Activo' : 'Inactivo'}</span> },
             { label: 'Correo', value: u.email || '—' },
             {
