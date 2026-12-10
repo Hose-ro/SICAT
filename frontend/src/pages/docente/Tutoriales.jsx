@@ -22,6 +22,7 @@ const DOCENTE = [
   { id: '12', titulo: 'Justificantes', detalle: 'Revisa las faltas que tus alumnos justifican', duracion: '0:22' },
   { id: '13', titulo: 'Reuniones de academia', detalle: 'Convocatorias y actas', duracion: '0:24' },
   { id: '14', titulo: 'Notificaciones y Mi perfil', detalle: 'Campana, perfil, modo oscuro y guía', duracion: '0:44' },
+  { id: '15', titulo: 'Novedades de diciembre', detalle: 'Tutoría de grupo, historial de cambios y evaluación docente', duracion: '1:44' },
 ]
 
 const ALUMNO = [
@@ -32,6 +33,7 @@ const ALUMNO = [
   { id: '03', titulo: 'Tareas', detalle: 'Consulta y entrega tus actividades', duracion: '0:32' },
   { id: '04', titulo: 'Calificaciones y horario', detalle: 'Calificaciones por unidad, horario e historial', duracion: '0:27' },
   { id: '05', titulo: 'Notificaciones y perfil', detalle: 'Campana, Mi perfil y avisos en tu teléfono', duracion: '0:35' },
+  { id: '06', titulo: 'Novedades de diciembre', detalle: 'Evaluación docente, Mis materias y tu calendario', duracion: '1:25' },
 ]
 
 const JEFE = [
@@ -46,15 +48,28 @@ const JEFE = [
   { id: '07', titulo: 'Reuniones de academia', detalle: 'Programar, convocar y levantar el acta', duracion: '0:43' },
   { id: '08', titulo: 'Informes', detalle: 'El informe del periodo en tres pasos', duracion: '0:32' },
   { id: '09', titulo: 'Y además', detalle: 'Periodos anteriores y tu cuenta', duracion: '0:30' },
+  { id: '10', titulo: 'Novedades de diciembre', detalle: 'Dos pasos, evaluación docente, tutorías e historial de cambios', duracion: '2:04' },
 ]
 
-/** Video tutoriales del docente, del alumno o del jefe de carrera: el completo y uno por módulo (?modulo=NN). */
+const ADMIN = [
+  { id: 'completo', titulo: 'Tutorial completo', detalle: 'Todos los módulos, de principio a fin', duracion: '4:54' },
+  { id: '00', titulo: 'Introducción y acceso', detalle: 'Inicio de sesión y verificación en dos pasos', duracion: '0:46' },
+  { id: '01', titulo: 'Inicio', detalle: 'Los pendientes del periodo', duracion: '0:17' },
+  { id: '02', titulo: 'Usuarios y accesos', detalle: 'Cuentas, ficha, historial y códigos de acceso', duracion: '1:07' },
+  { id: '03', titulo: 'Grupos y alumnos', detalle: 'Listas, importar de Excel y códigos de activación', duracion: '0:31' },
+  { id: '04', titulo: 'Horarios', detalle: 'Bloques por docente o por grupo', duracion: '0:25' },
+  { id: '05', titulo: 'Calendario escolar', detalle: 'Fechas del periodo y días sin clases', duracion: '0:28' },
+  { id: '06', titulo: 'Cierre de periodo', detalle: 'Archivar el semestre y abrir el siguiente', duracion: '0:34' },
+  { id: '07', titulo: 'Catálogos', detalle: 'Carreras, materias, academias y aulas', duracion: '0:46' },
+]
+
+/** Video tutoriales de cada rol (docente, alumno, jefe de carrera y Administración): el completo y uno por módulo (?modulo=NN). */
 export default function Tutoriales() {
   const [params, setParams] = useSearchParams()
   const rol = useAuthStore((s) => s.user?.rol)
-  const clave = rol === 'ALUMNO' ? 'alumno' : rol === 'JEFE_CARRERA' ? 'jefe' : 'docente'
+  const clave = { ALUMNO: 'alumno', JEFE_CARRERA: 'jefe', ADMIN: 'admin' }[rol] ?? 'docente'
   const BASE = `/tutoriales/${clave}`
-  const MODULOS = { alumno: ALUMNO, jefe: JEFE, docente: DOCENTE }[clave]
+  const MODULOS = { alumno: ALUMNO, jefe: JEFE, admin: ADMIN, docente: DOCENTE }[clave]
   const actual = MODULOS.find((m) => m.id === params.get('modulo')) ?? MODULOS[0]
 
   return (

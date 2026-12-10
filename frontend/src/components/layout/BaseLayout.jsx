@@ -340,11 +340,11 @@ export function BaseLayout({ children }) {
             <span className="sidebar__pw-label">Cómo funciona SICAT</span>
           </Button>
 
-          {(esDocente || role === 'ALUMNO' || role === 'JEFE_CARRERA') && (
+          {role && (
             <Button variant="ghost"
               type="button"
               className="sidebar__pw-btn" aria-label="Video tutoriales" title="Video tutoriales"
-              onClick={() => { setMobileOpen(false); navigate(esDocente ? '/docente/tutoriales' : role === 'ALUMNO' ? '/alumno/tutoriales' : '/jefe-carrera/tutoriales') }}
+              onClick={() => { setMobileOpen(false); navigate({ DOCENTE: '/docente/tutoriales', ALUMNO: '/alumno/tutoriales', JEFE_CARRERA: '/jefe-carrera/tutoriales', ADMIN: '/admin/tutoriales' }[role]) }}
             >
               <PlayCircle className="sidebar__pw-icon" aria-hidden="true" />
               <span className="sidebar__pw-label">Video tutoriales</span>

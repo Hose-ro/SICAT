@@ -319,6 +319,7 @@ function App() {
               <Route path="/admin/aulas" element={<AulasPage />} />
               <Route path="/admin/grupos" element={<GruposPage />} />
               <Route path="/admin/grupos/:id" element={<GrupoDetalle />} />
+              <Route path="/admin/tutoriales" element={<Tutoriales />} />
             </Route>
           </Route>
         </Routes>

@@ -45,7 +45,8 @@ function Aplicacion({ j }) {
   const [estado, setEstado] = useState({ cargando: true, datos: null, error: '' })
   const [form, setForm] = useState(null)
   const [guardando, setGuardando] = useState(false)
-  const llave = { carreraId: j.carreraId, periodo: j.periodo }
+  // La carrera llega de la URL como texto; el cuerpo del PUT la valida como entero.
+  const llave = { carreraId: Number(j.carreraId), periodo: j.periodo }
 
   useEffect(() => {
     let vigente = true
