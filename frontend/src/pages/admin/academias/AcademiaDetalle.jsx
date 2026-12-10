@@ -18,12 +18,9 @@ export default function AcademiaDetalle() {
 
   useEffect(() => { seleccionarAcademia(Number(id)) }, [id, seleccionarAcademia])
 
-  if (loading && !academiaActiva) {
-    return <p className="text-sm text-muted-foreground p-6">Cargando...</p>
-  }
-
-  if (!academiaActiva) {
-    return <p className="text-sm text-muted-foreground p-6">Academia no encontrada.</p>
+  // Al pasar de una academia a otra, el store aún guarda la anterior: no se muestra.
+  if (academiaActiva?.id !== Number(id)) {
+    return <p role="status" className="text-sm text-muted-foreground p-6">{!loading && error ? 'Academia no encontrada.' : 'Cargando...'}</p>
   }
 
   return (
@@ -37,7 +34,7 @@ export default function AcademiaDetalle() {
           ←
         </Button>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">{academiaActiva.nombre}</h1>
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{academiaActiva.nombre}</h1>
           {academiaActiva.descripcion && (
             <p className="text-sm text-muted-foreground">{academiaActiva.descripcion}</p>
           )}

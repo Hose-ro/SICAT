@@ -42,12 +42,9 @@ export default function GrupoDetalle() {
     }
   }
 
-  if (loading && !grupoActivo) {
-    return <p className="text-sm text-muted-foreground p-6">Cargando...</p>
-  }
-
-  if (!grupoActivo) {
-    return <p className="text-sm text-muted-foreground p-6">Grupo no encontrado.</p>
+  // Al pasar de un grupo a otro, el store aún guarda el anterior: no se muestra.
+  if (grupoActivo?.id !== Number(id)) {
+    return <p role="status" className="text-sm text-muted-foreground p-6">{!loading && error ? 'Grupo no encontrado.' : 'Cargando...'}</p>
   }
 
   const tabs = [
@@ -68,7 +65,7 @@ export default function GrupoDetalle() {
         </Button>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-primary-ink sm:text-3xl">{grupoActivo.nombre}</h1>
+            <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">{grupoActivo.nombre}</h1>
             <span className="text-sm bg-accent text-primary-ink px-2.5 py-1 rounded-full font-medium">
               Sem. {grupoActivo.semestre}
             </span>

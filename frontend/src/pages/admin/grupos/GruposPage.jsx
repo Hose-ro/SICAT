@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import PageHeader from '@/components/PageHeader'
 import Modal from '@/components/Modal'
 import { useEffect, useState } from 'react'
 import { useGrupoStore } from '../../../store/grupoStore'
@@ -54,17 +55,10 @@ export default function GruposPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Grupos</h1>
-        </div>
-        <Button variant="default"
-          onClick={() => setModalCrear(true)}
-          className="px-4 py-2 text-sm font-medium"
-        >
-          + Crear grupo
-        </Button>
-      </div>
+      <PageHeader
+        title="Grupos"
+        action={<Button variant="default" onClick={() => setModalCrear(true)} className="px-4 py-2 text-sm font-medium">+ Crear grupo</Button>}
+      />
 
       {/* Filtros */}
       <FiltrosGrupo />

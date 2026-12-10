@@ -20,7 +20,7 @@ export default function TarjetaMateria({
       {horario.grupo && <p className="truncate text-xs">{horario.grupo.nombre}</p>}
       {horario.aula && <p className="truncate text-xs">{horario.aula.nombre}</p>}
       {modoEdicion && (
-        <span className="absolute right-1 top-1 text-xs opacity-0 transition-opacity group-hover:opacity-100">
+        <span aria-hidden="true" className="absolute right-1 top-1 text-xs opacity-60 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           ✏️
         </span>
       )}

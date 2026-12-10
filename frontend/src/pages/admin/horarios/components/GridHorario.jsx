@@ -158,7 +158,7 @@ export default function GridHorario({
                     className="group min-h-[48px] border-l border-t border-border  hover:bg-accent"
                     style={{ gridRow: rowIdx + 1, gridColumn: diaIdx + 2 }}
                   >
-                    <span className="text-sm font-medium text-primary-ink opacity-0 transition group-hover:opacity-100">
+                    <span aria-hidden="true" className="text-sm font-medium text-primary-ink opacity-40 transition group-hover:opacity-100 group-focus-visible:opacity-100">
                       +
                     </span>
                   </Button>

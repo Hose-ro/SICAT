@@ -561,7 +561,7 @@ function MateriasGestion() {
             </div>
           )}
           <div className="rounded-xl border border-border bg-accent px-3 py-2 text-xs text-primary-ink">
-            El horario, docente, aula y grupo se asignan después desde el módulo <strong>Gestión de Horarios</strong>.
+            El horario, docente, aula y grupo se asignan después desde <strong>Horarios</strong>.
           </div>
           {error && <p role="alert" className="text-destructive-foreground text-xs">{error}</p>}
           <div className="flex gap-2">

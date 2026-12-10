@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import PageHeader from '@/components/PageHeader'
 import Modal from '@/components/Modal'
 import { useId, useEffect, useState } from 'react'
 import api from '../../../api/axios'
@@ -135,11 +136,7 @@ export default function AulasPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-primary-ink sm:text-3xl">Aulas</h1>
-        <p className="text-sm text-muted-foreground">
-        </p>
-      </div>
+      <PageHeader title="Aulas" />
 
       {error && (
         <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/45 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">

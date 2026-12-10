@@ -34,7 +34,7 @@ export default function FormCrearGrupo({ open, onClose }) {
       setPreview(null)
       setError('')
       setStep('form')
-      api.get('/carreras').then((res) => setCarreras(res.data)).catch(() => {})
+      api.get('/carreras').then((res) => setCarreras(res.data)).catch(() => setError('No se pudieron cargar las carreras. Cierra y vuelve a abrir esta ventana.'))
     }
   }, [open])
 

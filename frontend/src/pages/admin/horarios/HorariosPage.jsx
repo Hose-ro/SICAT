@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import PageHeader from '@/components/PageHeader'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useHorarioStore } from '../../../store/horarioStore'
@@ -96,16 +97,12 @@ export default function HorariosPage({ soloPropias = false }) {
 
   return (
     <div className="flex h-full flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
-      <div>
-        <h1 className="text-xl font-bold text-foreground sm:text-2xl">
-          {soloPropias ? 'Mi horario' : 'Gestión de Horarios'}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {soloPropias
-            ? 'Elige la materia y el grupo que vas a impartir. Si otro docente ya tiene esa materia en ese grupo, el sistema te avisa.'
-            : 'Programa los bloques por docente o grupo. El sistema valida los choques antes de guardar.'}
-        </p>
-      </div>
+      <PageHeader
+        title={soloPropias ? 'Mi horario' : 'Horarios'}
+        subtitle={soloPropias
+          ? 'Elige la materia y el grupo que vas a impartir. Si otro docente ya tiene esa materia en ese grupo, el sistema te avisa.'
+          : 'Programa los bloques por docente o grupo. El sistema valida los choques antes de guardar.'}
+      />
 
       {error && (
         <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/45 bg-destructive/18 px-4 py-3 text-sm text-destructive-foreground">
@@ -118,12 +115,14 @@ export default function HorariosPage({ soloPropias = false }) {
         {!soloPropias && (
           <>
             <Button variant="ghost"
+              aria-pressed={modo === 'docente'}
               className={`rounded-lg border px-3 py-1.5 ${modo === 'docente' ? "border-border bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
               onClick={() => { setModo('docente'); setModoEdicion(false) }}
             >
               Vista por docente
             </Button>
             <Button variant="ghost"
+              aria-pressed={modo === 'grupo'}
               className={`rounded-lg border px-3 py-1.5 ${modo === 'grupo' ? "border-border bg-primary text-primary-foreground" : "border-border text-muted-foreground"}`}
               onClick={() => { setModo('grupo'); setModoEdicion(false) }}
             >

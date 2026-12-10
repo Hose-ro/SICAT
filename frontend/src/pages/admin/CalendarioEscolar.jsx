@@ -1,4 +1,4 @@
-import { CalendarDays } from 'lucide-react'
+import PageHeader from '@/components/PageHeader'
 import PeriodoEscolarCard from '../../components/PeriodoEscolarCard'
 import CalendarioClases from '../../components/CalendarioClases'
 
@@ -9,16 +9,7 @@ import CalendarioClases from '../../components/CalendarioClases'
 export default function CalendarioEscolar() {
   return (
     <div className="flex h-full flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
-      <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
-          <CalendarDays className="h-5 w-5" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-foreground sm:text-2xl">Calendario escolar</h1>
-          <p className="text-sm text-muted-foreground">
-          </p>
-        </div>
-      </div>
+      <PageHeader title="Calendario escolar" subtitle="Fechas del periodo y días sin clases para toda la institución." />
 
       <PeriodoEscolarCard editable />
 

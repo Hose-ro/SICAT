@@ -35,7 +35,7 @@ export default function ModalAgregarMaterias({ open, onClose, grupo }) {
         .then((res) =>
           setTodasMaterias(res.data.filter((m) => m.carreraId === grupo.carreraId))
         )
-        .catch(() => {})
+        .catch(() => setError('No se pudieron cargar las materias. Cierra y vuelve a abrir esta ventana.'))
       setSeleccionados([])
       setBusqueda('')
       setFiltroSemestre('')

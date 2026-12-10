@@ -633,6 +633,7 @@ export default function Usuarios() {
         {FILTROS_ROL.map(([r, texto]) => (
           <Button variant="ghost"
             key={r}
+            aria-pressed={rolConsultado === r}
             onClick={() => { setFiltroRol(r); if (filtrarPendientes) setSearchParams({}) }}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${rolConsultado === r ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border hover:border-border"}`}
           >

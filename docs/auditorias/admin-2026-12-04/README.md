@@ -134,7 +134,7 @@ En móvil, tocar una fila abre el detalle, que no trae acciones. Desactivar, cam
 
 ## Correcciones aprobadas
 
-A1 a A7 se aprobaron y se corrigieron:
+Los doce puntos (A1 a A12) se aprobaron y se corrigieron:
 
 - **A1.** Las cuatro acciones de la tabla de Usuarios quedan siempre visibles (`Usuarios.jsx`).
 - **A2.** Usuarios y Materias muestran «Cargando…» y, si la consulta falla, un aviso con «Reintentar» en lugar de la lista vacía (`Usuarios.jsx`, `Materias.jsx`). Lo cubre la prueba `tests/materias-pausa.test.jsx`.
@@ -146,4 +146,8 @@ A1 a A7 se aprobaron y se corrigieron:
 - **A5.** Los avisos de error de Horarios, Grupos, detalle de grupo, Academias y Aulas tienen `role="alert"`, y su ✕ es un botón `ghost` con `aria-label="Cerrar aviso"`.
 - **A7.** El detalle del usuario trae las mismas acciones que el deslizamiento (Editar, Carreras, Aprobar, Desactivar, Código de acceso o Contraseña, Eliminar). Lo cubre `tests/usuarios-busqueda.test.jsx`.
 
-Quedan pendientes los P3 (A8–A12).
+- **A8.** Horarios, Calendario escolar, Grupos y Aulas usan `PageHeader`; el detalle de grupo y el de academia usan su mismo estilo de título. «Gestión de Horarios» pasa a «Horarios» y el Calendario tiene subtítulo.
+- **A9.** En modo edición, el «+» de las celdas vacías y el lápiz de los bloques se ven tenues siempre y completos con hover o foco.
+- **A10.** Los filtros de rol de Usuarios y «Vista por docente/grupo» de Horarios llevan `aria-pressed`.
+- **A11.** Si fallan las carreras, alumnos o materias en Grupos (filtros, crear grupo, asignar alumnos, agregar materias), se dice en pantalla en lugar de dejar el selector vacío.
+- **A12.** El detalle de grupo y el de academia muestran «Cargando…» hasta tener el que pide la dirección, y «no encontrado» si falla. Lo cubre `tests/grupo-detalle-carga.test.jsx`.

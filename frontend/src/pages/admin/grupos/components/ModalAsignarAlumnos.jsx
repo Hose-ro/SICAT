@@ -29,7 +29,7 @@ export default function ModalAsignarAlumnos({ open, onClose, grupo }) {
             )
           )
         )
-        .catch(() => {})
+        .catch(() => setError('No se pudieron cargar los alumnos. Cierra y vuelve a abrir esta ventana.'))
       setSeleccionados([])
       setBusqueda('')
       setError('')
