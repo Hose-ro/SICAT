@@ -52,11 +52,11 @@ const JEFE = [
 ]
 
 const ADMIN = [
-  { id: 'completo', titulo: 'Tutorial completo', detalle: 'Todos los módulos, de principio a fin', duracion: '4:54' },
+  { id: 'completo', titulo: 'Tutorial completo', detalle: 'Todos los módulos, de principio a fin', duracion: '4:56' },
   { id: '00', titulo: 'Introducción y acceso', detalle: 'Inicio de sesión y verificación en dos pasos', duracion: '0:46' },
   { id: '01', titulo: 'Inicio', detalle: 'Los pendientes del periodo', duracion: '0:17' },
-  { id: '02', titulo: 'Usuarios y accesos', detalle: 'Cuentas, ficha, historial y códigos de acceso', duracion: '1:07' },
-  { id: '03', titulo: 'Grupos y alumnos', detalle: 'Listas, importar de Excel y códigos de activación', duracion: '0:31' },
+  { id: '02', titulo: 'Usuarios y accesos', detalle: 'Cuentas, ficha, historial y códigos de acceso', duracion: '1:08' },
+  { id: '03', titulo: 'Grupos y alumnos', detalle: 'Listas, Excel, códigos de activación y aulas', duracion: '0:31' },
   { id: '04', titulo: 'Horarios', detalle: 'Bloques por docente o por grupo', duracion: '0:25' },
   { id: '05', titulo: 'Calendario escolar', detalle: 'Fechas del periodo y días sin clases', duracion: '0:28' },
   { id: '06', titulo: 'Cierre de periodo', detalle: 'Archivar el semestre y abrir el siguiente', duracion: '0:34' },
