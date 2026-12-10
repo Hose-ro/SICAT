@@ -10,8 +10,8 @@ import { confirmAction, notify } from '@/lib/feedback'
 import { activarPush, desactivarPush, pushActivo, pushSoportado } from '@/lib/push'
 import { TIPOS_FOTO, mensajeErrorFoto, prepararFotoPerfil } from '@/lib/fotoPerfil'
 import { useAuthStore } from '@/store/authStore'
+import { ROL_TEXTO } from '@/lib/roles'
 
-const ROL = { ADMIN: 'Administración', JEFE_CARRERA: 'Jefe de carrera', DOCENTE: 'Docente', ALUMNO: 'Alumno' }
 const CAMPO = 'w-full rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive sm:text-sm'
 const TARJETA = 'rounded-[var(--radius-card)] border border-border bg-card p-5 sm:p-6'
 
@@ -176,7 +176,7 @@ export default function MiPerfil() {
       <header>
         <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">Mi perfil</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          {[ROL[perfil.rol] ?? perfil.rol, identificador].filter(Boolean).join(' · ')}
+          {[ROL_TEXTO[perfil.rol] ?? perfil.rol, identificador].filter(Boolean).join(' · ')}
         </p>
       </header>
 

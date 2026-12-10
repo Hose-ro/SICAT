@@ -37,6 +37,7 @@ import CambiarPasswordForm from '@/components/CambiarPasswordForm'
 import { vigilarCola } from '@/lib/colaAsistencia'
 import { desactivarPush, sincronizarPush } from '@/lib/push'
 import Recorrido from '@/components/onboarding/Recorrido'
+import { ROL_TEXTO } from '@/lib/roles'
 
 const ADMIN_SECCIONES = [
   {
@@ -89,7 +90,7 @@ export function BaseLayout({ children }) {
   const navigate = useNavigate()
   const role = user?.rol
   const displayName = user?.nombre || user?.username || user?.email || 'Usuario'
-  const displayRole = { ADMIN: 'Administración', JEFE_CARRERA: 'Jefe de carrera', DOCENTE: 'Docente', ALUMNO: 'Alumno' }[role] ?? 'Miembro'
+  const displayRole = ROL_TEXTO[role] ?? 'Miembro'
   const esDocente = role === 'DOCENTE'
   // El alumno tiene seis opciones: buscar en el menú estorba, y su contraseña ya está en Mi perfil.
   const menuCorto = role === 'ALUMNO'

@@ -11,6 +11,11 @@ import ModalCodigoAcceso from '../components/auth/ModalCodigoAcceso'
 import api from '../api/axios'
 import { confirmAction, notify } from '../lib/feedback'
 import { EMAIL_AUTH_ENABLED } from '../lib/authFeatures'
+import { ROL_TEXTO } from '../lib/roles'
+
+// Sin acentos ni mayúsculas: «garcia» encuentra a «García».
+const plano = (texto) => (texto ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const FILTROS_ROL = [['', 'Todos'], ['ADMIN', 'Administración'], ['JEFE_CARRERA', 'Jefes de carrera'], ['DOCENTE', 'Docentes'], ['ALUMNO', 'Alumnos']]
 
 const ROL_COLORS = {
   ADMIN: 'bg-muted text-foreground',
@@ -178,7 +183,7 @@ function UsuarioFormFields({ form, setForm, carreras, academias, mode }) {
           <option value="DOCENTE">Docente</option>
           <option value="JEFE_CARRERA">Jefe de carrera</option>
           <option value="ALUMNO">Alumno</option>
-          <option value="ADMIN">Admin</option>
+          <option value="ADMIN">Administración</option>
         </select>
       </div>
       <div>
@@ -357,7 +362,8 @@ export default function Usuarios() {
     if (filtrarPendientes && (u.rol !== 'ALUMNO' || !u.activo)) return false
     if (pendiente === 'aprobacion' && u.registroAprobado) return false
     if (pendiente === 'activacion' && (!u.registroAprobado || u.activadoAt !== null)) return false
-    const matchNombre = u.nombre.toLowerCase().includes(filtroNombre.toLowerCase())
+    const buscado = plano(filtroNombre.trim())
+    const matchNombre = !buscado || [u.nombre, u.numeroControl, u.username, u.email].some((campo) => plano(campo).includes(buscado))
     const matchCarrera = filtroCarrera === ''
       || u.carrera?.id === parseInt(filtroCarrera)
       || u.carrerasJefe?.some((item) => item.carrera.id === parseInt(filtroCarrera))
@@ -624,21 +630,21 @@ export default function Usuarios() {
       )}
 
       <div className="flex flex-wrap gap-2 mb-3">
-        {['', 'ADMIN', 'JEFE_CARRERA', 'DOCENTE', 'ALUMNO'].map((r) => (
+        {FILTROS_ROL.map(([r, texto]) => (
           <Button variant="ghost"
             key={r}
             onClick={() => { setFiltroRol(r); if (filtrarPendientes) setSearchParams({}) }}
             className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${rolConsultado === r ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground border border-border hover:border-border"}`}
           >
-            {r === 'JEFE_CARRERA' ? 'Jefes de carrera' : (r || 'Todos')}
+            {texto}
           </Button>
         ))}
       </div>
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-        <input aria-label="Buscar por nombre"
-          type="text"
-          placeholder="Buscar por nombre..."
+        <input aria-label="Buscar por nombre, número de control, usuario o correo"
+          type="search"
+          placeholder="Nombre, número de control o correo"
           value={filtroNombre}
           onChange={(e) => setFiltroNombre(e.target.value)}
           className="w-full rounded-xl border border-border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-56"
@@ -722,7 +728,7 @@ export default function Usuarios() {
                   {u.numeroControl || u.username || u.email || '—'}
                 </p>
               </div>
-              <span className={`shrink-0 text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{u.rol}</span>
+              <span className={`shrink-0 text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
             </label>
           ) : (
             <SwipeableRow key={u.id} actions={accionesMovil(u)} onTap={() => abrirDetalle(u)}>
@@ -737,7 +743,7 @@ export default function Usuarios() {
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{u.rol}</span>
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
                   <span className={`text-xs px-2 py-1 rounded-full font-medium ${getAccountStatus(u).className}`}>
                     {getAccountStatus(u).label}
                   </span>
@@ -800,7 +806,7 @@ export default function Usuarios() {
                 </td>
                 <td className="px-4 py-3 text-muted-foreground">{u.numeroControl || u.username || u.email || '—'}</td>
                 <td className="px-4 py-3">
-                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{u.rol}</span>
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span>
                 </td>
                 <td className="px-4 py-3">
                     <span className={`text-xs px-2 py-1 rounded-full font-medium ${getAccountStatus(u).className}`}>
@@ -951,7 +957,7 @@ export default function Usuarios() {
           const u = detailModal.user
           const rows = [
             { label: 'Nombre', value: u.nombre },
-            { label: 'Rol', value: <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{u.rol}</span> },
+            { label: 'Rol', value: <span className={`text-xs px-2 py-1 rounded-full font-medium ${ROL_COLORS[u.rol]}`}>{ROL_TEXTO[u.rol] ?? u.rol}</span> },
             { label: 'Estado', value: <span className={`text-xs px-2 py-1 rounded-full font-medium ${u.activo ? "bg-success/18 text-success-foreground" : "bg-muted text-muted-foreground"}`}>{u.activo ? 'Activo' : 'Inactivo'}</span> },
             { label: 'Correo', value: u.email || '—' },
             {
